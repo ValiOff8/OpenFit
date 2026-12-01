@@ -40,11 +40,12 @@ function offlineShell(android: boolean): Plugin {
     } : undefined,
     generateBundle(_, bundle) {
       if (android) return;
-      const assets = ['./', './icon.svg', './manifest.webmanifest',
+      const publicFiles = ['icon.svg', 'icon-dark.svg', 'manifest.webmanifest'];
+      const assets = ['./', ...publicFiles.map(file => './' + file),
         ...Object.keys(bundle).filter(file => file.startsWith('assets/')).map(file => './' + file)];
       const assetList = JSON.stringify(assets);
       const hash = createHash('sha256').update(shellWorker).update(assetList);
-      for (const file of ['index.html', 'public/icon.svg', 'public/manifest.webmanifest'])
+      for (const file of ['index.html', ...publicFiles.map(file => 'public/' + file)])
         hash.update(readFileSync(new URL('./client/' + file, import.meta.url)));
       const revision = hash.digest('hex').slice(0, 16);
       this.emitFile({ type: 'asset', fileName: 'sw.js',

@@ -7,25 +7,30 @@ test('remembers both theme choices through offline reloads', async ({ context, p
   const root = page.locator('html');
   const toggle = page.getByRole('button', { name: 'Dark mode' });
   const card = page.locator('.auth');
+  const logo = page.locator('.brand img');
   const lightSurface = await card.evaluate(element => getComputedStyle(element).backgroundColor);
   await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
   await toggle.click();
   await expect(root).toHaveCSS('color-scheme', 'dark');
-  await expect(card).not.toHaveCSS('background-color', lightSurface);
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await expect(root).toHaveCSS('background-color', 'rgb(33, 33, 33)');
+  await expect(card).toHaveCSS('background-color', 'rgb(47, 47, 47)');
+  await expect.poll(() => page.evaluate(async () => Boolean(navigator.serviceWorker.controller && await caches.match('./icon-dark.svg')))).toBe(true);
 
   await context.setOffline(true);
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(root).toHaveCSS('color-scheme', 'dark');
+  await expect(logo).toHaveAttribute('src', './icon-dark.svg');
+  await expect.poll(() => logo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
   await toggle.click();
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(card).toHaveCSS('background-color', lightSurface);
+  await expect(logo).toHaveAttribute('src', './icon.svg');
 });
 
 test('repaints an existing chart when the theme changes', async ({ page }) => {
@@ -37,7 +42,7 @@ test('repaints an existing chart when the theme changes', async ({ page }) => {
 
   const toggle = page.getByRole('button', { name: 'Dark mode' });
   await toggle.click();
-  await expect.poll(plotColor).toBe('#83d2a2');
+  await expect.poll(plotColor).toBe('#76aaff');
   await toggle.click();
   await expect.poll(plotColor).toBe('#28704e');
 });

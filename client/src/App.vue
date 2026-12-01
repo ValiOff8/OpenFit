@@ -358,7 +358,7 @@ onUnmounted(() => {
 <template>
   <div class="shell">
     <header class="top">
-      <div class="brand"><img src="/icon.svg" width="36" height="36" alt="">OpenFit</div>
+      <div class="brand"><img :src="theme === 'dark' ? './icon-dark.svg' : './icon.svg'" width="36" height="36" alt="">OpenFit</div>
       <div class="top-actions">
         <button class="quiet theme-toggle" type="button" :aria-pressed="theme === 'dark'" :disabled="savingTheme" @click="toggleTheme">
           <span class="theme-switch" aria-hidden="true"></span>Dark mode
