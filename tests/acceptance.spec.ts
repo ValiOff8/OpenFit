@@ -14,8 +14,8 @@ test('rejects invalid ciphertext and keeps another account isolated', async ({ b
     const ownerRead = owner.waitForRequest(request => request.url().endsWith(entries));
     await register(owner, username());
     const ownerHeaders = { authorization: (await ownerRead).headers().authorization };
-    await save(owner, '73,517');
-    await expect(owner.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await save(owner, '73.517');
+    await expect(owner.getByText('Synced', { exact: true })).toBeVisible();
     const original = (await (await owner.request.get(entries, { headers: ownerHeaders })).json())[0];
     expect(original.cipher).toMatch(/^1\.[A-Za-z0-9_-]{16}\./);
 
@@ -42,9 +42,9 @@ test('rejects invalid ciphertext and keeps another account isolated', async ({ b
     // These are synthetic API responses. The stored entry and its ciphertext stay unchanged.
     for (const invalid of invalidEntries) {
       await owner.route('**/api/entries', route => route.fulfill({ json: [invalid] }));
-      await owner.getByRole('button', { name: 'Jetzt synchronisieren' }).click();
-      await expect(owner.getByText('Synchronisierung fehlgeschlagen', { exact: true })).toBeVisible();
-      await expect(row(owner, '73,517 kg')).toHaveCount(1);
+      await owner.getByRole('button', { name: 'Sync now' }).click();
+      await expect(owner.getByText('Sync failed', { exact: true })).toBeVisible();
+      await expect(row(owner, '73.517 kg')).toHaveCount(1);
       await owner.unroute('**/api/entries');
       await pull(owner);
     }
@@ -60,34 +60,34 @@ test('a concurrent write during conflict resolution creates a second conflict', 
     const account = username();
     await register(local, account);
     await save(local, '71');
-    await expect(local.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await expect(local.getByText('Synced', { exact: true })).toBeVisible();
     await signIn(peer, account);
     await expect(row(peer, '71 kg')).toBeVisible();
 
     await localContext.setOffline(true);
-    await row(local, '71 kg').getByRole('button', { name: 'Bearbeiten' }).click();
+    await row(local, '71 kg').getByRole('button', { name: 'Edit' }).click();
     await save(local, '72');
-    await expect(row(local, '72 kg').getByText('Ausstehend')).toBeVisible();
-    await row(peer, '71 kg').getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(row(local, '72 kg').getByText('Pending')).toBeVisible();
+    await row(peer, '71 kg').getByRole('button', { name: 'Edit' }).click();
     await save(peer, '73');
-    await expect(peer.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await expect(peer.getByText('Synced', { exact: true })).toBeVisible();
     await localContext.setOffline(false);
-    await expect(row(local, '72 kg').getByText(/Konflikt · Server: 73 kg/)).toBeVisible();
+    await expect(row(local, '72 kg').getByText(/Conflict · Server: 73 kg/)).toBeVisible();
 
-    await row(local, '72 kg').getByRole('button', { name: 'Fassung wählen oder bearbeiten' }).click();
-    await row(peer, '73 kg').getByRole('button', { name: 'Bearbeiten' }).click();
+    await row(local, '72 kg').getByRole('button', { name: 'Review or edit versions' }).click();
+    await row(peer, '73 kg').getByRole('button', { name: 'Edit' }).click();
     await save(peer, '74');
-    await expect(peer.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await expect(peer.getByText('Synced', { exact: true })).toBeVisible();
 
-    await local.getByLabel('Gewicht in kg').fill('73,5');
-    await local.getByRole('button', { name: 'Als neue Fassung speichern' }).click();
-    await expect(row(local, '73,5 kg').getByText(/Konflikt · Server: 74 kg/)).toBeVisible();
+    await local.getByLabel('Weight in kg').fill('73.5');
+    await local.getByRole('button', { name: 'Save as new version' }).click();
+    await expect(row(local, '73.5 kg').getByText(/Conflict · Server: 74 kg/)).toBeVisible();
     await expect(row(peer, '74 kg')).toBeVisible();
-    await row(local, '73,5 kg').getByRole('button', { name: 'Fassung wählen oder bearbeiten' }).click();
-    await local.getByRole('button', { name: 'Als neue Fassung speichern' }).click();
-    await expect(local.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await row(local, '73.5 kg').getByRole('button', { name: 'Review or edit versions' }).click();
+    await local.getByRole('button', { name: 'Save as new version' }).click();
+    await expect(local.getByText('Synced', { exact: true })).toBeVisible();
     await pull(peer);
-    await expect(row(peer, '73,5 kg')).toBeVisible();
+    await expect(row(peer, '73.5 kg')).toBeVisible();
   } finally { await Promise.all([localContext.close(), peerContext.close()]); }
 });
 
@@ -104,14 +104,14 @@ test('recovery remains usable after the committed response is lost', async ({ br
     const previousCode = await register(old, account);
     const oldHeaders = { authorization: (await oldRead).headers().authorization };
     await save(old, '82');
-    await expect(old.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await expect(old.getByText('Synced', { exact: true })).toBeVisible();
 
     await recovery.goto('/');
-    await recovery.getByRole('button', { name: 'Konto wiederherstellen' }).click();
-    await recovery.getByLabel('Benutzername').fill(account);
-    await recovery.getByLabel('Wiederherstellungscode').fill(previousCode);
-    await recovery.getByLabel('Neues Passwort').fill(resetPassword);
-    await recovery.getByRole('button', { name: 'Konto wiederherstellen' }).click();
+    await recovery.getByRole('button', { name: 'Recover account' }).click();
+    await recovery.getByLabel('Username').fill(account);
+    await recovery.getByLabel('Recovery code').fill(previousCode);
+    await recovery.getByLabel('New password').fill(resetPassword);
+    await recovery.getByRole('button', { name: 'Recover account' }).click();
     const replacement = await recovery.getByTestId('recovery-code').textContent();
     expect(replacement).not.toBe(previousCode);
     expect(replacement).toMatch(/^[a-zA-Z0-9_-]{43}$/);
@@ -121,22 +121,22 @@ test('recovery remains usable after the committed response is lost', async ({ br
       status = result.status();
       await route.abort();
     });
-    await recovery.getByRole('button', { name: 'Code gesichert' }).click();
-    await expect(recovery.getByRole('alert')).toContainText('Server nicht erreichbar');
+    await recovery.getByRole('button', { name: 'Continue after saving the code' }).click();
+    await expect(recovery.getByRole('alert')).toContainText('Server unavailable');
     expect(status).toBe(200);
     await expect(recovery.getByTestId('recovery-code')).toHaveText(replacement!);
 
     expect((await old.request.get(entries, { headers: oldHeaders })).status()).toBe(401);
     await signIn(fresh, account, password);
-    await expect(fresh.getByRole('alert')).toContainText('Anmeldung ist ungültig');
+    await expect(fresh.getByRole('alert')).toContainText('Sign-in is invalid');
     await signIn(fresh, account, resetPassword);
     await expect(row(fresh, '82 kg')).toBeVisible();
 
-    await recovery.getByRole('button', { name: 'Abbrechen' }).click();
-    await recovery.getByRole('button', { name: 'Konto wiederherstellen' }).click();
-    await recovery.getByLabel('Wiederherstellungscode').fill(replacement!);
-    await recovery.getByLabel('Neues Passwort').fill(password);
-    await recovery.getByRole('button', { name: 'Konto wiederherstellen' }).click();
+    await recovery.getByRole('button', { name: 'Cancel' }).click();
+    await recovery.getByRole('button', { name: 'Recover account' }).click();
+    await recovery.getByLabel('Recovery code').fill(replacement!);
+    await recovery.getByLabel('New password').fill(password);
+    await recovery.getByRole('button', { name: 'Recover account' }).click();
     await expect(recovery.getByTestId('recovery-code')).toBeVisible();
   } finally { await Promise.all([oldContext.close(), recoveryContext.close(), freshContext.close()]); }
 });

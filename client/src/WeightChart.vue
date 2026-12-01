@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+import { dateTime, displayLocale, kgNumber } from './format';
 
 interface Measurement {
   id: string;
@@ -15,10 +16,10 @@ const props = withDefaults(defineProps<{
   singular?: string;
   plural?: string;
 }>(), {
-  title: 'Gewichtsdiagramm',
-  emptyMessage: 'Hier siehst du die Entwicklung deines Gewichts.',
-  singular: 'Messung',
-  plural: 'Messungen',
+  title: 'Weight chart',
+  emptyMessage: 'Your weight trend will appear here.',
+  singular: 'measurement',
+  plural: 'measurements',
 });
 const headingId = useId();
 const periods = [30, 90, 0] as const;
@@ -26,11 +27,9 @@ const days = ref<(typeof periods)[number]>(0);
 const canvas = ref<HTMLCanvasElement>();
 const selection = ref<string>();
 const day = 86_400_000;
-const date = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' });
-const datedYear = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short' });
-const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
-const fullDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
-const kg = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
+const date = new Intl.DateTimeFormat(displayLocale, { day: '2-digit', month: 'short' });
+const datedYear = new Intl.DateTimeFormat(displayLocale, { dateStyle: 'short' });
+const time = new Intl.DateTimeFormat(displayLocale, { hour: '2-digit', minute: '2-digit' });
 
 const model = computed(() => {
   const ordered = props.measurements.map(measurement => ({
@@ -127,7 +126,7 @@ function draw() {
     ctx.moveTo(left, position);
     ctx.lineTo(right, position);
     ctx.stroke();
-    ctx.fillText(kg.format(value), left - 8, position);
+    ctx.fillText(kgNumber.format(value), left - 8, position);
   }
 
   const sameDay = date.format(scale.from) === date.format(scale.to) && scale.to - scale.from < day;
@@ -185,23 +184,23 @@ watch([model, selection], draw, { flush: 'post' });
   <section class="card chart-card" :aria-labelledby="headingId">
     <div class="chart-heading">
       <h2 :id="headingId">{{ title }}</h2>
-      <div v-if="count" class="periods" role="group" aria-label="Zeitraum bis zum letzten Eintrag">
+      <div v-if="count" class="periods" role="group" aria-label="Date range ending at the latest entry">
         <button v-for="period in periods" :key="period" type="button" class="quiet"
           :aria-pressed="days === period" @click="choosePeriod(period)">
-          {{ period ? period + ' Tage' : 'Alles' }}
+          {{ period ? period + ' days' : 'All time' }}
         </button>
       </div>
     </div>
     <p v-if="!count" class="chart-empty muted">{{ emptyMessage }}</p>
     <figure v-show="count" class="weight-figure">
       <canvas ref="canvas" class="weight-canvas" tabindex="0"
-        aria-label="Gewicht in Kilogramm. Wert mit Pfeiltasten oder Tippen auswählen."
+        aria-label="Weight in kilograms. Use the arrow keys or tap to select a value."
         @pointerup="selectAt" @keydown.left.prevent="selectRelative(-1)" @keydown.right.prevent="selectRelative(1)">
       </canvas>
       <figcaption class="chart-caption" aria-live="polite">
-        <span v-if="active"><strong>{{ kg.format(active.kg) }} kg</strong> · {{ fullDate.format(active.time) }}</span>
+        <span v-if="active"><strong>{{ kgNumber.format(active.kg) }} kg</strong> · {{ dateTime.format(active.time) }}</span>
         <span v-else>{{ count + ' ' + (count === 1 ? singular : plural) }}</span>
-        <span v-if="model?.values.some(point => point.pending)" class="chart-legend">Noch nicht synchronisiert</span>
+        <span v-if="model?.values.some(point => point.pending)" class="chart-legend">Not synced yet</span>
       </figcaption>
     </figure>
   </section>

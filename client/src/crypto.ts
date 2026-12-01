@@ -21,9 +21,9 @@ export async function seal(key: CryptoKey, data: BufferSource, label: string) {
 
 export async function open(key: CryptoKey, cipher: string, label: string) {
   const [version, iv, bytes, extra] = cipher.split('.');
-  if (version !== '1' || !iv || !bytes || extra !== undefined) throw new Error('Unbekanntes Verschlüsselungsformat.');
+  if (version !== '1' || !iv || !bytes || extra !== undefined) throw new Error('Unknown encryption format.');
   const nonce = fromBase64(iv);
-  if (nonce.length !== 12) throw new Error('Ungültiger verschlüsselter Eintrag.');
+  if (nonce.length !== 12) throw new Error('Invalid encrypted entry.');
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce, additionalData: utf8.encode(label) }, key, fromBase64(bytes));
 }
 
@@ -55,7 +55,7 @@ export async function openWeight(key: CryptoKey, accountId: string, id: string, 
   const value = JSON.parse(decode.decode(await open(key, cipher, 'openfit-v1:weight:' + accountId + ':' + id)));
   if (!Number.isInteger(value?.grams) || value.grams < 100 || value.grams > 500_000 ||
     typeof value.measuredAt !== 'string' || !Number.isFinite(Date.parse(value.measuredAt))) {
-    throw new Error('Der verschlüsselte Gewichtseintrag ist ungültig.');
+    throw new Error('Invalid encrypted weight entry.');
   }
   return value;
 }
@@ -63,12 +63,12 @@ export async function openWeight(key: CryptoKey, accountId: string, id: string, 
 const trainingLabel = (accountId: string, id: string) => 'openfit-v1:training:' + accountId + ':' + id;
 
 export async function sealTraining(key: CryptoKey, accountId: string, id: string, record: TrainingRecord) {
-  if (!isTrainingRecord(record)) throw new Error('Der Trainingseintrag ist ungültig.');
+  if (!isTrainingRecord(record)) throw new Error('Invalid workout entry.');
   return seal(key, utf8.encode(JSON.stringify(record)), trainingLabel(accountId, id));
 }
 
 export async function openTraining(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingRecord> {
   const value: unknown = JSON.parse(decode.decode(await open(key, cipher, trainingLabel(accountId, id))));
-  if (!isTrainingRecord(value)) throw new Error('Der verschlüsselte Trainingseintrag ist ungültig.');
+  if (!isTrainingRecord(value)) throw new Error('Invalid encrypted workout entry.');
   return value;
 }

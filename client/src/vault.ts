@@ -63,7 +63,7 @@ async function write(username: string, state: State) {
   await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(vaultStore, 'readwrite', { durability: 'strict' });
     transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error ?? new Error('Der lokale Speichervorgang wurde abgebrochen.'));
+    transaction.onabort = () => reject(transaction.error ?? new Error('Local save was interrupted.'));
     transaction.objectStore(vaultStore).put(state, username);
   });
 }
@@ -79,7 +79,7 @@ async function read(username: string): Promise<State | null> {
   const legacy = localStorage.getItem(key);
   if (!saved && legacy === null) return null;
   const state = saved ?? JSON.parse(legacy!) as State;
-  if (state?.version !== 1) throw new Error('Unbekannte Version des lokalen Speichers.');
+  if (state?.version !== 1) throw new Error('Unknown local storage version.');
   if (!saved) await write(username, state);
   // Keep old data until the migration is durable, including after an interrupted migration.
   if (legacy !== null) localStorage.removeItem(key);
@@ -87,10 +87,10 @@ async function read(username: string): Promise<State | null> {
 }
 
 export async function claimVault(username: string): Promise<() => void> {
-  if (!navigator.locks) throw new Error('Diese Browser-Version unterstützt den lokalen Speicher nicht vollständig.');
+  if (!navigator.locks) throw new Error('This browser version lacks support for local storage.');
   return new Promise((resolve, reject) => {
     void navigator.locks.request(storageKey(username), { ifAvailable: true }, lock => {
-      if (!lock) return reject(new Error('Dieses Konto ist bereits in einem anderen Tab geöffnet.'));
+      if (!lock) return reject(new Error('This account is already open in another tab.'));
       return new Promise<void>(release => resolve(release));
     }).catch(reject);
   });
@@ -106,7 +106,7 @@ export class Vault {
   static async online(username: string, id: string, password: string, raw: BufferSource) {
     const old = await read(username);
     if (old && old.accountId !== id) {
-      throw new Error('Der lokale Speicher gehört zu einem anderen Konto. Verwende für dieses Konto ein separates Browserprofil.');
+      throw new Error('Local storage belongs to another account. Use a separate browser profile for this account.');
     }
     const salt = base64(random(16));
     const wrap = await seal(await offlineKey(password, salt), raw, offlineLabel(id));
@@ -118,13 +118,13 @@ export class Vault {
 
   static async offline(username: string, password: string) {
     const state = await read(username);
-    if (!state) throw new Error('Melde dich auf diesem Gerät zuerst online an.');
+    if (!state) throw new Error('Sign in online on this device first.');
     try {
       const raw = await open(await offlineKey(password, state.salt), state.wrap, offlineLabel(state.accountId));
       try { return new Vault(username, state, await dataKey(raw)); }
       finally { new Uint8Array(raw).fill(0); }
     } catch {
-      throw new Error('Das Passwort passt nicht zum lokalen Speicher.');
+      throw new Error('This password cannot unlock your local data.');
     }
   }
 
@@ -198,7 +198,7 @@ export class Vault {
   private async saveCipher(collection: Collection, id: string, cipher: string | null, stamp?: string) {
     await this.update(collection, rows => {
       if (stamp !== undefined && (!rows[id] || revision(rows[id]) !== stamp)) {
-        throw new Error('Der Eintrag hat sich geändert. Öffne ihn erneut.');
+        throw new Error('This entry changed. Open it again.');
       }
       const row = rows[id] ??= {};
       if (row.conflict) {
@@ -213,7 +213,7 @@ export class Vault {
   async useServer(id: string, stamp: string, collection: Collection = 'rows') {
     await this.update(collection, rows => {
       const current = rows[id];
-      if (!current?.conflict || revision(current) !== stamp) throw new Error('Öffne den Konflikt erneut.');
+      if (!current?.conflict || revision(current) !== stamp) throw new Error('Reopen the conflict.');
       const entry = current.conflict.current;
       if (entry) rows[id] = { entry };
       else delete rows[id];

@@ -1,10 +1,10 @@
-# OpenFit ausliefern und wiederherstellen
+# Deploy and restore OpenFit
 
-## Linux-V-Server
+## Linux server
 
-Der Server benötigt Docker mit Compose v2 und einen DNS-Namen, der auf ihn zeigt. Caddy belegt TCP 80 und 443 und beschafft und erneuert das TLS-Zertifikat. Ein bereits vorhandener Reverse Proxy auf diesen Ports muss bei der Einrichtung berücksichtigt werden. Nur Caddy wird veröffentlicht. Die API wertet weitergeleitete Clientadressen ausschließlich vom konfigurierten Caddy-Host im Docker-Netz aus. Bei einem Konflikt mit lokalen Docker-Netzen `OPENFIT_PROXY_SUBNET`, `OPENFIT_PROXY_RANGE` und `OPENFIT_PROXY_IP` zusammen anpassen. Die statische Proxy-IP liegt innerhalb des Subnetzes und außerhalb des dynamischen Adressbereichs. [Automatisches HTTPS in Caddy](https://caddyserver.com/docs/automatic-https) · [Vertrauenswürdige Proxys in ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer)
+The server needs Docker with Compose and a DNS name that points to it. Caddy uses TCP ports 80 and 443 to obtain and renew the TLS certificate. Account for any existing reverse proxy already using those ports. The supplied Compose configuration exposes only Caddy. The API trusts forwarded client addresses from the configured Caddy host on the Docker network. If the subnet overlaps an existing network, adjust `OPENFIT_PROXY_SUBNET`, `OPENFIT_PROXY_RANGE` and `OPENFIT_PROXY_IP` together. Choose a static proxy IP inside the subnet and outside the dynamic address range. [Automatic HTTPS in Caddy](https://caddyserver.com/docs/automatic-https) · [Trusted proxies in ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer)
 
-Für die Bereitstellung den freigegebenen Quellstand auf den Server kopieren. Ein lokaler Git-Commit kann dafür mit `git archive` exportiert werden. Im entpackten Verzeichnis ausführen:
+Copy the release source to the server. You can export a local commit with `git archive`. Run these commands in the extracted directory.
 
 ```sh
 export OPENFIT_HOSTNAME=fit.example.org
@@ -14,35 +14,35 @@ sh deploy/openfit.sh up
 curl --fail "https://$OPENFIT_HOSTNAME/api/health"
 ```
 
-`init` erzeugt einmalig ein Postgres-Passwort, das OPAQUE-Setup und den HMAC-Schlüssel für die Kontosuche. Das Zustandsverzeichnis bleibt zwischen Releases erhalten. Bei einem Update vorab sichern, den neuen Quellstand verwenden und mit demselben `OPENFIT_STATE_DIR`, Hostnamen und Compose-Projektnamen erneut `up` ausführen. Die App startet erst nach den in einer Transaktion angewendeten Datenbankmigrationen. Bei einem Fehler in einer Migration bleiben die bisherigen Daten und der bisherige Schemastand erhalten.
+Run `init` once to create the PostgreSQL password, the OPAQUE setup and the HMAC key for account lookups. Keep the state directory between releases. Before an update, create a backup, then run `up` with the new source and the same `OPENFIT_STATE_DIR`, hostname and Compose project name. The API starts after its database migrations finish in a transaction. If a migration fails, the transaction preserves the previous data and schema version.
 
-## Sicherung und Wiederanlauf
+## Back up and restore
 
 ```sh
 mkdir -p "$HOME/openfit-backups"
 sh deploy/openfit.sh backup "$HOME/openfit-backups/openfit-$(date -u +%Y%m%dT%H%M%SZ).tar"
 ```
 
-Das Archiv enthält einen konsistenten PostgreSQL-Dump, das zugehörige `server.env` und Prüfsummen. Der Zeitpunkt des Dumps bestimmt, welche synchronisierten Änderungen enthalten sind. Kopiere das Archiv in einen verschlüsselten, vom V-Server getrennten Speicher mit beschränktem Zugriff. Das Archiv enthält Servergeheimnisse und ist selbst unverschlüsselt. OPAQUE-Setup und HMAC-Schlüssel müssen gemeinsam mit der Datenbank aus demselben Sicherungsstand wiederhergestellt werden. [PostgreSQL pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
+The archive contains a consistent PostgreSQL dump, the matching `server.env` and checksums. The dump captures changes synced by the time it was taken. The archive is unencrypted and contains server secrets. Copy it to encrypted, access-controlled storage separate from the server. Restore the OPAQUE setup and HMAC key from the same backup as the database. [PostgreSQL pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
 
-Die Rücksicherung auf einem frischen Host oder in einem eigenen Compose-Projekt mit separatem Zustandsverzeichnis ausführen. Für einen Test auf demselben Host zusätzlich einen anderen Domainnamen oder Port und ein freies Proxy-Subnetz verwenden. `restore` erstellt nur PostgreSQL, prüft das Archiv und schreibt in eine leere Datenbank. Danach startet `up` die API und Caddy. Für eine tatsächliche Umschaltung können Browser und APK unter der ursprünglichen HTTPS-Domain weiterarbeiten. Auf einem neuen Host beschafft Caddy das Zertifikat dafür erneut. [PostgreSQL pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html)
+Restore on a fresh host or in a separate Compose project with its own state directory. For a drill on the same host, use a different hostname or port and an unused proxy subnet. `restore` starts only PostgreSQL, verifies the archive and restores it into an empty database. `up` then starts the API and Caddy. During a real cutover, browsers and APKs can keep using the original HTTPS domain. Caddy on the new host obtains a certificate for that domain. [PostgreSQL pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html)
 
 ```sh
 export OPENFIT_HOSTNAME=fit.example.org
 export OPENFIT_STATE_DIR="$HOME/.local/state/openfit-restored"
 export COMPOSE_PROJECT_NAME=openfit-restored
-sh deploy/openfit.sh restore /pfad/zur/openfit-sicherung.tar
+sh deploy/openfit.sh restore /path/to/openfit-backup.tar
 sh deploy/openfit.sh up
 curl --fail "https://$OPENFIT_HOSTNAME/api/health"
 ```
 
-Beim Wiederanlauftest mit einem Testkonto zuerst einen Gewichtseintrag und ein Training mit mehreren Sätzen synchronisieren. Nach der Rücksicherung in einem frischen Browserprofil anmelden und beide Verläufe prüfen. Die Kontowiederherstellung mit dem gesicherten Code in einem weiteren Profil prüfen. Zeitpunkt und Ergebnis zusammen mit dem verwendeten Sicherungsstand festhalten.
+To test recovery, use a test account to sync a weight measurement and a workout with multiple sets. After the restore, sign in through a fresh browser profile and check both histories. In another fresh profile, check account recovery with the saved code. Record the backup used, the test time and the result.
 
-## Signierte Android-APK
+## Sign the Android APK
 
-Für Updates dieselbe Paket-ID `org.openfit.prototype`, denselben Signaturschlüssel und dieselbe API-Domain verwenden. `ApplicationVersion` muss pro ausgeliefertem Update steigen. Der Keystore und sein Passwort werden separat vom Server gesichert. Ein lokal erstellter Testschlüssel ist für Emulatortests vorgesehen. Eine bereits installierte Debug-APK kann wegen ihrer anderen Signatur nicht durch eine Release-APK aktualisiert werden. [Android-App-Signierung](https://developer.android.com/studio/publish/app-signing)
+For updates, keep the same package ID (`org.openfit.prototype`), signing key and API domain. Increase `ApplicationVersion` for each published update. Back up the keystore and its password separately from the server. Use a local test key for emulator-only builds. Android blocks installing a release APK over an existing debug APK because their signatures differ. [Android app signing](https://developer.android.com/studio/publish/app-signing)
 
-Im Beispiel für PowerShell sind `OPENFIT_RELEASE_KEYSTORE` (absoluter Pfad), `OPENFIT_RELEASE_ALIAS`, `OPENFIT_RELEASE_STORE_PASS` und `OPENFIT_RELEASE_KEY_PASS` in der Umgebung gesetzt. Die Passwortwerte über die lokale Geheimnisverwaltung in die Umgebung übernehmen.
+The PowerShell example uses `OPENFIT_RELEASE_KEYSTORE` (an absolute path), `OPENFIT_RELEASE_ALIAS`, `OPENFIT_RELEASE_STORE_PASS` and `OPENFIT_RELEASE_KEY_PASS`. Load the passwords into the environment from your local secret store.
 
 ```powershell
 npm run build:android
@@ -54,19 +54,19 @@ dotnet publish android/OpenFit.Android.csproj -c Release -f net10.0-android `
   '-p:AndroidSigningKeyPass=env:OPENFIT_RELEASE_KEY_PASS'
 ```
 
-Die `*-Signed.apk` aus `android/bin/Release/net10.0-android/publish/` mit `apksigner verify --print-certs` prüfen. Für ein Update die APK über die bisherige Installation installieren und die bestehende App vorab weder deinstallieren noch ihre Daten löschen. [MAUI-Veröffentlichung per Kommandozeile](https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli?view=net-maui-10.0)
+Run `apksigner verify --print-certs` on the `*-Signed.apk` in `android/bin/Release/net10.0-android/publish/`. Install an update over the existing installation to keep its app data. [Publish a MAUI app from the command line](https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli?view=net-maui-10.0)
 
-## Update-Prüfung
+## Test updates
 
-Die Browserdaten hängen am Ursprung (Protokoll, Host und Port). Der Service Worker lädt den neuen Web-Build im Hintergrund und aktiviert ihn, sobald alle Tabs mit dem alten Build geschlossen sind. Android behält die bestehenden lokalen Daten beim Update mit demselben Signaturschlüssel. Das verschlüsselte Format bleibt in dieser Ausgabe Version 1 und beide Builds lesen die vorhandene lokale Warteschlange.
+Browser data belongs to the origin (scheme, host and port). The service worker downloads the new build in the background and activates it once all tabs using the old build close. Android keeps local data during updates installed with the same signing key. The encrypted format is still version 1 and both builds can read the existing local queue.
 
-Für den automatisierten Test `client/dist` und eine Debug-APK des Vorgänger-Commits in einem separaten Checkout bauen. Danach im aktuellen Checkout beide aktuellen Builds wie in der README beschrieben erzeugen. Falls der Emulator schon die aktuelle Debug-Version enthält, installiert der Test den älteren Debug-Build zu Beginn über `adb install -r -d`. Einen separaten Testemulator verwenden. Der eigentliche Update-Test installiert das neue APK mit `adb install -r`.
+For the automated tests, build `client/dist` and a debug APK from the previous commit in a separate checkout. Build both current versions in the current checkout as described in the README. Use a dedicated test emulator. If it already has the newer debug app installed, the test can install the older APK with `adb install -r -d` to set up the baseline. The update itself uses `adb install -r`.
 
 ```powershell
-$env:OPENFIT_TEST_BASELINE_WEB = 'C:/pfad/zum/vorgaenger/client/dist'
+$env:OPENFIT_TEST_BASELINE_WEB = 'C:/path/to/previous/client/dist'
 npm test -- tests/browser-upgrade.spec.ts
 
-$env:OPENFIT_TEST_BASELINE_APK = 'C:/pfad/zur/vorgaenger-Signed.apk'
+$env:OPENFIT_TEST_BASELINE_APK = 'C:/path/to/previous-Signed.apk'
 $env:OPENFIT_EMULATOR_SERIAL = 'emulator-5554'
 npm test -- tests/android-weight-prototype.spec.ts
 ```

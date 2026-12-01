@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import WeightChart from './WeightChart.vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import SetHistory from './SetHistory.vue';
-import { dateTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
+import { dateTime, displayLocale, formatKg, kgNumber, parseGrams, toDateInput } from './format';
 import { highestWeight, maxExerciseName, maxSets, type Exercise, type TrainingEntry, type TrainingRecord } from './training';
 import type { ViewRow } from './vault';
 
@@ -30,7 +30,7 @@ const getSession = (value: TrainingRecord | null) => value?.kind === 'session' ?
 const exercises = computed(() => props.rows.flatMap(row => {
   const exercise = getExercise(source(row));
   return exercise ? [{ row, exercise }] : [];
-}).sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, 'de') || a.row.id.localeCompare(b.row.id)));
+}).sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, displayLocale) || a.row.id.localeCompare(b.row.id)));
 const active = computed(() => exercises.value.find(item => item.row.id === selected.value) ?? exercises.value[0]);
 const conflictExercises = computed(() => new Set(props.rows
   .filter(row => row.conflict)
@@ -78,7 +78,7 @@ async function saveExercise() {
   error.value = '';
   const name = exerciseName.value.trim();
   if (!name || name.length > maxExerciseName) {
-    error.value = 'Gib der Übung einen Namen mit höchstens 64 Zeichen.';
+    error.value = 'Enter an exercise name of up to 64 characters.';
     return;
   }
   const revision = exerciseRevision.value;
@@ -108,7 +108,7 @@ async function saveEntry() {
   if (!exerciseId || !Number.isFinite(measured.valueOf()) || !items.length || items.length > maxSets ||
     items.some(set => !Number.isInteger(set.grams) || set.grams < 0 || set.grams > 500_000 ||
       !Number.isInteger(set.reps) || set.reps < 1 || set.reps > 1000)) {
-    error.value = 'Gib einen gültigen Zeitpunkt und pro Satz 0 bis 500 kg sowie 1 bis 1.000 Wiederholungen ein.';
+    error.value = 'Enter a valid date and time, 0 to 500 kg and 1 to 1,000 reps per set.';
     return;
   }
   const session: TrainingEntry = { kind: 'session', exerciseId, measuredAt: measured.toISOString(), sets: items };
@@ -131,102 +131,102 @@ async function acceptServer(row: TrainingRow) {
     <p v-if="error" class="notice error training-error" role="alert">{{ error }}</p>
 
     <section class="card exercise-card" aria-labelledby="exercises-heading">
-      <h2 id="exercises-heading">Übungen</h2>
+      <h2 id="exercises-heading">Exercises</h2>
       <div class="exercise-toolbar">
         <div v-if="active" class="exercise-control">
-          <label for="active-exercise">Übung auswählen</label>
+          <label for="active-exercise">Select exercise</label>
           <select id="active-exercise" :value="active.row.id" :disabled="busy"
             @change="selected = ($event.target as HTMLSelectElement).value">
             <option v-for="item in exercises" :key="item.row.id" :value="item.row.id">
-              {{ item.exercise.name }}{{ conflictExercises.has(item.row.id) ? ' · Konflikt' : '' }}
+              {{ item.exercise.name }}{{ conflictExercises.has(item.row.id) ? ' · Conflict' : '' }}
             </option>
           </select>
         </div>
-        <p v-else-if="!exerciseForm" class="muted">Lege deine erste Übung an, um Sätze zu erfassen.</p>
+        <p v-else-if="!exerciseForm" class="muted">Add your first exercise to log sets.</p>
         <div class="exercise-actions">
           <button v-if="active && !active.row.conflict" type="button" class="quiet" :disabled="busy"
-            @click="openExercise('rename')">Übung umbenennen</button>
-          <button type="button" :disabled="busy" @click="openExercise('new')">Neue Übung</button>
+            @click="openExercise('rename')">Rename exercise</button>
+          <button type="button" :disabled="busy" @click="openExercise('new')">New exercise</button>
         </div>
       </div>
 
-      <p v-if="active?.row.pending && !active.row.conflict" class="exercise-pending entry-status pending">Übung ausstehend</p>
+      <p v-if="active?.row.pending && !active.row.conflict" class="exercise-pending entry-status pending">Exercise pending</p>
       <div v-if="active?.row.conflict" class="exercise-conflict">
-        <p><strong>Konflikt bei der Übung</strong> · Server: {{ getExercise(active.row.remote)?.name ?? 'gelöscht' }}</p>
+        <p><strong>Exercise conflict</strong> · Server: {{ getExercise(active.row.remote)?.name ?? 'deleted' }}</p>
         <div class="exercise-actions">
-          <button type="button" class="quiet" :disabled="busy" @click="openExercise('rename')">Namen bearbeiten</button>
-          <button type="button" class="quiet" :disabled="busy" @click="acceptServer(active.row)">Serverfassung übernehmen</button>
+          <button type="button" class="quiet" :disabled="busy" @click="openExercise('rename')">Edit name</button>
+          <button type="button" class="quiet" :disabled="busy" @click="acceptServer(active.row)">Use server version</button>
         </div>
       </div>
       <form v-if="exerciseForm" class="exercise-form" @submit.prevent="saveExercise">
-        <label for="exercise-name">Übungsname</label>
+        <label for="exercise-name">Exercise name</label>
         <input id="exercise-name" v-model="exerciseName" :maxlength="maxExerciseName" :disabled="busy" required>
         <div class="exercise-actions">
-          <button :disabled="busy">{{ exerciseForm === 'new' ? 'Übung speichern' : 'Namen speichern' }}</button>
-          <button type="button" class="quiet" :disabled="busy" @click="resetExercise">Abbrechen</button>
+          <button :disabled="busy">{{ exerciseForm === 'new' ? 'Save exercise' : 'Save name' }}</button>
+          <button type="button" class="quiet" :disabled="busy" @click="resetExercise">Cancel</button>
         </div>
       </form>
     </section>
 
     <div v-if="active" class="dashboard training-dashboard">
       <section class="card editor" aria-labelledby="training-editor-heading">
-        <h2 id="training-editor-heading">{{ editing?.conflict ? 'Trainingskonflikt bearbeiten' : editing ? 'Training korrigieren' : 'Training erfassen' }}</h2>
+        <h2 id="training-editor-heading">{{ editing?.conflict ? 'Resolve workout conflict' : editing ? 'Edit workout' : 'Log workout' }}</h2>
         <form @submit.prevent="saveEntry">
-          <label for="training-date">Trainingszeitpunkt</label>
+          <label for="training-date">Workout date and time</label>
           <input id="training-date" v-model="trainingDate" type="datetime-local" :disabled="busy" required>
           <fieldset v-for="(set, index) in sets" :key="set.id" class="training-set" :disabled="busy">
-            <legend>Satz {{ index + 1 }}</legend>
+            <legend>Set {{ index + 1 }}</legend>
             <div class="set-fields">
               <div>
-                <label :for="'set-kg-' + set.id">Gewicht in kg</label>
+                <label :for="'set-kg-' + set.id">Weight in kg</label>
                 <input :id="'set-kg-' + set.id" v-model="set.kg" inputmode="decimal" maxlength="7" required>
               </div>
               <div>
-                <label :for="'set-reps-' + set.id">Wiederholungen</label>
+                <label :for="'set-reps-' + set.id">Reps</label>
                 <input :id="'set-reps-' + set.id" v-model="set.reps" inputmode="numeric" maxlength="4" required>
               </div>
             </div>
-            <button v-if="sets.length > 1" type="button" class="quiet danger" @click="sets.splice(index, 1)">Satz entfernen</button>
+            <button v-if="sets.length > 1" type="button" class="quiet danger" @click="sets.splice(index, 1)">Remove set</button>
           </fieldset>
-          <button type="button" class="quiet" :disabled="busy || sets.length >= maxSets" @click="appendSet">Satz hinzufügen</button>
-          <button :disabled="busy">{{ editing?.conflict ? 'Als neue Trainingsfassung speichern' : 'Training speichern' }}</button>
-          <button v-if="editing" type="button" class="quiet" :disabled="busy" @click="resetEntry">Abbrechen</button>
+          <button type="button" class="quiet" :disabled="busy || sets.length >= maxSets" @click="appendSet">Add set</button>
+          <button :disabled="busy">{{ editing?.conflict ? 'Save as new workout version' : 'Save workout' }}</button>
+          <button v-if="editing" type="button" class="quiet" :disabled="busy" @click="resetEntry">Cancel</button>
         </form>
       </section>
 
-      <WeightChart :key="active.row.id" :measurements="measurements" title="Höchstes Satzgewicht"
-        empty-message="Nach dem ersten Training erscheint hier das höchste Gewicht pro Eintrag."
-        singular="Trainingseintrag" plural="Trainingseinträge" />
+      <WeightChart :key="active.row.id" :measurements="measurements" title="Heaviest set"
+        empty-message="Log a workout to see your heaviest set over time."
+        singular="workout" plural="workouts" />
 
       <section class="card history training-history" aria-labelledby="training-history-heading">
-        <h2 id="training-history-heading">Satzhistorie</h2>
-        <p v-if="!history.length" class="muted">Für diese Übung sind noch keine Sätze erfasst.</p>
+        <h2 id="training-history-heading">Set history</h2>
+        <p v-if="!history.length" class="muted">There are no sets for this exercise yet.</p>
         <article v-for="{ row, session } in history" :key="row.id" class="training-history-entry"
           :class="{ 'training-conflict': row.conflict }">
           <div class="training-entry-header">
             <div>
               <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
-              <p v-if="!row.local" class="muted">Gelöscht</p>
-              <p v-if="row.conflict" class="entry-status pending">Konflikt</p>
-              <p v-else-if="row.pending" class="entry-status pending">Ausstehend</p>
-              <p v-else class="entry-status">Abgeglichen</p>
+              <p v-if="!row.local" class="muted">Deleted</p>
+              <p v-if="row.conflict" class="entry-status pending">Conflict</p>
+              <p v-else-if="row.pending" class="entry-status pending">Pending</p>
+              <p v-else class="entry-status">Up to date</p>
             </div>
             <div class="row-actions">
               <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy"
-                @click="editEntry(row)">{{ row.conflict ? 'Trainingsfassung bearbeiten' : 'Training bearbeiten' }}</button>
-              <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Training löschen"
-                question="Diesen Trainingseintrag löschen?" :disabled="busy" @confirm="remove(row)" />
+                @click="editEntry(row)">{{ row.conflict ? 'Edit workout version' : 'Edit workout' }}</button>
+              <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete workout"
+                question="Delete this workout?" :disabled="busy" @confirm="remove(row)" />
             </div>
           </div>
-          <SetHistory v-if="getSession(row.local)" :sets="getSession(row.local)!.sets" label="Lokale Sätze" />
+          <SetHistory v-if="getSession(row.local)" :sets="getSession(row.local)!.sets" label="Local sets" />
           <div v-if="row.conflict" class="server-training">
             <template v-if="getSession(row.remote)">
-              <strong>Serverfassung</strong>
+              <strong>Server version</strong>
               <p>{{ dateTime.format(new Date(getSession(row.remote)!.measuredAt)) }}</p>
-              <SetHistory :sets="getSession(row.remote)!.sets" label="Sätze auf dem Server" />
+              <SetHistory :sets="getSession(row.remote)!.sets" label="Server sets" />
             </template>
-            <p v-else>Serverfassung gelöscht</p>
-            <button type="button" class="quiet" :disabled="busy" @click="acceptServer(row)">Serverfassung übernehmen</button>
+            <p v-else>Server version deleted</p>
+            <button type="button" class="quiet" :disabled="busy" @click="acceptServer(row)">Use server version</button>
           </div>
         </article>
       </section>

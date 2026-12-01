@@ -1,20 +1,20 @@
 # OpenFit
 
-OpenFit erfasst Körpergewicht und Training in der Android-App und im Browser. Beide zeigen die Verläufe als Liste und Diagramm, speichern Einträge lokal verschlüsselt und synchronisieren mit derselben API. Ein Wiederherstellungscode öffnet die Verläufe auf einem neuen Gerät.
+OpenFit tracks body weight and training on Android and in the browser. Both apps show charts and entry histories, encrypt entries locally and sync with the same API. A recovery code restores access to your history on a new device.
 
-Im **Gewichtsdiagramm** zeigen „30 Tage“ und „90 Tage“ den Zeitraum bis zur jüngsten Messung. „Alles“ zeigt den gesamten Verlauf. Messpunkte lassen sich per Tippen oder Pfeiltasten auswählen. Offene Werte sind durch hohle Punkte gekennzeichnet.
+In the **weight chart**, **30 days** and **90 days** show the period ending at the latest measurement. **All time** shows every measurement. Tap a point or use the arrow keys to select it. Hollow points indicate pending changes.
 
-Im **Verlauf** lassen sich auch ältere Messungen korrigieren oder löschen. Der Sync zeigt offene Änderungen, Konflikte und den letzten Abgleich seit dem Entsperren. Bei schwacher Verbindung bleiben Erfassung und Korrektur verfügbar. Löschungen werden genauso wie neue Messungen beim nächsten Abgleich übertragen.
+Use **History** to edit or delete any measurement. The sync status shows pending changes, conflicts and the last sync since unlocking the app. You can log or edit measurements when the connection is unavailable. Deletions sync the next time the app connects.
 
-Unter **Training** legst du eigene Übungen an und kannst sie umbenennen. Wähle eine Übung und erfasse für einen Zeitpunkt bis zu 30 Sätze mit Gewicht und Wiederholungen. Für Sätze ohne Zusatzgewicht kannst du 0 kg eingeben. Die Satzhistorie zeigt alle Sätze jedes Trainingseintrags. Im Diagramm steht pro Eintrag das höchste Satzgewicht der ausgewählten Übung. Trainingseinträge lassen sich nachträglich korrigieren oder nach Bestätigung löschen.
+Under **Training**, you can create and rename exercises. Select an exercise and log up to 30 sets with weight and repetitions in each workout. Enter 0 kg for sets without added weight. The set history lists every set. Each point in the chart shows the heaviest set in a workout for the selected exercise. You can edit workouts or delete them after confirming.
 
-Übungen und Trainingseinträge lassen sich offline anlegen und bearbeiten. Bei gleichzeitigen Änderungen zeigt OpenFit die Fassung vom Server neben der lokalen Fassung. Du kannst die Serverfassung übernehmen oder deine Änderung als neue Fassung speichern.
+You can create and edit exercises and workouts offline. If two devices change the same item, OpenFit shows the server version next to the local one. You can use the server version or save your changes as a new version.
 
-## Lokal starten
+## Run locally
 
-Voraussetzungen sind .NET 10, Node.js 24 und PostgreSQL 17 (beispielsweise über Docker Compose). Für Android werden zusätzlich der .NET-MAUI-Android-Workload, Android SDK 36, JDK 21 und ein Gerät mit aktuellem Android System WebView benötigt.
+You need .NET 10, Node.js 24 and PostgreSQL 17 (for example, through Docker Compose). Building and running the Android app also requires the .NET MAUI Android workload, Android SDK 36, JDK 21 and a device with a current version of Android System WebView.
 
-Im Repo in PowerShell ausführen:
+Run these commands in PowerShell from the repository root.
 
 ```powershell
 npm ci
@@ -30,9 +30,9 @@ $env:OPENFIT_LOOKUP_KEY = $keys.lookupKey
 dotnet run --project server/OpenFit.Api.csproj --no-launch-profile -- --urls http://127.0.0.1:5080
 ```
 
-Die Web-App ist unter [127.0.0.1:5080](http://127.0.0.1:5080) erreichbar. Die ignorierte Schlüsseldatei gehört zum lokalen Datenbestand und muss für spätere Neustarts erhalten bleiben. Die Standardverbindung zur Datenbank ist für das lokale Compose-Setup gedacht. Für eine andere Datenbank lässt sie sich über `ConnectionStrings__OpenFit` setzen.
+Open the web app at [127.0.0.1:5080](http://127.0.0.1:5080). Git ignores the key file. Keep it with your local data so the API can reopen the same accounts after a restart. The default database connection matches the local Compose setup. Set `ConnectionStrings__OpenFit` to use a different database.
 
-Für Android bei laufender API ein Gerät mit USB-Debugging oder einen Emulator verbinden und in einem zweiten Terminal ausführen:
+With the API running, connect an Android device with USB debugging enabled or start an emulator. Run these commands in a second terminal.
 
 ```powershell
 npm run build:android
@@ -41,18 +41,18 @@ adb reverse tcp:5080 tcp:5080
 adb install -r android/bin/Debug/net10.0-android/org.openfit.prototype-Signed.apk
 ```
 
-Bei Bedarf beim Android-Build `-p:AndroidSdkDirectory=…` und `-p:JavaSdkDirectory=…` setzen. Das USB-Tunneling verbindet die Debug-App mit der API auf dem Rechner. Für einen Release-Build benötigt die App eine HTTPS-URL, die beim Build als `-p:OpenFitApiOrigin=https://…` gesetzt wird.
+Set `-p:AndroidSdkDirectory=…` and `-p:JavaSdkDirectory=…` if the Android build needs explicit SDK paths. ADB reverse forwarding connects the debug app to the API on your computer. For a release build, set the API's HTTPS origin with `-p:OpenFitApiOrigin=https://…`.
 
-Die API erlaubt standardmäßig 100 Kontoanfragen pro Minute und direkter IP. Das Limit lässt sich über `OpenFit__Auth__RequestsPerMinute` konfigurieren. Der Start von Registrierung, Anmeldung und Wiederherstellung ist zusätzlich auf zwölf Anfragen pro Minute je Benutzername und Vorgang begrenzt. Überschreitungen erhalten HTTP 429. Die API löscht abgelaufene Sitzungen beim Start und danach alle 15 Minuten. Hinter einem Reverse Proxy gilt das IP-Limit für die direkte Gegenstelle der API. Der öffentliche Betrieb erfordert daher ein passendes Limit am Proxy oder eine Konfiguration mit vertrauenswürdig weitergeleiteten Adressen. [ASP.NET Core Rate Limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0)
+The API allows 100 account requests per minute per directly connected IP by default. Change this limit with `OpenFit__Auth__RequestsPerMinute`. The endpoints that initiate registration, sign-in or recovery also limit each username and operation to 12 requests per minute. Requests above these limits receive HTTP 429. The API deletes expired sessions at startup and every 15 minutes thereafter. For public deployments, configure an appropriate limit at the reverse proxy or configure the API to trust forwarded client addresses from the proxy. The API's default IP limit uses the address of its immediate connection. [ASP.NET Core rate limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0)
 
-## Den Durchlauf prüfen
+## Test the full flow
 
-1. In der Android-App registrieren, den angezeigten Code sichern und einen Gewichtseintrag speichern.
-2. Im Browser anmelden und den Eintrag im Verlauf öffnen.
-3. Die Weiterleitung mit `adb reverse --remove tcp:5080` entfernen. Die App mit `adb shell am force-stop org.openfit.prototype` beenden, neu öffnen und mit dem gleichen Passwort entsperren. Bei Status „Offline“ den Eintrag ändern. Nach einem weiteren erzwungenen Neustart bleibt er lokal und wird als ausstehend angezeigt. Mit `adb reverse tcp:5080 tcp:5080` wieder verbinden und die Änderung im Browser abrufen.
-4. In einem frischen Browserprofil „Konto wiederherstellen“ wählen, den ursprünglichen Code eingeben und ein neues Passwort vergeben. Den neuen Code sichern und bestätigen. Der Verlauf erscheint wieder und die bisherigen Sitzungen verlieren ihren Serverzugriff.
+1. Create an account in the Android app, save the recovery code and log a weight measurement.
+2. Sign in through the browser and open the measurement in the history.
+3. Remove forwarding with `adb reverse --remove tcp:5080`. Stop the app with `adb shell am force-stop org.openfit.prototype`, reopen it and unlock it with the same password. Edit the measurement while the status reads **Offline**. Force the app to restart again and check that the edit is still marked **Pending**. Restore forwarding with `adb reverse tcp:5080 tcp:5080` and check the change in the browser.
+4. Choose **Recover account** in a fresh browser profile. Enter the original code and set a new password. Save the new code and confirm. Check that the history reappears and that earlier sessions lose server access.
 
-Die Browser- und Abnahmetests nutzen getrennte Browserprofile und eine eigene Datenbank. Die Datenbank einmal anlegen, den Web-Build erzeugen und die Tests ausführen:
+The browser and acceptance tests use separate browser profiles and a test database. Create the database once, build the web app and run the tests.
 
 ```powershell
 docker compose exec -T db createdb -U openfit openfit_test
@@ -61,35 +61,35 @@ npx playwright install chromium
 npm test
 ```
 
-Alternativ kann `OPENFIT_TEST_BROWSER=chrome` im Terminal gesetzt werden, um eine vorhandene Chrome-Installation zu verwenden. Der Test legt Testkonten mit zufälligen Namen an.
+Set `OPENFIT_TEST_BROWSER=chrome` to use an existing Chrome installation. The tests generate accounts with random usernames.
 
-Für den gemeinsamen Test mit einem gestarteten Android-Emulator muss die Debug-APK gebaut sein. Wähle die Seriennummer aus `adb devices` und starte den Test in PowerShell:
+To run the tests that use both a browser and an Android emulator, build the debug APK first. Select the emulator's serial number from `adb devices` and run the tests in PowerShell.
 
 ```powershell
 $env:OPENFIT_EMULATOR_SERIAL = 'emulator-5554'
 npm test -- tests/android-weight-prototype.spec.ts
 ```
 
-Falls `adb` nicht im PATH liegt, setze `OPENFIT_TEST_ADB` auf den Pfad zur ausführbaren Datei. Der Test installiert die APK und verbindet sie über den freien Emulator-Port 5080 mit der Test-API. Er trennt diese Verbindung für den Offline-Test und entfernt die Weiterleitung beim Aufräumen. Playwright steuert das WebView der Debug-App und zwei getrennte Desktop-Profile. Die Browser-Suite prüft zusätzlich Zeitfilter, die Diagrammauswahl per Tastatur, die Anzeige offener Änderungen und das Speichern bei einem laufenden Upload. [Playwright für Android](https://playwright.dev/docs/api/class-android)
+If `adb` is outside your PATH, set `OPENFIT_TEST_ADB` to the executable's path. The test installs the APK and connects it to the test API through the emulator's port 5080. It disconnects that tunnel during the offline test and removes it during cleanup. Playwright controls the debug app's WebView and two separate desktop browser profiles. The browser suite also checks date filters, keyboard navigation in the chart, pending changes and saving during an active upload. [Playwright for Android](https://playwright.dev/docs/api/class-android)
 
-Der zweite Emulatortest legt offline eine Übung und einen Trainingseintrag an, startet die App neu und prüft den Abgleich mit Chrome in beide Richtungen sowie die Löschbestätigung. Der [Browser-Trainingstest](tests/training.spec.ts) prüft zusätzlich Höchstwerte über mehrere Einträge, verschlüsselte Übertragung, Konflikte bei Übungsnamen und Sätzen sowie eine Löschung ohne Netz.
+The emulator training test creates an exercise and a workout offline, restarts the app, checks sync with Chrome in both directions and checks deletion confirmation. The [browser training test](tests/training.spec.ts) also checks the heaviest sets across workouts, encrypted transfers, exercise and workout conflicts, and offline deletion.
 
-## Betrieb und Updates
+## Operations and updates
 
-Die [Betriebsanleitung](docs/operations.md) beschreibt den Linux-Stack mit HTTPS, das Sichern und Rücksichern der Datenbank samt Servergeheimnissen und das Signieren der Android-APK. PostgreSQL und API sind nur im Docker-Netz erreichbar. Die API spielt beim Start nummerierte Datenbankmigrationen ein.
+The [operations guide](docs/operations.md) covers the Linux stack with HTTPS, backing up and restoring the database and server secrets, and signing the Android APK. PostgreSQL and the API are available on Docker networks. The API applies numbered database migrations when it starts.
 
-Die [Update-Tests für Browser](tests/browser-upgrade.spec.ts) und [Android](tests/android-weight-prototype.spec.ts) prüfen, dass ausstehende Änderungen nach dem Wechsel von einem früheren Build erhalten bleiben und anschließend übertragen werden. Die Betriebsanleitung enthält die Aufrufe für die Tests mit einem gebauten Vorgänger.
+The [browser](tests/browser-upgrade.spec.ts) and [Android](tests/android-weight-prototype.spec.ts) update tests verify that pending changes survive the switch from a previous build and sync afterward. The operations guide shows how to run them against a built copy of the previous release.
 
-## Aufbau des Prototyps
+## Prototype architecture
 
-Die [Abnahme und Architektur des Prototyps](docs/prototype-acceptance.md) dokumentiert die Prüfungen, die festgelegte OPAQUE-Konfiguration, das verschlüsselte Datenformat und die Wiederherstellung.
+The [prototype acceptance report](docs/prototype-acceptance.md) documents the checks, the OPAQUE configuration, the encrypted formats and the recovery flow.
 
-- Die Android-App liefert dieselbe Vue-Oberfläche wie der Browser mit. MAUI verbindet sie mit der konfigurierten API. Im Browser speichert ein Service Worker die Oberfläche für den Offline-Start. Er speichert keine API-Antworten. [MAUI HybridWebView](https://learn.microsoft.com/dotnet/maui/user-interface/controls/hybridwebview)
-- Die Passwortanmeldung und der Wiederherstellungscode nutzen getrennte OPAQUE-Zugänge mit `@serenity-kit/opaque 1.1.0` und Argon2id (64 MiB, 3 Iterationen, 1 Spur). Die ASP.NET-API ruft dieselbe Bibliothek über einen lokalen Node-Prozess auf. Ein zufälliger Datenschlüssel wird mit jeweils einem durch HKDF-SHA-256 abgeleiteten Schlüssel geschützt. Der Wiederherstellungscode enthält 256 zufällige Bits. [RFC 9807](https://www.rfc-editor.org/rfc/rfc9807.html) · [OPAQUE-Bibliothek](https://github.com/serenity-kit/opaque)
-- Einträge und Schlüsselhüllen verwenden AES-256-GCM mit einem zufälligen 96-Bit-Nonce. Das Format `1.<nonce>.<ciphertext+tag>` kodiert die Binärteile als Base64url. Konto-ID und Eintrags-ID sind Teil der authentifizierten Zusatzdaten des Eintrags. PostgreSQL sieht die technischen Metadaten und den verschlüsselten Inhalt. Die API findet Konten über einen HMAC des normalisierten Benutzernamens.
-- Für den Offline-Start schützt PBKDF2-SHA-256 mit 600.000 Iterationen und einem lokalen Zufallssalt die lokale Schlüsselhülle. Einträge, Löschungen und offene Änderungen bleiben im lokalen WebView- beziehungsweise Browser-Speicher. Sperren leert den entsperrten Zustand im Arbeitsspeicher. Für die automatische Anmeldung nach einem Offline-Start bleibt das eingegebene Passwort bis zum ersten Verbindungsversuch mit gültiger Anmeldung oder bis zum Sperren im Arbeitsspeicher. Eine vom Server abgewiesene Anmeldung muss erneut eingegeben werden.
-- Der Sync lädt den kleinen Verlauf vollständig. Stabile Änderungs-IDs verhindern doppelte Übertragungen. Ausgangsversionen erkennen parallele Änderungen, und Löschmarkierungen verhindern stilles Wiederanlegen. Der Nutzer kann die Serverfassung übernehmen oder auf Basis der angezeigten Fassung neu speichern. Die Änderung der Kontozugänge und der Widerruf von Sitzungen erfolgen in derselben Datenbanktransaktion.
-- App und Browser bestätigen lokale Änderungen erst, wenn die IndexedDB-Transaktion abgeschlossen ist. Die Transaktionen verwenden `strict`, damit bestätigte Änderungen einen abrupten Prozessstopp überstehen. Bestehende verschlüsselte Daten aus dem bisherigen lokalen Speicher werden beim nächsten Öffnen des Kontos übernommen. [IndexedDB-Dauerhaftigkeit](https://developer.chrome.com/blog/indexeddb-durability-mode-now-defaults-to-relaxed)
-- Trainingsdaten verwenden dieselbe Schlüsselverwaltung und dasselbe Sync-Verfahren. Das authentifizierte Label `openfit-v1:training:<konto-uuid>:<eintrags-uuid>` bindet das Chiffrat an Konto und Eintrag. Übungsname, Zuordnung zur Übung, Zeitpunkt, Sätze und der Datensatztyp stehen im Chiffrat. Die API hat mit `/api/training` einen eigenen Bereich, sodass `/api/entries` weiterhin nur Körpergewicht liefert. Für den Umstieg zuerst die API aktualisieren und anschließend Browser und Android.
+- Android bundles the same Vue interface as the browser. MAUI connects it to the configured API. A browser service worker caches the app interface for offline startup and passes API requests through to the network. [MAUI HybridWebView](https://learn.microsoft.com/dotnet/maui/user-interface/controls/hybridwebview)
+- Passwords and recovery codes use separate OPAQUE credentials with `@serenity-kit/opaque 1.1.0` and Argon2id (64 MiB, 3 iterations, parallelism of 1). The ASP.NET API calls the same library through a local Node process. Two keys derived with HKDF-SHA-256 independently wrap the random data key. A recovery code contains 256 bits of randomness. [RFC 9807](https://www.rfc-editor.org/rfc/rfc9807.html) · [OPAQUE library](https://github.com/serenity-kit/opaque)
+- Entries and key envelopes use AES-256-GCM with a random 96-bit nonce. The `1.<nonce>.<ciphertext+tag>` format encodes the binary parts in Base64url. The entry's additional authenticated data includes the account and entry IDs. PostgreSQL can read technical metadata and stores the entry contents as ciphertext. The API looks up accounts by an HMAC of the normalized username.
+- For offline startup, PBKDF2-SHA-256 with 600,000 iterations and a random local salt protects the local key envelope. Entries, deletions and pending changes remain in the local WebView or browser storage. Locking clears the unlocked state from memory. After an offline unlock, the app keeps the entered password in memory until it can sign in or the user locks the app. If the server rejects the sign-in, the user must enter the password again.
+- Sync downloads the complete history. Stable change IDs prevent duplicate uploads. Base versions detect concurrent edits, and tombstones prevent silent recreation of deleted entries. The user can use the server version or save an update based on the displayed version. Changes to account credentials and session revocation run in one database transaction.
+- The apps confirm local edits only after the IndexedDB transaction completes. Transactions use `strict` durability so confirmed edits survive an abrupt process stop. Opening an account migrates encrypted data from the earlier local store. [IndexedDB durability](https://developer.chrome.com/blog/indexeddb-durability-mode-now-defaults-to-relaxed)
+- Training data uses the same keys and sync process. The authenticated label `openfit-v1:training:<account-uuid>:<entry-uuid>` binds the ciphertext to the account and entry. The ciphertext contains the exercise name, exercise association, timestamp, sets and record type. `/api/training` serves training data and `/api/entries` continues to serve body weight. Update the API first, then deploy the browser and Android builds.
 
-Der Prototyp setzt auf ein aktuelles WebView beziehungsweise einen aktuellen Browser. Lokal gespeicherte Inhalte hängen am jeweiligen Browserprofil oder der App-Installation. Bereits vorhandene lokale Kopien bleiben durch einen Sitzungswiderruf unberührt. Browser und Android vertrauen dem jeweils ausgeführten Anwendungscode. Vor einer öffentlichen Bereitstellung sind das Betriebs- und Sicherheitskonzept getrennt zu prüfen.
+The prototype requires a current WebView or browser. Local data belongs to a particular browser profile or Android installation. Previously saved local copies survive server-side session revocation. Both clients trust the application code they run. Review the operational and security setup before public deployment.

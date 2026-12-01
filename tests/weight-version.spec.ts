@@ -9,15 +9,15 @@ test('the chart plots dated measurements and follows offline corrections and del
   try {
     const page = await context.newPage();
     await register(page, username());
-    const chart = page.getByRole('region', { name: 'Gewichtsdiagramm' });
-    await expect(chart.getByText('Hier siehst du die Entwicklung deines Gewichts.')).toBeVisible();
+    const chart = page.getByRole('region', { name: 'Weight chart' });
+    await expect(chart.getByText('Your weight trend will appear here.')).toBeVisible();
 
-    await save(page, '78,4', '2026-01-03T10:00');
-    await save(page, '76,5', '2026-03-01T10:00');
-    await save(page, '74,2', '2026-03-22T10:00');
-    await expect(page.getByText('Synchronisiert', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Letzter Abgleich/)).toBeVisible();
-    await expect(chart.getByText('3 Messungen')).toBeVisible();
+    await save(page, '78.4', '2026-01-03T10:00');
+    await save(page, '76.5', '2026-03-01T10:00');
+    await save(page, '74.2', '2026-03-22T10:00');
+    await expect(page.getByText('Synced', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Last synced/)).toBeVisible();
+    await expect(chart.getByText('3 measurements')).toBeVisible();
     const plot = chart.locator('canvas');
     await expect.poll(() => plot.evaluate(element => {
       const canvas = element as HTMLCanvasElement;
@@ -28,31 +28,31 @@ test('the chart plots dated measurements and follows offline corrections and del
       return false;
     })).toBe(true);
     await plot.press('ArrowRight');
-    await expect(chart.getByText('78,4 kg', { exact: true })).toBeVisible();
+    await expect(chart.getByText('78.4 kg', { exact: true })).toBeVisible();
     await plot.press('ArrowRight');
-    await expect(chart.getByText('76,5 kg', { exact: true })).toBeVisible();
-    await chart.getByRole('button', { name: '30 Tage' }).click();
-    await expect(chart.getByRole('button', { name: '30 Tage' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(chart.getByText('2 Messungen')).toBeVisible();
-    await chart.getByRole('button', { name: '90 Tage' }).click();
-    await expect(chart.getByText('3 Messungen')).toBeVisible();
-    await chart.getByRole('button', { name: 'Alles' }).click();
+    await expect(chart.getByText('76.5 kg', { exact: true })).toBeVisible();
+    await chart.getByRole('button', { name: '30 days' }).click();
+    await expect(chart.getByRole('button', { name: '30 days' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(chart.getByText('2 measurements')).toBeVisible();
+    await chart.getByRole('button', { name: '90 days' }).click();
+    await expect(chart.getByText('3 measurements')).toBeVisible();
+    await chart.getByRole('button', { name: 'All time' }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await context.setOffline(true);
-    await row(page, '78,4 kg').getByRole('button', { name: 'Bearbeiten' }).click();
-    await save(page, '79,1', '2026-01-03T10:00');
-    await expect(page.getByRole('status').getByText('1 Änderung offen')).toBeVisible();
-    await expect(chart.getByText('Noch nicht synchronisiert')).toBeVisible();
-    await row(page, '76,5 kg').getByRole('button', { name: 'Löschen', exact: true }).click();
-    await row(page, '76,5 kg').getByRole('button', { name: 'Löschen bestätigen' }).click();
-    await expect(page.getByRole('status').getByText('2 Änderungen offen')).toBeVisible();
-    await expect(chart.getByText('2 Messungen')).toBeVisible();
+    await row(page, '78.4 kg').getByRole('button', { name: 'Edit' }).click();
+    await save(page, '79.1', '2026-01-03T10:00');
+    await expect(page.getByRole('status').getByText('1 pending change')).toBeVisible();
+    await expect(chart.getByText('Not synced yet')).toBeVisible();
+    await row(page, '76.5 kg').getByRole('button', { name: 'Delete', exact: true }).click();
+    await row(page, '76.5 kg').getByRole('button', { name: 'Confirm deletion' }).click();
+    await expect(page.getByRole('status').getByText('2 pending changes')).toBeVisible();
+    await expect(chart.getByText('2 measurements')).toBeVisible();
     await context.setOffline(false);
-    await expect(page.getByText('Synchronisiert', { exact: true })).toBeVisible();
-    await expect(chart.getByText('Noch nicht synchronisiert')).toHaveCount(0);
-    await expect(row(page, '79,1 kg').getByText('Abgeglichen')).toBeVisible();
-    await expect(row(page, '76,5 kg')).toHaveCount(0);
+    await expect(page.getByText('Synced', { exact: true })).toBeVisible();
+    await expect(chart.getByText('Not synced yet')).toHaveCount(0);
+    await expect(row(page, '79.1 kg').getByText('Up to date')).toBeVisible();
+    await expect(row(page, '76.5 kg')).toHaveCount(0);
   } finally { await context.close(); }
 });
 
@@ -72,13 +72,13 @@ test('a local correction is saved while the original upload is waiting', async (
     });
     await save(page, '71');
     await expect.poll(() => uploads).toBe(1);
-    await expect(page.getByRole('status').getByText('Synchronisiere …')).toBeVisible();
-    await row(page, '71 kg').getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(page.getByRole('status').getByText('Syncing…')).toBeVisible();
+    await row(page, '71 kg').getByRole('button', { name: 'Edit' }).click();
     await save(page, '72');
-    await expect(row(page, '72 kg').getByText('Ausstehend')).toBeVisible();
+    await expect(row(page, '72 kg').getByText('Pending')).toBeVisible();
     release();
 
-    await expect(page.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await expect(page.getByText('Synced', { exact: true })).toBeVisible();
     const other = await peer.newPage();
     await signIn(other, account);
     await expect(row(other, '72 kg')).toBeVisible();

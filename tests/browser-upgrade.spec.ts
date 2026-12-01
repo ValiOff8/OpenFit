@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { addExercise, addTraining, goToTraining, history } from './training-ui';
-import { password, register, row, save, signIn } from './weight-ui';
+import { goToTraining, history } from './training-ui';
+import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
+import { password, row, signIn } from './weight-ui';
 
 const baseline = process.env.OPENFIT_TEST_BASELINE_WEB;
 const types = new Map([
@@ -51,24 +52,17 @@ test('activates the new PWA with pending weight and training intact', async ({ b
   const fresh = await browser.newContext({ baseURL: origin });
   try {
     let page = await context.newPage();
-    await register(page, account);
+    await page.goto('/');
+    await registerBaseline(page, account);
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     const old = await page.evaluate(() => caches.keys());
     expect(old).toHaveLength(1);
     expect(old[0]).not.toBe(upgraded);
-    await goToTraining(page);
-    await addExercise(page, 'Langhantelrudern');
-    await expect(page.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await addBaselineExercise(page, 'Barbell row');
 
     await context.setOffline(true);
     await page.reload();
-    await signIn(page, account, password, false);
-    await expect(page.getByText('Offline', { exact: true })).toBeVisible();
-    await save(page, '77,13');
-    await expect(row(page, '77,13 kg').getByText('Ausstehend')).toBeVisible();
-    await goToTraining(page);
-    await addTraining(page, '2026-03-19T10:00', [['18', '12'], ['25', '8']]);
-    await expect(page.getByText('2 Änderungen offen')).toBeVisible();
+    await queueBaselineChanges(page, account, '77,13');
 
     apiAvailable = false;
     shell = current;
@@ -79,17 +73,18 @@ test('activates the new PWA with pending weight and training intact', async ({ b
     page = await context.newPage();
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([upgraded]);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await signIn(page, account, password, false);
-    await expect(row(page, '77,13 kg').getByText('Ausstehend')).toBeVisible();
+    await expect(row(page, '77.13 kg').getByText('Pending')).toBeVisible();
     await goToTraining(page);
     await expect(history(page).getByText('25 kg')).toBeVisible();
-    await expect(page.getByText('2 Änderungen offen')).toBeVisible();
+    await expect(page.getByText('2 pending changes')).toBeVisible();
 
     apiAvailable = true;
-    await expect(page.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
     const other = await fresh.newPage();
     await signIn(other, account);
-    await expect(row(other, '77,13 kg')).toHaveCount(1);
+    await expect(row(other, '77.13 kg')).toHaveCount(1);
     await goToTraining(other);
     await expect(history(other).getByRole('listitem')).toHaveCount(2);
     await expect(history(other).getByText('25 kg')).toBeVisible();

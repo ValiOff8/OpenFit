@@ -1,5 +1,6 @@
-export const kgNumber = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
-export const dateTime = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+export const displayLocale = 'en-GB';
+export const kgNumber = new Intl.NumberFormat(displayLocale, { maximumFractionDigits: 3 });
+export const dateTime = new Intl.DateTimeFormat(displayLocale, { dateStyle: 'medium', timeStyle: 'short' });
 export const formatKg = (grams: number) => kgNumber.format(grams / 1000) + ' kg';
 
 export function toDateInput(iso: string) {

@@ -30,8 +30,8 @@ function confirm() {
     @keydown.esc.stop.prevent="cancel">
     <p>{{ question }}</p>
     <div class="row-actions">
-      <button ref="cancelButton" type="button" class="quiet" @click="cancel">Abbrechen</button>
-      <button type="button" class="quiet danger" :disabled="disabled" @click="confirm">Löschen bestätigen</button>
+      <button ref="cancelButton" type="button" class="quiet" @click="cancel">Cancel</button>
+      <button type="button" class="quiet danger" :disabled="disabled" @click="confirm">Confirm deletion</button>
     </div>
   </div>
   <button v-else ref="openButton" type="button" class="quiet danger" :disabled="disabled" @click="ask">{{ label }}</button>

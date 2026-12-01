@@ -42,7 +42,7 @@ let release: (() => void) | undefined;
 let refreshId = 0;
 let syncRequested = false;
 
-const headings: Record<Mode, string> = { login: 'Anmelden', register: 'Konto erstellen', recover: 'Konto wiederherstellen' };
+const headings: Record<Mode, string> = { login: 'Sign in', register: 'Create account', recover: 'Recover account' };
 const sorted = computed(() => [...rows.value].sort((a, b) => {
   if (a.conflict !== b.conflict) return Number(b.conflict) - Number(a.conflict);
   return Date.parse(b.local?.measuredAt ?? b.remote?.measuredAt ?? '1970-01-01') -
@@ -57,12 +57,12 @@ const pendingCount = computed(() => syncRows.value.filter(row => row.pending && 
 const conflictCount = computed(() => syncRows.value.filter(row => row.conflict).length);
 const syncStatus = computed(() => {
   const labels = {
-    waiting: 'Synchronisierung ausstehend',
-    syncing: 'Synchronisiere …',
-    synced: conflictCount.value ? 'Konflikte prüfen' : pendingCount.value ? 'Synchronisierung ausstehend' : 'Synchronisiert',
+    waiting: 'Sync pending',
+    syncing: 'Syncing…',
+    synced: conflictCount.value ? 'Review conflicts' : pendingCount.value ? 'Sync pending' : 'Synced',
     offline: 'Offline',
-    reauth: 'Zum Synchronisieren erneut anmelden',
-    failed: 'Synchronisierung fehlgeschlagen',
+    reauth: 'Sign in again to sync',
+    failed: 'Sync failed',
   };
   return labels[phase.value];
 });
@@ -81,7 +81,7 @@ function selectMode(value: Mode) {
   code.value = '';
 }
 function describeError(reason: unknown) {
-  return reason instanceof Error ? reason.message : 'Die Änderung konnte nicht gespeichert werden.';
+  return reason instanceof Error ? reason.message : 'Could not save the change.';
 }
 
 async function action(work: () => Promise<void>, syncAfter = false) {
@@ -122,8 +122,8 @@ async function submitAuth() {
   await action(async () => {
     const user = username.value.trim().toLowerCase();
     const pass = password.value;
-    if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(user)) throw new Error('Der Benutzername braucht 3 bis 32 Zeichen (a–z, 0–9, Punkt, Unterstrich oder Bindestrich).');
-    if (mode.value !== 'login' && pass.length < 12) throw new Error('Verwende mindestens 12 Zeichen für dein Passwort.');
+    if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(user)) throw new Error('Use 3 to 32 characters for your username. Start with a letter (a–z) or number. You can also use periods, underscores and hyphens.');
+    if (mode.value !== 'login' && pass.length < 12) throw new Error('Use at least 12 characters for your password.');
     release = await claimVault(user);
     try {
       if (mode.value === 'login') {
@@ -143,7 +143,7 @@ async function submitAuth() {
       } else {
         const recovering = mode.value === 'recover';
         const recoveryCode = code.value.trim();
-        if (recovering && !/^[A-Za-z0-9_-]{43}$/.test(recoveryCode)) throw new Error('Der Wiederherstellungscode ist ungültig.');
+        if (recovering && !/^[A-Za-z0-9_-]{43}$/.test(recoveryCode)) throw new Error('Invalid recovery code.');
         const old = recovering ? await login(user, recoveryCode, 'recovery') : undefined;
         const id = old?.accountId ?? crypto.randomUUID();
         const raw = old ? new Uint8Array(old.raw) : random(32);
@@ -277,7 +277,7 @@ function saveWeight() {
     const grams = parseGrams(weight.value);
     const measured = new Date(date.value);
     if (!Number.isInteger(grams) || grams < 100 || grams > 500_000 ||
-        !Number.isFinite(measured.valueOf())) throw new Error('Gib ein Gewicht zwischen 0,1 und 500 kg und einen gültigen Zeitpunkt ein.');
+        !Number.isFinite(measured.valueOf())) throw new Error('Enter a weight from 0.1 to 500 kg and a valid date and time.');
     await vault.value!.save(editing.value?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, editing.value?.stamp);
     await refresh();
     resetForm();
@@ -318,7 +318,7 @@ function submitPasswordChange() {
   if (syncing.value) return;
   void action(async () => {
     const pass = newPassword.value;
-    if (pass.length < 12) throw new Error('Verwende mindestens 12 Zeichen für dein neues Passwort.');
+    if (pass.length < 12) throw new Error('Use at least 12 characters for your new password.');
     const current = await login(accountName.value, oldPassword.value, 'password');
     try {
       if (current.accountId !== vault.value!.accountId) throw new ApiError(401);
@@ -358,65 +358,65 @@ onUnmounted(() => {
   <div class="shell">
     <header class="top">
       <div class="brand"><img src="/icon.svg" width="36" height="36" alt="">OpenFit</div>
-      <button v-if="vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Sperren</button>
+      <button v-if="vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
     </header>
 
     <main>
-      <p v-if="offlineWarning" class="notice" role="status">Die Browser-App konnte nicht für einen Offline-Neustart gespeichert werden.</p>
+      <p v-if="offlineWarning" class="notice" role="status">The browser could not save the app for offline use.</p>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
       <section v-if="pendingAccount" class="auth card" aria-labelledby="recovery-heading">
-        <h1 id="recovery-heading">Wiederherstellungscode sichern</h1>
-        <p>Speichere diesen Code an einem sicheren Ort. Damit kannst du deinen Verlauf auf einem neuen Gerät wieder öffnen.</p>
+        <h1 id="recovery-heading">Save your recovery code</h1>
+        <p>Keep this code somewhere safe. Use it to recover your history on a new device.</p>
         <output class="code" data-testid="recovery-code">{{ pendingAccount.code }}</output>
-        <p>Wenn Passwort und Code verloren gehen, können wir deine Einträge nicht wiederherstellen.</p>
-        <button type="button" :disabled="busy" @click="confirmAccount">Code gesichert · Weiter</button>
-        <button class="quiet" type="button" :disabled="busy" @click="cancelAccount">Abbrechen</button>
+        <p>You will need your password or this code to recover your entries on a new device.</p>
+        <button type="button" :disabled="busy" @click="confirmAccount">Continue after saving the code</button>
+        <button class="quiet" type="button" :disabled="busy" @click="cancelAccount">Cancel</button>
       </section>
 
       <section v-else-if="!vault" class="auth card" aria-labelledby="auth-heading">
         <h1 id="auth-heading">{{ headings[mode] }}</h1>
         <form @submit.prevent="submitAuth">
-          <label for="username">Benutzername</label>
+          <label for="username">Username</label>
           <input id="username" v-model="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
           <template v-if="mode === 'recover'">
-            <label for="code">Wiederherstellungscode</label>
+            <label for="code">Recovery code</label>
             <input id="code" v-model="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
           </template>
-          <label for="password">{{ mode === 'recover' ? 'Neues Passwort' : 'Passwort' }}</label>
+          <label for="password">{{ mode === 'recover' ? 'New password' : 'Password' }}</label>
           <input id="password" v-model="password" type="password" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" maxlength="128" required>
           <button :disabled="busy">{{ headings[mode] }}</button>
         </form>
-        <nav class="auth-links" aria-label="Konto">
-          <button v-if="mode !== 'login'" type="button" class="quiet" :disabled="busy" @click="selectMode('login')">Zur Anmeldung</button>
-          <button v-if="mode === 'login'" type="button" class="quiet" :disabled="busy" @click="selectMode('register')">Konto erstellen</button>
-          <button v-if="mode === 'login'" type="button" class="quiet" :disabled="busy" @click="selectMode('recover')">Konto wiederherstellen</button>
+        <nav class="auth-links" aria-label="Account">
+          <button v-if="mode !== 'login'" type="button" class="quiet" :disabled="busy" @click="selectMode('login')">Back to sign-in</button>
+          <button v-if="mode === 'login'" type="button" class="quiet" :disabled="busy" @click="selectMode('register')">Create account</button>
+          <button v-if="mode === 'login'" type="button" class="quiet" :disabled="busy" @click="selectMode('recover')">Recover account</button>
         </nav>
       </section>
 
       <template v-else>
-        <nav class="sections" aria-label="Bereiche">
-          <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="section = 'weight'">Körpergewicht</button>
+        <nav class="sections" aria-label="Sections">
+          <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="section = 'weight'">Body weight</button>
           <button type="button" class="quiet" :aria-pressed="section === 'training'" @click="section = 'training'">Training</button>
         </nav>
         <section class="summary">
           <div v-if="section === 'weight'">
-            <h1>Körpergewicht</h1>
+            <h1>Body weight</h1>
             <p v-if="latest" class="latest">{{ formatWeight(latest) }}</p>
-            <p v-if="latest" class="muted">Letzte Messung · {{ formatDate(latest) }}</p>
-            <p v-else class="muted">Erfasse dein erstes Gewicht.</p>
+            <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
+            <p v-else class="muted">Log your first weight measurement.</p>
           </div>
           <h1 v-else>Training</h1>
-          <div class="sync" aria-label="Synchronisierung">
+          <div class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
-              <span v-if="pendingCount">{{ pendingCount === 1 ? '1 Änderung offen' : pendingCount + ' Änderungen offen' }}</span>
-              <span v-if="conflictCount">{{ conflictCount === 1 ? '1 Konflikt' : conflictCount + ' Konflikte' }}</span>
+              <span v-if="pendingCount">{{ pendingCount === 1 ? '1 pending change' : pendingCount + ' pending changes' }}</span>
+              <span v-if="conflictCount">{{ conflictCount === 1 ? '1 conflict' : conflictCount + ' conflicts' }}</span>
             </div>
-            <p v-if="lastSync" class="sync-time">Letzter Abgleich · <time :datetime="lastSync">{{ dateTime.format(new Date(lastSync)) }}</time></p>
+            <p v-if="lastSync" class="sync-time">Last synced · <time :datetime="lastSync">{{ dateTime.format(new Date(lastSync)) }}</time></p>
             <p v-if="syncError" class="sync-error">{{ syncError }}</p>
-            <button v-if="phase === 'reauth'" type="button" class="quiet" :disabled="busy || syncing" @click="lock">Erneut anmelden</button>
-            <button v-else type="button" class="quiet" :disabled="busy || syncing" @click="sync(true)">Jetzt synchronisieren</button>
+            <button v-if="phase === 'reauth'" type="button" class="quiet" :disabled="busy || syncing" @click="lock">Sign in again</button>
+            <button v-else type="button" class="quiet" :disabled="busy || syncing" @click="sync(true)">Sync now</button>
           </div>
         </section>
 
@@ -425,36 +425,36 @@ onUnmounted(() => {
 
         <div v-else class="dashboard">
           <section class="card editor" aria-labelledby="editor-heading">
-            <h2 id="editor-heading">{{ editing?.conflict ? 'Konflikt bearbeiten' : editing ? 'Eintrag korrigieren' : 'Gewicht erfassen' }}</h2>
+            <h2 id="editor-heading">{{ editing?.conflict ? 'Resolve conflict' : editing ? 'Edit measurement' : 'Log weight' }}</h2>
             <form @submit.prevent="saveWeight">
-              <label for="weight">Gewicht in kg</label>
-              <input id="weight" v-model="weight" inputmode="decimal" placeholder="z. B. 72,5" maxlength="7" :disabled="busy" required>
-              <label for="date">Datum und Uhrzeit</label>
+              <label for="weight">Weight in kg</label>
+              <input id="weight" v-model="weight" inputmode="decimal" placeholder="e.g. 72.5" maxlength="7" :disabled="busy" required>
+              <label for="date">Date and time</label>
               <input id="date" v-model="date" type="datetime-local" :disabled="busy" required>
-              <button :disabled="busy">{{ editing?.conflict ? 'Als neue Fassung speichern' : 'Eintrag speichern' }}</button>
-              <button v-if="editing" type="button" class="quiet" @click="resetForm">Abbrechen</button>
+              <button :disabled="busy">{{ editing?.conflict ? 'Save as new version' : 'Save measurement' }}</button>
+              <button v-if="editing" type="button" class="quiet" @click="resetForm">Cancel</button>
             </form>
           </section>
 
           <WeightChart :measurements="measurements" />
 
           <section class="card history" aria-labelledby="history-heading">
-            <h2 id="history-heading">Verlauf</h2>
-            <p v-if="!sorted.length" class="muted">Hier erscheinen deine Messungen.</p>
+            <h2 id="history-heading">History</h2>
+            <p v-if="!sorted.length" class="muted">Your measurements will appear here.</p>
             <ul v-else class="entries">
               <li v-for="row in sorted" :key="row.id" :class="{ conflict: row.conflict }">
                 <div>
-                  <strong>{{ row.local ? formatWeight(row.local) : 'Gelöscht' }}</strong>
+                  <strong>{{ row.local ? formatWeight(row.local) : 'Deleted' }}</strong>
                   <small v-if="row.local"><time :datetime="row.local.measuredAt">{{ formatDate(row.local) }}</time></small>
-                  <small v-if="row.conflict">Konflikt · Server: {{ row.remote ? formatWeight(row.remote) + ' · ' + formatDate(row.remote) : 'gelöscht' }}</small>
-                  <small v-else-if="row.pending" class="entry-status pending">Ausstehend</small>
-                  <small v-else class="entry-status">Abgeglichen</small>
+                  <small v-if="row.conflict">Conflict · Server: {{ row.remote ? formatWeight(row.remote) + ' · ' + formatDate(row.remote) : 'deleted' }}</small>
+                  <small v-else-if="row.pending" class="entry-status pending">Pending</small>
+                  <small v-else class="entry-status">Up to date</small>
                 </div>
                 <div class="row-actions">
-                  <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Fassung wählen oder bearbeiten' : 'Bearbeiten' }}</button>
-                  <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Löschen"
-                    question="Diesen Gewichtseintrag löschen?" :disabled="busy" @confirm="remove(row)" />
-                  <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Serverfassung übernehmen</button>
+                  <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Review or edit versions' : 'Edit' }}</button>
+                  <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete"
+                    question="Delete this measurement?" :disabled="busy" @confirm="remove(row)" />
+                  <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Use server version</button>
                 </div>
               </li>
             </ul>
@@ -462,14 +462,14 @@ onUnmounted(() => {
         </div>
 
         <section class="account">
-          <button type="button" class="quiet" @click="changePassword = !changePassword">{{ changePassword ? 'Passwortformular schließen' : 'Passwort ändern' }}</button>
+          <button type="button" class="quiet" @click="changePassword = !changePassword">{{ changePassword ? 'Close password form' : 'Change password' }}</button>
           <form v-if="changePassword" class="card" @submit.prevent="submitPasswordChange">
             <input type="text" autocomplete="username" hidden :value="accountName">
-            <label for="old-password">Aktuelles Passwort</label>
+            <label for="old-password">Current password</label>
             <input id="old-password" v-model="oldPassword" type="password" autocomplete="current-password" maxlength="128" required>
-            <label for="new-password">Neues Passwort</label>
+            <label for="new-password">New password</label>
             <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" maxlength="128" required>
-            <button :disabled="busy || syncing">Neues Passwort speichern</button>
+            <button :disabled="busy || syncing">Save new password</button>
           </form>
         </section>
       </template>

@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { _android, expect, test as base, type Page } from '@playwright/test';
 import { password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
+import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
 const baselineApk = process.env.OPENFIT_TEST_BASELINE_APK;
@@ -54,7 +55,7 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
       if (!output.includes('Status: ok')) throw new Error(output);
       const webView = await device.webView({ pkg: packageName }, { timeout: 20_000 });
       const page = await webView.page();
-      await expect(page.getByRole('heading', { name: 'Anmelden', exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#username')).toBeVisible({ timeout: 15_000 });
       expect(await page.evaluate(() => isSecureContext && 'HybridWebView' in window)).toBe(true);
       return page;
     };
@@ -68,7 +69,7 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
         await adb('install', '-r', apk);
       };
       const tapTraining = async (page: Page) => {
-        const button = page.getByRole('navigation', { name: 'Bereiche' }).getByRole('button', { name: 'Training', exact: true });
+        const button = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training', exact: true });
         const target = await button.boundingBox();
         if (!target) throw new Error('The Training section button is outside the viewport.');
         const pixelRatio = await page.evaluate(() => window.devicePixelRatio);
@@ -104,37 +105,30 @@ test.describe('Android APK update', () => {
     test.setTimeout(150_000);
     const account = 'fit-' + randomUUID().slice(0, 12);
     let phone = await emulator.launch();
-    await register(phone, account, false);
-    await goToTraining(phone);
-    await addExercise(phone, 'Kurzhantelrudern');
-    await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await registerBaseline(phone, account);
+    await addBaselineExercise(phone, 'Dumbbell row');
 
     await emulator.closeTunnel();
     phone = await emulator.launch();
-    await signIn(phone, account, password, false);
-    await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
-    await save(phone, '76,23');
-    await expect(row(phone, '76,23 kg').getByText('Ausstehend')).toBeVisible();
-    await goToTraining(phone);
-    await addTraining(phone, '2026-03-19T10:00', [['18', '12'], ['25', '8']]);
-    await expect(phone.getByText('2 Änderungen offen')).toBeVisible();
+    await queueBaselineChanges(phone, account, '76,23');
 
     await emulator.installUpdate();
     phone = await emulator.launch();
+    await expect(phone.locator('html')).toHaveAttribute('lang', 'en-GB');
     await signIn(phone, account, password, false);
     await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
-    await expect(row(phone, '76,23 kg').getByText('Ausstehend')).toBeVisible();
+    await expect(row(phone, '76.23 kg').getByText('Pending')).toBeVisible();
     await goToTraining(phone);
     await expect(history(phone).getByText('25 kg')).toBeVisible();
-    await expect(phone.getByText('2 Änderungen offen')).toBeVisible();
+    await expect(phone.getByText('2 pending changes')).toBeVisible();
 
     await emulator.openTunnel();
-    await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
     const desktop = await browser.newContext({ baseURL });
     try {
       const web = await desktop.newPage();
       await signIn(web, account);
-      await expect(row(web, '76,23 kg')).toHaveCount(1);
+      await expect(row(web, '76.23 kg')).toHaveCount(1);
       await goToTraining(web);
       await expect(history(web).getByRole('listitem')).toHaveCount(2);
       await expect(history(web).getByText('25 kg')).toBeVisible();
@@ -148,67 +142,67 @@ test('installed Android app syncs with the browser and reconnects after account 
   let phone = await launch();
   const name = 'fit-' + randomUUID().slice(0, 12);
   const recoveryCode = await register(phone, name, false);
-  await save(phone, '73,517');
-  await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(phone.getByRole('region', { name: 'Gewichtsdiagramm' }).getByText('1 Messung')).toBeVisible();
+  await save(phone, '73.517');
+  await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(phone.getByRole('region', { name: 'Weight chart' }).getByText('1 measurement')).toBeVisible();
 
   const desktop = await browser.newContext({ baseURL });
   const freshProfile = await browser.newContext({ baseURL });
   try {
     const web = await desktop.newPage();
     await signIn(web, name);
-    await expect(row(web, '73,517 kg')).toBeVisible();
+    await expect(row(web, '73.517 kg')).toBeVisible();
 
     await closeTunnel();
     // Removing an ADB reverse listener can leave existing HTTP connections alive.
     phone = await launch();
     await signIn(phone, name, password, false);
     await expect(phone.getByText('Offline', { exact: true })).toBeVisible({ timeout: 15_000 });
-    await row(phone, '73,517 kg').getByRole('button', { name: 'Bearbeiten' }).click();
-    await save(phone, '74,2');
-    await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible();
-    await save(phone, '75,4');
-    await expect(row(phone, '75,4 kg').getByText('Ausstehend')).toBeVisible();
-    const chart = phone.getByRole('region', { name: 'Gewichtsdiagramm' });
-    await chart.getByRole('button', { name: '30 Tage' }).click();
-    await expect(chart.getByText('2 Messungen')).toBeVisible();
-    await expect(chart.getByText('Noch nicht synchronisiert')).toBeVisible();
-    await expect(phone.getByRole('status').getByText('2 Änderungen offen')).toBeVisible();
+    await row(phone, '73.517 kg').getByRole('button', { name: 'Edit' }).click();
+    await save(phone, '74.2');
+    await expect(row(phone, '74.2 kg').getByText('Pending')).toBeVisible();
+    await save(phone, '75.4');
+    await expect(row(phone, '75.4 kg').getByText('Pending')).toBeVisible();
+    const chart = phone.getByRole('region', { name: 'Weight chart' });
+    await chart.getByRole('button', { name: '30 days' }).click();
+    await expect(chart.getByText('2 measurements')).toBeVisible();
+    await expect(chart.getByText('Not synced yet')).toBeVisible();
+    await expect(phone.getByRole('status').getByText('2 pending changes')).toBeVisible();
     phone = await launch();
     await signIn(phone, name, password, false);
-    await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible({ timeout: 15_000 });
-    await expect(row(phone, '75,4 kg').getByText('Ausstehend')).toBeVisible();
+    await expect(row(phone, '74.2 kg').getByText('Pending')).toBeVisible({ timeout: 15_000 });
+    await expect(row(phone, '75.4 kg').getByText('Pending')).toBeVisible();
     await pull(web);
-    await expect(row(web, '73,517 kg')).toBeVisible();
-    await expect(row(web, '74,2 kg')).toHaveCount(0);
+    await expect(row(web, '73.517 kg')).toBeVisible();
+    await expect(row(web, '74.2 kg')).toHaveCount(0);
 
     await openTunnel();
-    await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toHaveCount(0, { timeout: 20_000 });
+    await expect(row(phone, '74.2 kg').getByText('Pending')).toHaveCount(0, { timeout: 20_000 });
     await pull(web);
-    await expect(row(web, '74,2 kg')).toBeVisible();
-    await expect(row(web, '75,4 kg')).toBeVisible();
-    await row(web, '74,2 kg').getByRole('button', { name: 'Bearbeiten' }).click();
-    await save(web, '74,3');
-    await expect(row(phone, '74,3 kg')).toBeVisible({ timeout: 15_000 });
-    await expect(phone.getByRole('region', { name: 'Gewichtsdiagramm' }).getByText('Noch nicht synchronisiert')).toHaveCount(0);
+    await expect(row(web, '74.2 kg')).toBeVisible();
+    await expect(row(web, '75.4 kg')).toBeVisible();
+    await row(web, '74.2 kg').getByRole('button', { name: 'Edit' }).click();
+    await save(web, '74.3');
+    await expect(row(phone, '74.3 kg')).toBeVisible({ timeout: 15_000 });
+    await expect(phone.getByRole('region', { name: 'Weight chart' }).getByText('Not synced yet')).toHaveCount(0);
 
     const restored = await freshProfile.newPage();
     await restored.goto('/');
-    await restored.getByRole('button', { name: 'Konto wiederherstellen' }).click();
-    await restored.getByLabel('Benutzername').fill(name);
-    await restored.getByLabel('Wiederherstellungscode').fill(recoveryCode);
-    await restored.getByLabel('Neues Passwort').fill(resetPassword);
-    await restored.getByRole('button', { name: 'Konto wiederherstellen' }).click();
+    await restored.getByRole('button', { name: 'Recover account' }).click();
+    await restored.getByLabel('Username').fill(name);
+    await restored.getByLabel('Recovery code').fill(recoveryCode);
+    await restored.getByLabel('New password').fill(resetPassword);
+    await restored.getByRole('button', { name: 'Recover account' }).click();
     const replacement = await restored.getByTestId('recovery-code').textContent();
     expect(replacement).toMatch(/^[a-zA-Z0-9_-]{43}$/);
     expect(replacement).not.toBe(recoveryCode);
-    await restored.getByRole('button', { name: 'Code gesichert' }).click();
-    await expect(row(restored, '74,3 kg')).toBeVisible();
-    await expect(phone.getByText('Zum Synchronisieren erneut anmelden')).toBeVisible({ timeout: 15_000 });
-    await phone.getByRole('button', { name: 'Sperren' }).click();
+    await restored.getByRole('button', { name: 'Continue after saving the code' }).click();
+    await expect(row(restored, '74.3 kg')).toBeVisible();
+    await expect(phone.getByText('Sign in again to sync')).toBeVisible({ timeout: 15_000 });
+    await phone.getByRole('button', { name: 'Lock' }).click();
     await signIn(phone, name, resetPassword, false);
-    await expect(row(phone, '74,3 kg')).toBeVisible();
-    await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible();
+    await expect(row(phone, '74.3 kg')).toBeVisible();
+    await expect(phone.getByText('Synced', { exact: true })).toBeVisible();
   } finally {
     await Promise.all([desktop.close(), freshProfile.close()]);
   }
@@ -223,10 +217,10 @@ test('installed Android app keeps offline exercises and sets and syncs them with
   // Use Android's touch target to detect native UI overlapping the section button.
   await emulator.tapTraining(phone);
   await expect(phone.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
-  await addExercise(phone, 'Rudern mit Hantel');
+  await addExercise(phone, 'Dumbbell row');
   await addTraining(phone, '2026-03-19T10:00', [['18', '12'], ['24', '8'], ['20', '9']]);
-  await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(trainingChart(phone).getByText('1 Trainingseintrag')).toBeVisible();
+  await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(trainingChart(phone).getByText('1 workout')).toBeVisible();
   await expect(history(phone).getByRole('listitem')).toHaveCount(3);
 
   const desktop = await browser.newContext({ baseURL });
@@ -243,41 +237,41 @@ test('installed Android app keeps offline exercises and sets and syncs them with
     await signIn(phone, account, password, false);
     await expect(phone.getByText('Offline', { exact: true })).toBeVisible({ timeout: 15_000 });
     await goToTraining(phone);
-    await addExercise(phone, 'Klimmzug');
+    await addExercise(phone, 'Pull-up');
     await addTraining(phone, '2026-03-22T11:00', [['0', '6'], ['5', '4']]);
-    await expect(phone.getByText('2 Änderungen offen')).toBeVisible();
-    await expect(trainingChart(phone).getByText('Noch nicht synchronisiert')).toBeVisible();
+    await expect(phone.getByText('2 pending changes')).toBeVisible();
+    await expect(trainingChart(phone).getByText('Not synced yet')).toBeVisible();
 
     phone = await launch();
     await signIn(phone, account, password, false);
     await goToTraining(phone);
-    await phone.getByLabel('Übung auswählen').selectOption({ label: 'Klimmzug' });
+    await phone.getByLabel('Select exercise').selectOption({ label: 'Pull-up' });
     await expect(history(phone).getByText('0 kg', { exact: true })).toBeVisible();
-    await expect(history(phone).getByText('4 Wiederholungen')).toBeVisible();
-    await expect(phone.getByText('2 Änderungen offen')).toBeVisible();
-    await expect(web.getByRole('option', { name: 'Klimmzug' })).toHaveCount(0);
+    await expect(history(phone).getByText('4 reps')).toBeVisible();
+    await expect(phone.getByText('2 pending changes')).toBeVisible();
+    await expect(web.getByRole('option', { name: 'Pull-up' })).toHaveCount(0);
 
     await openTunnel();
-    await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
     await pull(web);
-    await web.getByLabel('Übung auswählen').selectOption({ label: 'Klimmzug' });
+    await web.getByLabel('Select exercise').selectOption({ label: 'Pull-up' });
     await expect(history(web).getByText('5 kg', { exact: true })).toBeVisible();
     await expect(history(web).getByRole('listitem')).toHaveCount(2);
-    await history(web).getByRole('button', { name: 'Training bearbeiten' }).click();
-    await setFields(web, 2).getByLabel('Gewicht in kg').fill('7,5');
+    await history(web).getByRole('button', { name: 'Edit workout' }).click();
+    await setFields(web, 2).getByLabel('Weight in kg').fill('7,5');
     await saveTraining(web);
-    await expect(web.getByText('Synchronisiert', { exact: true })).toBeVisible();
-    await expect(history(phone).getByText('7,5 kg', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(web.getByText('Synced', { exact: true })).toBeVisible();
+    await expect(history(phone).getByText('7.5 kg', { exact: true })).toBeVisible({ timeout: 15_000 });
     await trainingChart(phone).locator('canvas').press('ArrowRight');
-    await expect(trainingChart(phone).getByText('7,5 kg', { exact: true })).toBeVisible();
-    await history(phone).getByRole('button', { name: 'Training löschen' }).click();
-    await history(phone).getByRole('button', { name: 'Abbrechen' }).click();
-    await expect(history(phone).getByText('7,5 kg', { exact: true })).toBeVisible();
-    await history(phone).getByRole('button', { name: 'Training löschen' }).click();
-    await history(phone).getByRole('button', { name: 'Löschen bestätigen' }).click();
-    await expect(history(phone).getByText('Für diese Übung sind noch keine Sätze erfasst.')).toBeVisible({ timeout: 15_000 });
-    await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(trainingChart(phone).getByText('7.5 kg', { exact: true })).toBeVisible();
+    await history(phone).getByRole('button', { name: 'Delete workout' }).click();
+    await history(phone).getByRole('button', { name: 'Cancel' }).click();
+    await expect(history(phone).getByText('7.5 kg', { exact: true })).toBeVisible();
+    await history(phone).getByRole('button', { name: 'Delete workout' }).click();
+    await history(phone).getByRole('button', { name: 'Confirm deletion' }).click();
+    await expect(history(phone).getByText('There are no sets for this exercise yet.')).toBeVisible({ timeout: 15_000 });
+    await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 15_000 });
     await pull(web);
-    await expect(history(web).getByText('Für diese Übung sind noch keine Sätze erfasst.')).toBeVisible();
+    await expect(history(web).getByText('There are no sets for this exercise yet.')).toBeVisible();
   } finally { await desktop.close(); }
 });

@@ -8,12 +8,12 @@ declare global {
 
 export class ApiError extends Error {
   constructor(public status: number, public data?: unknown) {
-    super(({ 0: 'Server nicht erreichbar. Deine lokalen Änderungen bleiben gespeichert.',
-      400: 'Die Anfrage ist ungültig.',
-      401: 'Die Anmeldung ist ungültig oder abgelaufen.',
-      409: 'Der Benutzername ist bereits vergeben.',
-      429: 'Zu viele Anfragen. Bitte versuche es in einer Minute erneut.',
-    } as Record<number, string>)[status] ?? 'Der Server konnte die Anfrage nicht verarbeiten.');
+    super(({ 0: 'Server unavailable. Your changes are saved locally.',
+      400: 'Invalid request.',
+      401: 'Sign-in is invalid or has expired.',
+      409: 'This username is already taken.',
+      429: 'Too many requests. Try again in a minute.',
+    } as Record<number, string>)[status] ?? 'The server could not process the request.');
   }
 }
 
