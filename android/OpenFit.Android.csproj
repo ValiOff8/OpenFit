@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>OpenFit</ApplicationTitle>
     <ApplicationId>org.openfit.prototype</ApplicationId>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <!-- adb install and the emulator test install the APK directly. -->
@@ -25,5 +25,7 @@
   <Target Name="ValidateOpenFitBuild" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('../client/dist-android/index.html')" Text="Run npm run build:android in the repository root before building the APK." />
     <Error Condition="'$(OpenFitApiOrigin)' == ''" Text="Set OpenFitApiOrigin to the HTTPS origin of the API." />
+    <Error Condition="'$(Configuration)' == 'Release' and !$([System.String]::Copy('$(OpenFitApiOrigin)').StartsWith('https://'))" Text="A Release APK requires an HTTPS OpenFitApiOrigin." />
+    <Error Condition="'$(Configuration)' == 'Release' and ('$(AndroidKeyStore)' != 'true' or !Exists('$(AndroidSigningKeyStore)') or '$(AndroidSigningKeyAlias)' == '' or '$(AndroidSigningKeyPass)' == '' or '$(AndroidSigningStorePass)' == '')" Text="Set AndroidKeyStore and all AndroidSigning properties to sign a Release APK." />
   </Target>
 </Project>

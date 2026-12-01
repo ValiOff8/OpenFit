@@ -1,0 +1,74 @@
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: local
+
+services:
+  db:
+    <<: *service
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: openfit
+      POSTGRES_USER: openfit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    networks: [data]
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, openfit, -d, openfit]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    <<: *service
+    image: ${COMPOSE_PROJECT_NAME:-openfit}-api
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      OPENFIT_PAKE_SETUP: ${OPENFIT_PAKE_SETUP:-}
+      OPENFIT_LOOKUP_KEY: ${OPENFIT_LOOKUP_KEY:-}
+      ConnectionStrings__OpenFit: Host=db;Database=openfit;Username=openfit;Password=${POSTGRES_PASSWORD:-};Timeout=3
+      OpenFit__ProxyAddress: ${OPENFIT_PROXY_IP:-172.30.57.2}
+    networks: [proxy, data]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/api/health').then(r => { if (!r.ok) process.exitCode = 1; })"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  caddy:
+    <<: *service
+    image: caddy:2-alpine
+    environment:
+      OPENFIT_HOSTNAME: ${OPENFIT_HOSTNAME:-127.0.0.1}
+    ports:
+      - "${OPENFIT_HTTP_BIND:-80}:80"
+      - "${OPENFIT_HTTPS_BIND:-443}:443"
+    networks:
+      proxy:
+        ipv4_address: ${OPENFIT_PROXY_IP:-172.30.57.2}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  data:
+    internal: true
+  proxy:
+    ipam:
+      config:
+        - subnet: ${OPENFIT_PROXY_SUBNET:-172.30.57.0/28}
+          ip_range: ${OPENFIT_PROXY_RANGE:-172.30.57.8/29}
+
+volumes:
+  db:
+  caddy-data:
+  caddy-config:

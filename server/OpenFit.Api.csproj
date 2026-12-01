@@ -6,8 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Npgsql" Version="10.0.4" />
-    <EmbeddedResource Include="schema.sql" />
-    <Content Include="opaque-worker.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Migrations/*.sql" />
+    <Content Include="opaque-worker.mjs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../client/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

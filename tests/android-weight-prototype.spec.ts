@@ -6,16 +6,19 @@ import { password, pull, register, resetPassword, row, save, signIn } from './we
 import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
+const baselineApk = process.env.OPENFIT_TEST_BASELINE_APK;
 const packageName = 'org.openfit.prototype';
 const apk = 'android/bin/Debug/net10.0-android/org.openfit.prototype-Signed.apk';
 const run = promisify(execFile);
 
-const test = base.extend<{ emulator: {
+const test = base.extend<{ previousApk: string | undefined; emulator: {
   launch: () => Promise<Page>;
   openTunnel: () => Promise<void>;
   closeTunnel: () => Promise<void>;
+  installUpdate: () => Promise<void>;
 } }>({
-  emulator: async ({ baseURL }, use) => {
+  previousApk: [undefined, { option: true }],
+  emulator: async ({ baseURL, previousApk }, use) => {
     expect(serial).toMatch(/^emulator-\d+$/);
     const adb = async (...args: string[]) => (await run(
       process.env.OPENFIT_TEST_ADB || 'adb', ['-s', serial!, ...args], { timeout: 15_000 },
@@ -56,9 +59,14 @@ const test = base.extend<{ emulator: {
     };
 
     try {
-      await device.installApk(apk);
+      if (previousApk) await adb('install', '-r', '-d', previousApk);
+      else await device.installApk(apk);
       await openTunnel();
-      await use({ launch, openTunnel, closeTunnel });
+      const installUpdate = async () => {
+        await adb('shell', 'am', 'force-stop', packageName);
+        await adb('install', '-r', apk);
+      };
+      await use({ launch, openTunnel, closeTunnel, installUpdate });
     } finally {
       try {
         await device.shell('am force-stop ' + packageName);
@@ -71,6 +79,52 @@ const test = base.extend<{ emulator: {
 });
 
 test.skip(!serial, 'Set OPENFIT_EMULATOR_SERIAL to run against an Android emulator.');
+
+test.describe('Android APK update', () => {
+  test.skip(!baselineApk, 'Set OPENFIT_TEST_BASELINE_APK to the previous debug APK.');
+  test.use({ previousApk: baselineApk });
+
+  test('keeps unsynced weight and training when installing over the old APK', async ({ browser, baseURL, emulator }) => {
+    test.setTimeout(150_000);
+    const account = 'fit-' + randomUUID().slice(0, 12);
+    let phone = await emulator.launch();
+    await register(phone, account, false);
+    await goToTraining(phone);
+    await addExercise(phone, 'Kurzhantelrudern');
+    await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 15_000 });
+
+    await emulator.closeTunnel();
+    phone = await emulator.launch();
+    await signIn(phone, account, password, false);
+    await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
+    await save(phone, '76,23');
+    await expect(row(phone, '76,23 kg').getByText('Ausstehend')).toBeVisible();
+    await goToTraining(phone);
+    await addTraining(phone, '2026-03-19T10:00', [['18', '12'], ['25', '8']]);
+    await expect(phone.getByText('2 Änderungen offen')).toBeVisible();
+
+    await emulator.installUpdate();
+    phone = await emulator.launch();
+    await signIn(phone, account, password, false);
+    await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
+    await expect(row(phone, '76,23 kg').getByText('Ausstehend')).toBeVisible();
+    await goToTraining(phone);
+    await expect(history(phone).getByText('25 kg')).toBeVisible();
+    await expect(phone.getByText('2 Änderungen offen')).toBeVisible();
+
+    await emulator.openTunnel();
+    await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 20_000 });
+    const desktop = await browser.newContext({ baseURL });
+    try {
+      const web = await desktop.newPage();
+      await signIn(web, account);
+      await expect(row(web, '76,23 kg')).toHaveCount(1);
+      await goToTraining(web);
+      await expect(history(web).getByRole('listitem')).toHaveCount(2);
+      await expect(history(web).getByText('25 kg')).toBeVisible();
+    } finally { await desktop.close(); }
+  });
+});
 
 test('installed Android app syncs with the browser and reconnects after account recovery', async ({ browser, baseURL, emulator }) => {
   test.setTimeout(150_000);

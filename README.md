@@ -74,6 +74,12 @@ Falls `adb` nicht im PATH liegt, setze `OPENFIT_TEST_ADB` auf den Pfad zur ausf�
 
 Der zweite Emulatortest legt offline eine Übung und einen Trainingseintrag an, startet die App neu und prüft den Abgleich mit Chrome in beide Richtungen sowie die Löschbestätigung. Der [Browser-Trainingstest](tests/training.spec.ts) prüft zusätzlich Höchstwerte über mehrere Einträge, verschlüsselte Übertragung, Konflikte bei Übungsnamen und Sätzen sowie eine Löschung ohne Netz.
 
+## Betrieb und Updates
+
+Die [Betriebsanleitung](docs/operations.md) beschreibt den Linux-Stack mit HTTPS, das Sichern und Rücksichern der Datenbank samt Servergeheimnissen und das Signieren der Android-APK. PostgreSQL und API sind nur im Docker-Netz erreichbar. Die API spielt beim Start nummerierte Datenbankmigrationen ein.
+
+Die [Update-Tests für Browser](tests/browser-upgrade.spec.ts) und [Android](tests/android-weight-prototype.spec.ts) prüfen, dass ausstehende Änderungen nach dem Wechsel von einem früheren Build erhalten bleiben und anschließend übertragen werden. Die Betriebsanleitung enthält die Aufrufe für die Tests mit einem gebauten Vorgänger.
+
 ## Aufbau des Prototyps
 
 Die [Abnahme und Architektur des Prototyps](docs/prototype-acceptance.md) dokumentiert die Prüfungen, die festgelegte OPAQUE-Konfiguration, das verschlüsselte Datenformat und die Wiederherstellung.

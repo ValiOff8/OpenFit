@@ -3,6 +3,27 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
+const shellWorker = `
+const name = 'openfit-shell-__REVISION__';
+const assets = __ASSETS__;
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(name).then(cache =>
+    cache.addAll(assets.map(asset => new Request(asset, { cache: 'reload' })))));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(key => key.startsWith('openfit-shell-') && key !== name)
+    .map(key => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
+      url.pathname.startsWith('/api/')) return;
+  const cachedUrl = event.request.mode === 'navigate' ? self.registration.scope : url.href;
+  event.respondWith(caches.open(name).then(cache => cache.match(cachedUrl))
+    .then(cached => cached || fetch(event.request)));
+});`;
+
 function offlineShell(android: boolean): Plugin {
   return {
     name: 'openfit-offline-shell',
@@ -21,29 +42,13 @@ function offlineShell(android: boolean): Plugin {
       if (android) return;
       const assets = ['./', './icon.svg', './manifest.webmanifest',
         ...Object.keys(bundle).filter(file => file.startsWith('assets/')).map(file => './' + file)];
-      const hash = createHash('sha256').update(JSON.stringify(assets));
+      const assetList = JSON.stringify(assets);
+      const hash = createHash('sha256').update(shellWorker).update(assetList);
       for (const file of ['index.html', 'public/icon.svg', 'public/manifest.webmanifest'])
         hash.update(readFileSync(new URL('./client/' + file, import.meta.url)));
       const revision = hash.digest('hex').slice(0, 16);
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
-const name = 'openfit-shell-${revision}';
-const assets = ${JSON.stringify(assets)};
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(name).then(cache => cache.addAll(assets)));
-});
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(key => key.startsWith('openfit-shell-') && key !== name)
-    .map(key => caches.delete(key)))).then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', event => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
-      url.pathname.startsWith('/api/')) return;
-  const cachedUrl = event.request.mode === 'navigate' ? self.registration.scope : url.href;
-  event.respondWith(caches.open(name).then(cache => cache.match(cachedUrl))
-    .then(cached => cached || fetch(event.request)));
-});` });
+      this.emitFile({ type: 'asset', fileName: 'sw.js',
+        source: shellWorker.replace('__REVISION__', revision).replace('__ASSETS__', assetList) });
     },
   };
 }

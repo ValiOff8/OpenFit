@@ -4,11 +4,15 @@ import { createInterface } from 'node:readline';
 
 await opaque.ready;
 
-if (process.argv[2] === '--setup') {
-  console.log(JSON.stringify({
-    serverSetup: opaque.server.createSetup(),
-    lookupKey: randomBytes(32).toString('base64'),
-  }));
+const mode = process.argv[2];
+if (mode === '--setup' || mode === '--setup-env') {
+  const serverSetup = opaque.server.createSetup();
+  const lookupKey = randomBytes(32).toString('base64');
+  if (mode === '--setup-env') {
+    console.log(`OPENFIT_PAKE_SETUP=${serverSetup}\nOPENFIT_LOOKUP_KEY=${lookupKey}\nPOSTGRES_PASSWORD=${randomBytes(32).toString('hex')}`);
+  } else {
+    console.log(JSON.stringify({ serverSetup, lookupKey }));
+  }
 } else {
   const serverSetup = process.env.OPENFIT_PAKE_SETUP;
   if (!serverSetup) throw new Error('OPENFIT_PAKE_SETUP is required');
