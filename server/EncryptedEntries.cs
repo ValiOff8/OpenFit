@@ -8,12 +8,13 @@ internal static class EncryptedEntries
     internal record Change(Guid OperationId, Guid EntryId, int BaseVersion, string? Cipher);
     internal record Entry(Guid Id, int Version, string? Cipher);
 
-    private record Store(string Entries, string Operations);
+    private record Store(string Entries, string Operations, int MaxCipherLength = 2048);
 
     internal static void Map(RouteGroupBuilder api)
     {
         Map(api.MapGroup("/entries"), new("entries", "operations"));
         Map(api.MapGroup("/training"), new("training_entries", "training_operations"));
+        Map(api.MapGroup("/training-days"), new("training_days", "training_day_operations", 8192));
     }
 
     private static void Map(RouteGroupBuilder route, Store store)
@@ -41,7 +42,7 @@ internal static class EncryptedEntries
     private static async Task<IResult> Apply(Store store, Change change, HttpContext context, NpgsqlDataSource source)
     {
         if (change.EntryId == Guid.Empty || change.OperationId == Guid.Empty || change.BaseVersion < 0 ||
-            (change.Cipher is null ? change.BaseVersion == 0 : !Accounts.Cipher(change.Cipher, 22, 2048)))
+            (change.Cipher is null ? change.BaseVersion == 0 : !Accounts.Cipher(change.Cipher, 22, store.MaxCipherLength)))
             return Results.BadRequest();
 
         await using var db = await source.OpenConnectionAsync();

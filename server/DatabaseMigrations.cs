@@ -4,7 +4,7 @@ namespace OpenFit;
 
 internal static class DatabaseMigrations
 {
-    private static readonly string[] Scripts = ["001-accounts-and-weight.sql", "002-training.sql"];
+    private static readonly string[] Scripts = ["001-accounts-and-weight.sql", "002-training.sql", "003-training-days.sql"];
 
     internal static async Task Apply(NpgsqlDataSource dataSource)
     {
