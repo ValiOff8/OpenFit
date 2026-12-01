@@ -1,6 +1,8 @@
 import { readonly, ref } from 'vue';
+import { api } from './api';
 
 const store = 'settings';
+const androidPreference = '/preferences/dark-mode';
 type Theme = 'light' | 'dark';
 let database: Promise<IDBDatabase> | undefined;
 
@@ -25,6 +27,7 @@ const currentTheme = ref<Theme>('light');
 const saving = ref(false);
 export const theme = readonly(currentTheme);
 export const savingTheme = readonly(saving);
+export const themeSaveFailed = ref(false);
 
 function applyTheme(value: Theme) {
   const root = document.documentElement;
@@ -42,14 +45,24 @@ function applyTheme(value: Theme) {
 export async function initializeTheme() {
   let saved: unknown;
   try {
+    if (window.HybridWebView) {
+      const dark = await api<boolean | null>(androidPreference);
+      if (typeof dark === 'boolean') {
+        applyTheme(dark ? 'dark' : 'light');
+        return;
+      }
+    }
     const db = await openPreferences();
     saved = await new Promise<unknown>((resolve, reject) => {
       const request = db.transaction(store).objectStore(store).get('theme');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
+    if (window.HybridWebView && (saved === 'dark' || saved === 'light')) {
+      await api(androidPreference, saved === 'dark');
+    }
   } catch {
-    // Use the default theme if storage is unavailable.
+    // Keep a readable legacy choice if migration fails and retry it on the next launch.
   }
   applyTheme(saved === 'dark' ? 'dark' : 'light');
 }
@@ -57,19 +70,25 @@ export async function initializeTheme() {
 export async function toggleTheme() {
   if (saving.value) return;
   saving.value = true;
+  themeSaveFailed.value = false;
   const next = currentTheme.value === 'dark' ? 'light' : 'dark';
   try {
-    const db = await openPreferences();
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(store, 'readwrite', { durability: 'strict' });
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error);
-      transaction.objectStore(store).put(next, 'theme');
-    });
+    if (window.HybridWebView) {
+      await api(androidPreference, next === 'dark');
+    } else {
+      const db = await openPreferences();
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction(store, 'readwrite', { durability: 'strict' });
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error);
+        transaction.objectStore(store).put(next, 'theme');
+      });
+    }
   } catch {
-    // Keep the chosen theme for this session if storage is unavailable.
+    themeSaveFailed.value = true;
+    if (window.HybridWebView) return;
   } finally {
-    applyTheme(next);
     saving.value = false;
   }
+  applyTheme(next);
 }

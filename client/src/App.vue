@@ -5,7 +5,7 @@ import { credential, login, type Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
-import { savingTheme, theme, toggleTheme } from './theme';
+import { savingTheme, theme, themeSaveFailed, toggleTheme } from './theme';
 import ConfirmDelete from './ConfirmDelete.vue';
 import ProgressChart from './ProgressChart.vue';
 import { weeklyWeightAverage, type ChartSeries } from './progress';
@@ -399,6 +399,7 @@ onUnmounted(() => {
     </header>
 
     <main>
+      <p v-if="themeSaveFailed" class="notice error" role="alert">Could not save your theme on this device.</p>
       <p v-if="offlineWarning" class="notice" role="status">The browser could not save the app for offline use.</p>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 

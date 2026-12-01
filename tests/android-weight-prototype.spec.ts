@@ -67,12 +67,12 @@ const test = base.extend<{ previousApk: string | undefined; testApk: string; emu
     };
 
     try {
-      if (previousApk) await adb('install', '-r', '-d', previousApk);
+      if (previousApk) await adb('install', '--no-incremental', '-r', '-d', previousApk);
       else await device.installApk(testApk);
       if (origin.protocol === 'http:') await openTunnel();
       const installUpdate = async () => {
         await adb('shell', 'am', 'force-stop', packageName);
-        await adb('install', '-r', testApk);
+        await adb('install', '--no-incremental', '-r', testApk);
       };
       const tapTraining = async (page: Page) => {
         const button = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training', exact: true });
@@ -250,23 +250,30 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await expect(history(phone).getByText('10 reps')).toBeVisible();
 });
 
-test('installed Android app remembers both theme choices after offline restarts', async ({ emulator }) => {
+test('Android keeps both theme choices across offline restarts and APK updates', async ({ emulator }) => {
   let phone = await emulator.launch();
-  const initial = await phone.locator('html').getAttribute('data-theme');
-  const next = initial === 'dark' ? 'light' : 'dark';
-  await phone.getByRole('button', { name: 'Dark mode' }).click();
-  await expect(phone.locator('html')).toHaveCSS('color-scheme', next);
-
+  const dark = await phone.locator('html').getAttribute('data-theme') === 'dark';
   await emulator.closeTunnel();
-  phone = await emulator.launch();
-  const toggle = phone.getByRole('button', { name: 'Dark mode' });
-  await expect(toggle).toHaveAttribute('aria-pressed', String(next === 'dark'));
-  await expect(phone.locator('html')).toHaveCSS('color-scheme', next);
-
-  await toggle.click();
-  phone = await emulator.launch();
-  await expect(phone.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', String(initial === 'dark'));
-  await expect(phone.locator('html')).toHaveCSS('color-scheme', initial === 'dark' ? 'dark' : 'light');
+  for (const selected of [!dark, dark]) {
+    const check = async () => {
+      await expect(phone.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', String(selected));
+      await expect(phone.locator('html')).toHaveCSS('color-scheme', selected ? 'dark' : 'light');
+    };
+    await phone.getByRole('button', { name: 'Dark mode' }).click();
+    await check();
+    // Losing the WebView's old preference store must not erase the Android user's choice.
+    await phone.evaluate(() => new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('openfit-preferences');
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('The theme database could not be closed.'));
+    }));
+    phone = await emulator.launch();
+    await check();
+    await emulator.installUpdate();
+    phone = await emulator.launch();
+    await check();
+  }
 });
 
 test.describe('Android APK update', () => {

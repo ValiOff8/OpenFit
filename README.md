@@ -2,7 +2,7 @@
 
 OpenFit tracks body weight and training on Android and in the browser. Both apps show charts and entry histories, encrypt entries locally and sync with the same API. A recovery code restores access to your history on a new device.
 
-Use **Dark mode** in the header to switch the appearance. Each browser profile or Android installation remembers its own choice, including when you reopen the app offline.
+Use **Dark mode** in the header to switch the appearance. Each browser profile remembers its own choice. On Android, the choice is saved in the app's settings and survives offline restarts and APK updates. When updating from an older version, the app imports the previous choice if it is still available.
 
 In the **weight chart**, switch between individual measurements and the rolling **7-day average**. **30 days** and **90 days** show the period ending at the latest measurement. **All time** shows the full history. The chart reports the change from the first to the latest displayed value. Tap a point or use the arrow keys to select it. Hollow points include pending changes.
 

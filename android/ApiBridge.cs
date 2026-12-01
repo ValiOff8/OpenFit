@@ -51,6 +51,8 @@ internal sealed class ApiBridge
         catch (JsonException) { return null; }
         if (message is null || message.Id == Guid.Empty) return null;
         var (id, method, path, body, token) = message;
+        if (path == "/preferences/dark-mode")
+            return await Task.Run(() => DarkModePreference(message));
         if (!(method == "GET" && (path is "/entries" or "/training" or "/training-days") || method == "POST" && PostPaths.Contains(path)) ||
             body is null || body.Length > 16_384 || token is null ||
             token.Length != 0 && (token.Length != 64 || !token.All(Uri.IsHexDigit)))
@@ -68,6 +70,34 @@ internal sealed class ApiBridge
         catch (Exception exception) when (exception is HttpRequestException or WebException or TaskCanceledException)
         {
             return Response(id, 0, "");
+        }
+    }
+
+    private static string DarkModePreference(BridgeRequest message)
+    {
+        const string key = "dark-mode";
+        try
+        {
+            var preferences = Android.App.Application.Context.GetSharedPreferences("openfit-appearance", Android.Content.FileCreationMode.Private)!;
+            switch (message)
+            {
+                case { Method: "GET", Body: "", Token: "" }:
+                    if (!preferences.Contains(key)) return Response(message.Id, 200, "null");
+                    return Response(message.Id, 200, preferences.GetBoolean(key, false) ? "true" : "false");
+                case { Method: "POST", Body: "true" or "false", Token: "" }:
+                    using (var editor = preferences.Edit()!)
+                    {
+                        editor.PutBoolean(key, message.Body == "true");
+                        // Acknowledge the toggle only after the value is on disk, even if the app stops immediately.
+                        return Response(message.Id, editor.Commit() ? 200 : 500, "");
+                    }
+                default:
+                    return Response(message.Id, 400, "");
+            }
+        }
+        catch (Java.Lang.RuntimeException)
+        {
+            return Response(message.Id, 500, "");
         }
     }
 
