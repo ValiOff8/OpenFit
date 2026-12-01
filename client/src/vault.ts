@@ -28,6 +28,9 @@ export interface ViewRow {
 const storageKey = (username: string) => 'openfit-v1:' + username;
 const offlineLabel = (id: string) => 'openfit-v1:offline:' + id;
 const hasPending = (row: Row) => !!(row.draft || row.inFlight);
+const localCipher = (row: Row) => (row.draft ?? row.inFlight ?? row.entry)?.cipher;
+// Uploading or acknowledging the same local value does not invalidate an open editor.
+const revision = (row: Row) => JSON.stringify([localCipher(row), row.conflict?.current?.version ?? (row.conflict ? 0 : null)]);
 const vaultStore = 'vaults';
 let database: Promise<IDBDatabase> | undefined;
 
@@ -87,6 +90,8 @@ export async function claimVault(username: string): Promise<() => void> {
 }
 
 export class Vault {
+  private writes = Promise.resolve();
+
   private constructor(private username: string, private state: State, private key: CryptoKey) {}
 
   get accountId() { return this.state.accountId; }
@@ -122,14 +127,38 @@ export class Vault {
   }
 
   private async update(fn: (rows: State['rows']) => void) {
-    const next = structuredClone(this.state);
-    fn(next.rows);
-    await this.commit(next);
+    await this.serial(async () => {
+      const next = structuredClone(this.state);
+      fn(next.rows);
+      await this.commit(next);
+    });
+  }
+
+  private serial<T>(work: () => Promise<T>): Promise<T> {
+    const operation = this.writes.then(work);
+    this.writes = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  private prepareChange(id: string): Promise<Change | undefined> {
+    return this.serial(async () => {
+      const row = this.state.rows[id];
+      if (!row || row.conflict) return;
+      if (row.inFlight || !row.draft) return row.inFlight;
+      const change: Change = {
+        operationId: crypto.randomUUID(), entryId: id, baseVersion: row.entry?.version ?? 0, cipher: row.draft.cipher,
+      };
+      const next = structuredClone(this.state);
+      next.rows[id].inFlight = change;
+      delete next.rows[id].draft;
+      await this.commit(next);
+      return change;
+    });
   }
 
   async view(): Promise<ViewRow[]> {
     const view = await Promise.all(Object.entries(this.state.rows).map(async ([id, row]): Promise<ViewRow> => {
-      const cipher = (row.draft ?? row.inFlight ?? row.entry)?.cipher;
+      const cipher = localCipher(row);
       const remote = row.conflict?.current?.cipher;
       return {
         id,
@@ -137,19 +166,18 @@ export class Vault {
         remote: remote ? await openWeight(this.key, this.accountId, id, remote) : null,
         pending: hasPending(row),
         conflict: !!row.conflict,
-        stamp: JSON.stringify(row),
+        stamp: revision(row),
       };
     }));
     return view.filter(row => row.local || row.pending || row.conflict);
   }
 
   async save(id: string, weight: Weight | null, stamp?: string) {
-    const current = this.state.rows[id];
-    if (stamp !== undefined && (!current || JSON.stringify(current) !== stamp)) {
-      throw new Error('Der Eintrag hat sich geändert. Öffne ihn erneut.');
-    }
     const cipher = weight ? await sealWeight(this.key, this.accountId, id, weight) : null;
     await this.update(rows => {
+      if (stamp !== undefined && (!rows[id] || revision(rows[id]) !== stamp)) {
+        throw new Error('Der Eintrag hat sich geändert. Öffne ihn erneut.');
+      }
       const row = rows[id] ??= {};
       if (row.conflict) {
         row.entry = row.conflict.current ?? undefined;
@@ -161,10 +189,10 @@ export class Vault {
   }
 
   async useServer(id: string, stamp: string) {
-    const current = this.state.rows[id];
-    if (!current?.conflict || JSON.stringify(current) !== stamp) throw new Error('Öffne den Konflikt erneut.');
-    const entry = current.conflict.current;
     await this.update(rows => {
+      const current = rows[id];
+      if (!current?.conflict || revision(current) !== stamp) throw new Error('Öffne den Konflikt erneut.');
+      const entry = current.conflict.current;
       if (entry) rows[id] = { entry };
       else delete rows[id];
     });
@@ -173,18 +201,8 @@ export class Vault {
   async sync(token: string) {
     for (const id of Object.keys(this.state.rows)) {
       while (true) {
-        const row = this.state.rows[id];
-        if (!row || row.conflict || !hasPending(row)) break;
-        if (!row.inFlight && row.draft) {
-          const change: Change = {
-            operationId: crypto.randomUUID(), entryId: id, baseVersion: row.entry?.version ?? 0, cipher: row.draft.cipher,
-          };
-          await this.update(rows => {
-            rows[id].inFlight = change;
-            delete rows[id].draft;
-          });
-        }
-        const change = this.state.rows[id].inFlight!;
+        const change = await this.prepareChange(id);
+        if (!change) break;
         try {
           const entry = await api<Entry>('/entries/changes', change, token);
           await this.update(rows => {
@@ -212,7 +230,11 @@ export class Vault {
       return !row || (!hasPending(row) && (row.entry?.version ?? 0) < entry.version);
     });
     if (changed.length) await this.update(rows => {
-      for (const entry of changed) rows[entry.id] = { entry };
+      for (const entry of changed) {
+        const row = rows[entry.id];
+        if (!row || (!hasPending(row) && (row.entry?.version ?? 0) < entry.version))
+          rows[entry.id] = { entry };
+      }
     });
   }
 }

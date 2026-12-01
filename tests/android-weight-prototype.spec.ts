@@ -60,6 +60,7 @@ test('installed Android app syncs with the browser and reconnects after account 
     const recoveryCode = await register(phone, name, false);
     await save(phone, '73,517');
     await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(phone.getByRole('region', { name: 'Gewichtsdiagramm' }).getByText('1 Messung')).toBeVisible();
 
     const desktop = await browser.newContext({ baseURL });
     const freshProfile = await browser.newContext({ baseURL });
@@ -78,6 +79,11 @@ test('installed Android app syncs with the browser and reconnects after account 
       await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible();
       await save(phone, '75,4');
       await expect(row(phone, '75,4 kg').getByText('Ausstehend')).toBeVisible();
+      const chart = phone.getByRole('region', { name: 'Gewichtsdiagramm' });
+      await chart.getByRole('button', { name: '30 Tage' }).click();
+      await expect(chart.getByText('2 Messungen')).toBeVisible();
+      await expect(chart.getByText('Noch nicht synchronisiert')).toBeVisible();
+      await expect(phone.getByRole('status').getByText('2 Änderungen offen')).toBeVisible();
       phone = await launch();
       await signIn(phone, name, password, false);
       await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible({ timeout: 15_000 });
@@ -94,6 +100,7 @@ test('installed Android app syncs with the browser and reconnects after account 
       await row(web, '74,2 kg').getByRole('button', { name: 'Bearbeiten' }).click();
       await save(web, '74,3');
       await expect(row(phone, '74,3 kg')).toBeVisible({ timeout: 15_000 });
+      await expect(phone.getByRole('region', { name: 'Gewichtsdiagramm' }).getByText('Noch nicht synchronisiert')).toHaveCount(0);
 
       const restored = await freshProfile.newPage();
       await restored.goto('/');

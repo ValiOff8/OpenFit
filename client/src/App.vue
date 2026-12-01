@@ -4,8 +4,10 @@ import { api, ApiError } from './api';
 import { credential, login, type Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { claimVault, Vault, type ViewRow } from './vault';
+import WeightChart from './WeightChart.vue';
 
 type Mode = 'login' | 'register' | 'recover';
+type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
 const mode = ref<Mode>('login');
 const username = ref('');
@@ -15,7 +17,9 @@ const busy = ref(false);
 const syncing = ref(false);
 const error = ref('');
 const offlineWarning = ref(false);
-const status = ref('');
+const phase = ref<SyncPhase>('waiting');
+const lastSync = ref<string>();
+const syncError = ref('');
 const pendingAccount = shallowRef<PendingAccount>();
 const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
@@ -29,6 +33,8 @@ const newPassword = ref('');
 let token = '';
 let reconnectPassword = '';
 let release: (() => void) | undefined;
+let refreshId = 0;
+let syncRequested = false;
 
 const headings: Record<Mode, string> = { login: 'Anmelden', register: 'Konto erstellen', recover: 'Konto wiederherstellen' };
 const formatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
@@ -38,9 +44,23 @@ const sorted = computed(() => [...rows.value].sort((a, b) => {
   return Date.parse(b.local?.measuredAt ?? b.remote?.measuredAt ?? '1970-01-01') -
     Date.parse(a.local?.measuredAt ?? a.remote?.measuredAt ?? '1970-01-01');
 }));
-const latest = computed(() => sorted.value.filter(row => row.local).sort((a, b) =>
-  Date.parse(b.local!.measuredAt) - Date.parse(a.local!.measuredAt))[0]?.local);
-const pendingCount = computed(() => rows.value.filter(row => row.pending).length);
+const measurements = computed(() => rows.value.flatMap(row => row.local ? [{
+  ...row.local, id: row.id, pending: row.pending || row.conflict,
+}] : []).sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt)));
+const latest = computed(() => measurements.value[0]);
+const pendingCount = computed(() => rows.value.filter(row => row.pending && !row.conflict).length);
+const conflictCount = computed(() => rows.value.filter(row => row.conflict).length);
+const syncStatus = computed(() => {
+  const labels = {
+    waiting: 'Synchronisierung ausstehend',
+    syncing: 'Synchronisiere …',
+    synced: conflictCount.value ? 'Konflikte prüfen' : pendingCount.value ? 'Synchronisierung ausstehend' : 'Synchronisiert',
+    offline: 'Offline',
+    reauth: 'Zum Synchronisieren erneut anmelden',
+    failed: 'Synchronisierung fehlgeschlagen',
+  };
+  return labels[phase.value];
+});
 
 function toInput(iso: string) {
   const local = new Date(iso);
@@ -64,14 +84,15 @@ function describeError(reason: unknown) {
 }
 
 async function action(work: () => Promise<void>, syncAfter = false) {
-  if (busy.value || syncing.value) return;
+  if (busy.value) return;
   busy.value = true;
   error.value = '';
   let finished = false;
   try { await work(); finished = true; }
   catch (reason) { error.value = describeError(reason); }
   finally { busy.value = false; }
-  if (finished && syncAfter) void sync();
+  if (finished && syncAfter) syncRequested = true;
+  if (syncRequested && !syncing.value) void sync();
 }
 
 async function unlockOnline(user: string, pass: string, session: Session, raw: BufferSource) {
@@ -81,11 +102,16 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
   reconnectPassword = '';
   password.value = '';
   code.value = '';
-  status.value = 'Synchronisierung ausstehend';
+  phase.value = 'waiting';
   await refresh();
 }
 
-async function refresh() { rows.value = await vault.value?.view() ?? []; }
+async function refresh() {
+  const incoming = ++refreshId;
+  const current = vault.value;
+  const view = await current?.view() ?? [];
+  if (incoming === refreshId && current === vault.value) rows.value = view;
+}
 
 async function submitAuth() {
   await action(async () => {
@@ -106,7 +132,7 @@ async function submitAuth() {
           accountName.value = user;
           reconnectPassword = pass;
           password.value = '';
-          status.value = 'Offline';
+          phase.value = 'offline';
           await refresh();
         }
       } else {
@@ -166,15 +192,17 @@ function cancelAccount() {
   selectMode('login');
 }
 
-async function sync() {
+async function sync(manual = false) {
   if (!vault.value || busy.value || syncing.value) return;
+  syncRequested = false;
   if (!token && !reconnectPassword) {
-    status.value = 'Zum Synchronisieren erneut anmelden';
+    phase.value = 'reauth';
     return;
   }
-  if (!window.HybridWebView && !navigator.onLine) { status.value = 'Offline'; return; }
+  if (!window.HybridWebView && !navigator.onLine) { phase.value = 'offline'; return; }
   syncing.value = true;
-  status.value = 'Synchronisiere …';
+  if (manual || pendingCount.value || phase.value === 'waiting') phase.value = 'syncing';
+  syncError.value = '';
   try {
     if (!token) {
       const session = await login(accountName.value, reconnectPassword, 'password');
@@ -184,21 +212,26 @@ async function sync() {
       reconnectPassword = '';
     }
     await vault.value.sync(token);
-    status.value = 'Synchronisiert';
+    lastSync.value = new Date().toISOString();
+    phase.value = window.HybridWebView || navigator.onLine ? 'synced' : 'offline';
   } catch (reason) {
     if (reason instanceof ApiError && reason.status === 401) {
       token = '';
       reconnectPassword = '';
-      status.value = 'Zum Synchronisieren erneut anmelden';
-    } else if (reason instanceof ApiError && reason.status === 0) status.value = 'Offline';
+      phase.value = 'reauth';
+    } else if (reason instanceof ApiError && reason.status === 0) phase.value = 'offline';
     else {
-      status.value = 'Synchronisierung fehlgeschlagen';
-      error.value = describeError(reason);
+      phase.value = 'failed';
+      syncError.value = describeError(reason);
     }
   } finally {
     try { await refresh(); }
-    catch (reason) { error.value = describeError(reason); }
+    catch (reason) {
+      phase.value = 'failed';
+      syncError.value = describeError(reason);
+    }
     syncing.value = false;
+    if (syncRequested && !busy.value) void sync();
   }
 }
 
@@ -207,10 +240,13 @@ function lock() {
   const previous = token;
   token = '';
   reconnectPassword = '';
+  syncRequested = false;
   vault.value = undefined;
   rows.value = [];
   accountName.value = '';
-  status.value = '';
+  phase.value = 'waiting';
+  lastSync.value = undefined;
+  syncError.value = '';
   changePassword.value = false;
   oldPassword.value = '';
   newPassword.value = '';
@@ -237,8 +273,8 @@ function saveWeight() {
     if (!/^\d{1,3}(\.\d{1,3})?$/.test(input) || grams < 100 || grams > 500_000 ||
         !Number.isFinite(measured.valueOf())) throw new Error('Gib ein Gewicht zwischen 0,1 und 500 kg und einen gültigen Zeitpunkt ein.');
     await vault.value!.save(editing.value?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, editing.value?.stamp);
-    resetForm();
     await refresh();
+    resetForm();
   }, true);
 }
 
@@ -260,6 +296,7 @@ function useServer(row: ViewRow) {
 }
 
 function submitPasswordChange() {
+  if (syncing.value) return;
   void action(async () => {
     const pass = newPassword.value;
     if (pass.length < 12) throw new Error('Verwende mindestens 12 Zeichen für dein neues Passwort.');
@@ -276,12 +313,13 @@ function submitPasswordChange() {
   }, true);
 }
 
-function offline() { if (vault.value) status.value = 'Offline'; }
+function online() { void sync(); }
+function offline() { if (vault.value && phase.value !== 'reauth') phase.value = 'offline'; }
 function offlineUnavailable() { offlineWarning.value = true; }
 let interval: number;
 onMounted(() => {
   resetForm();
-  window.addEventListener('online', sync);
+  window.addEventListener('online', online);
   window.addEventListener('offline', offline);
   window.addEventListener('openfit-offline-unavailable', offlineUnavailable);
   interval = window.setInterval(() => {
@@ -290,7 +328,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
   clearInterval(interval);
-  window.removeEventListener('online', sync);
+  window.removeEventListener('online', online);
   window.removeEventListener('offline', offline);
   window.removeEventListener('openfit-offline-unavailable', offlineUnavailable);
   release?.();
@@ -345,9 +383,16 @@ onUnmounted(() => {
             <p v-if="latest" class="muted">Letzte Messung · {{ formatDate(latest) }}</p>
             <p v-else class="muted">Erfasse dein erstes Gewicht.</p>
           </div>
-          <div class="sync">
-            <p aria-live="polite">{{ status }}<span v-if="pendingCount"> · {{ pendingCount }} offen</span></p>
-            <button type="button" class="quiet" :disabled="busy || syncing" @click="sync">Jetzt synchronisieren</button>
+          <div class="sync" aria-label="Synchronisierung">
+            <div role="status" class="sync-counts">
+              <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
+              <span v-if="pendingCount">{{ pendingCount === 1 ? '1 Änderung offen' : pendingCount + ' Änderungen offen' }}</span>
+              <span v-if="conflictCount">{{ conflictCount === 1 ? '1 Konflikt' : conflictCount + ' Konflikte' }}</span>
+            </div>
+            <p v-if="lastSync" class="sync-time">Letzter Abgleich · <time :datetime="lastSync">{{ dateFormat.format(new Date(lastSync)) }}</time></p>
+            <p v-if="syncError" class="sync-error">{{ syncError }}</p>
+            <button v-if="phase === 'reauth'" type="button" class="quiet" :disabled="busy || syncing" @click="lock">Erneut anmelden</button>
+            <button v-else type="button" class="quiet" :disabled="busy || syncing" @click="sync(true)">Jetzt synchronisieren</button>
           </div>
         </section>
 
@@ -356,13 +401,15 @@ onUnmounted(() => {
             <h2 id="editor-heading">{{ editing?.conflict ? 'Konflikt bearbeiten' : editing ? 'Eintrag korrigieren' : 'Gewicht erfassen' }}</h2>
             <form @submit.prevent="saveWeight">
               <label for="weight">Gewicht in kg</label>
-              <input id="weight" v-model="weight" inputmode="decimal" placeholder="z. B. 72,5" maxlength="7" required>
+              <input id="weight" v-model="weight" inputmode="decimal" placeholder="z. B. 72,5" maxlength="7" :disabled="busy" required>
               <label for="date">Datum und Uhrzeit</label>
-              <input id="date" v-model="date" type="datetime-local" required>
-              <button :disabled="busy || syncing">{{ editing?.conflict ? 'Als neue Fassung speichern' : 'Eintrag speichern' }}</button>
+              <input id="date" v-model="date" type="datetime-local" :disabled="busy" required>
+              <button :disabled="busy">{{ editing?.conflict ? 'Als neue Fassung speichern' : 'Eintrag speichern' }}</button>
               <button v-if="editing" type="button" class="quiet" @click="resetForm">Abbrechen</button>
             </form>
           </section>
+
+          <WeightChart :measurements="measurements" />
 
           <section class="card history" aria-labelledby="history-heading">
             <h2 id="history-heading">Verlauf</h2>
@@ -371,14 +418,15 @@ onUnmounted(() => {
               <li v-for="row in sorted" :key="row.id" :class="{ conflict: row.conflict }">
                 <div>
                   <strong>{{ row.local ? formatWeight(row.local) : 'Gelöscht' }}</strong>
-                  <small v-if="row.local">{{ formatDate(row.local) }}</small>
+                  <small v-if="row.local"><time :datetime="row.local.measuredAt">{{ formatDate(row.local) }}</time></small>
                   <small v-if="row.conflict">Konflikt · Server: {{ row.remote ? formatWeight(row.remote) + ' · ' + formatDate(row.remote) : 'gelöscht' }}</small>
-                  <small v-else-if="row.pending">Ausstehend</small>
+                  <small v-else-if="row.pending" class="entry-status pending">Ausstehend</small>
+                  <small v-else class="entry-status">Abgeglichen</small>
                 </div>
                 <div class="row-actions">
-                  <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy || syncing" @click="edit(row)">{{ row.conflict ? 'Fassung wählen oder bearbeiten' : 'Bearbeiten' }}</button>
-                  <button v-if="row.local || row.conflict && row.remote" type="button" class="quiet danger" :disabled="busy || syncing" @click="remove(row)">Löschen</button>
-                  <button v-if="row.conflict" type="button" class="quiet" :disabled="busy || syncing" @click="useServer(row)">Serverfassung übernehmen</button>
+                  <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Fassung wählen oder bearbeiten' : 'Bearbeiten' }}</button>
+                  <button v-if="row.local || row.conflict && row.remote" type="button" class="quiet danger" :disabled="busy" @click="remove(row)">Löschen</button>
+                  <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Serverfassung übernehmen</button>
                 </div>
               </li>
             </ul>

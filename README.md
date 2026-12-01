@@ -1,6 +1,10 @@
 # OpenFit
 
-Der Prototyp erfasst, bearbeitet und löscht Körpergewicht in der Android-App und im Browser. Beide speichern Einträge lokal verschlüsselt, synchronisieren mit derselben API und können ein Konto mit einem Wiederherstellungscode auf einem neuen Gerät öffnen.
+OpenFit erfasst, bearbeitet und löscht Körpergewicht in der Android-App und im Browser. Beide zeigen einen Gewichtsverlauf mit Diagramm, speichern Einträge lokal verschlüsselt und synchronisieren mit derselben API. Ein Wiederherstellungscode öffnet den Verlauf auf einem neuen Gerät.
+
+Im **Gewichtsdiagramm** zeigen „30 Tage“ und „90 Tage“ den Zeitraum bis zur jüngsten Messung. „Alles“ zeigt den gesamten Verlauf. Messpunkte lassen sich per Tippen oder Pfeiltasten auswählen. Offene Werte sind durch hohle Punkte gekennzeichnet.
+
+Im **Verlauf** lassen sich auch ältere Messungen korrigieren oder löschen. Der Sync zeigt offene Änderungen, Konflikte und den letzten Abgleich seit dem Entsperren. Bei schwacher Verbindung bleiben Erfassung und Korrektur verfügbar. Löschungen werden genauso wie neue Messungen beim nächsten Abgleich übertragen.
 
 ## Lokal starten
 
@@ -35,6 +39,8 @@ adb install -r android/bin/Debug/net10.0-android/org.openfit.prototype-Signed.ap
 
 Bei Bedarf beim Android-Build `-p:AndroidSdkDirectory=…` und `-p:JavaSdkDirectory=…` setzen. Das USB-Tunneling verbindet die Debug-App mit der API auf dem Rechner. Für einen Release-Build benötigt die App eine HTTPS-URL, die beim Build als `-p:OpenFitApiOrigin=https://…` gesetzt wird.
 
+Die API erlaubt standardmäßig 100 Kontoanfragen pro Minute und direkter IP. Das Limit lässt sich über `OpenFit__Auth__RequestsPerMinute` konfigurieren. Der Start von Registrierung, Anmeldung und Wiederherstellung ist zusätzlich auf zwölf Anfragen pro Minute je Benutzername und Vorgang begrenzt. Überschreitungen erhalten HTTP 429. Die API löscht abgelaufene Sitzungen beim Start und danach alle 15 Minuten. Hinter einem Reverse Proxy gilt das IP-Limit für die direkte Gegenstelle der API. Der öffentliche Betrieb erfordert daher ein passendes Limit am Proxy oder eine Konfiguration mit vertrauenswürdig weitergeleiteten Adressen. [ASP.NET Core Rate Limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0)
+
 ## Den Durchlauf prüfen
 
 1. In der Android-App registrieren, den angezeigten Code sichern und einen Gewichtseintrag speichern.
@@ -60,7 +66,7 @@ $env:OPENFIT_EMULATOR_SERIAL = 'emulator-5554'
 npm test -- tests/android-weight-prototype.spec.ts
 ```
 
-Falls `adb` nicht im PATH liegt, setze `OPENFIT_TEST_ADB` auf den Pfad zur ausführbaren Datei. Der Test installiert die APK und verbindet sie über den freien Emulator-Port 5080 mit der Test-API. Er trennt diese Verbindung für den Offline-Test und entfernt die Weiterleitung beim Aufräumen. Playwright steuert das WebView der Debug-App und zwei getrennte Desktop-Profile. [Playwright für Android](https://playwright.dev/docs/api/class-android)
+Falls `adb` nicht im PATH liegt, setze `OPENFIT_TEST_ADB` auf den Pfad zur ausführbaren Datei. Der Test installiert die APK und verbindet sie über den freien Emulator-Port 5080 mit der Test-API. Er trennt diese Verbindung für den Offline-Test und entfernt die Weiterleitung beim Aufräumen. Playwright steuert das WebView der Debug-App und zwei getrennte Desktop-Profile. Die Browser-Suite prüft zusätzlich Zeitfilter, die Diagrammauswahl per Tastatur, die Anzeige offener Änderungen und das Speichern bei einem laufenden Upload. [Playwright für Android](https://playwright.dev/docs/api/class-android)
 
 ## Aufbau des Prototyps
 

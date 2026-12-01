@@ -24,10 +24,11 @@ export async function signIn(page: Page, name: string, pass = password, navigate
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
 }
 
-export async function save(page: Page, kg: string) {
+export async function save(page: Page, kg: string, measuredAt = '2026-03-22T12:15') {
   await page.getByLabel('Gewicht in kg').fill(kg);
-  await page.getByLabel('Datum und Uhrzeit').fill('2026-03-22T12:15');
+  await page.getByLabel('Datum und Uhrzeit').fill(measuredAt);
   await page.getByRole('button', { name: 'Eintrag speichern', exact: true }).click();
+  await expect(page.getByLabel('Gewicht in kg')).toBeEmpty();
 }
 
 export async function pull(page: Page) {
