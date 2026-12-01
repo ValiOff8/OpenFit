@@ -7,9 +7,10 @@ import { claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
 import { savingTheme, theme, toggleTheme } from './theme';
 import ConfirmDelete from './ConfirmDelete.vue';
+import ProgressChart from './ProgressChart.vue';
+import { weeklyWeightAverage, type ChartSeries } from './progress';
 import type { TrainingRecord } from './training';
 import TrainingPanel from './TrainingPanel.vue';
-import WeightChart from './WeightChart.vue';
 
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
@@ -52,6 +53,11 @@ const sorted = computed(() => [...rows.value].sort((a, b) => {
 const measurements = computed(() => rows.value.flatMap(row => row.local ? [{
   ...row.local, id: row.id, pending: row.pending || row.conflict,
 }] : []).sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt)));
+const weightSeries = computed<ChartSeries[]>(() => [
+  { label: 'Measurements', unit: 'kg', points: measurements.value.map(({ grams, ...point }) => ({ ...point, value: grams / 1000 })) },
+  { label: '7-day average', unit: 'kg', points: weeklyWeightAverage(measurements.value),
+    description: 'Each point averages measurements from the previous seven days, including that reading.' },
+]);
 const latest = computed(() => measurements.value[0]);
 const syncRows = computed(() => [...rows.value, ...trainingRows.value]);
 const pendingCount = computed(() => syncRows.value.filter(row => row.pending && !row.conflict).length);
@@ -442,7 +448,7 @@ onUnmounted(() => {
             </form>
           </section>
 
-          <WeightChart :measurements="measurements" />
+          <ProgressChart title="Weight chart" :series="weightSeries" />
 
           <section class="card history" aria-labelledby="history-heading">
             <h2 id="history-heading">History</h2>

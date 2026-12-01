@@ -89,6 +89,28 @@ test('encrypted training survives browser offline restart and syncs exercise and
     await expect(chart.getByText('26 kg', { exact: true })).toBeVisible();
     await chart.locator('canvas').press('ArrowRight');
     await expect(chart.getByText('30 kg', { exact: true })).toBeVisible();
+    await expect(chart.getByText('+4 kg', { exact: true })).toBeVisible();
+
+    await chart.getByRole('button', { name: 'Volume', exact: true }).click();
+    const volume = local.getByRole('region', { name: 'Training volume' });
+    await expect(volume.getByText('-187 kg', { exact: true })).toBeVisible();
+    await volume.locator('canvas').press('ArrowRight');
+    await expect(volume.getByText('604 kg', { exact: true })).toBeVisible();
+    await volume.locator('canvas').press('ArrowRight');
+    await expect(volume.getByText('417 kg', { exact: true })).toBeVisible();
+
+    await volume.getByRole('button', { name: 'Reps', exact: true }).click();
+    const reps = local.getByRole('region', { name: 'Total reps' });
+    await expect(reps.getByText('-9 reps', { exact: true })).toBeVisible();
+    await reps.locator('canvas').press('ArrowLeft');
+    await expect(reps.getByText('20 reps', { exact: true })).toBeVisible();
+
+    await reps.getByRole('button', { name: 'Sets', exact: true }).click();
+    const sets = local.getByRole('region', { name: 'Total sets' });
+    await expect(sets.getByText('0 sets', { exact: true })).toBeVisible();
+    await sets.locator('canvas').press('ArrowLeft');
+    await expect(sets.getByText('3 sets', { exact: true })).toBeVisible();
+    await sets.getByRole('button', { name: 'Volume', exact: true }).click();
 
     await localContext.setOffline(true);
     const newest = history(local).getByRole('article').filter({ hasText: '30 kg' });
@@ -96,7 +118,8 @@ test('encrypted training survives browser offline restart and syncs exercise and
     await newest.getByRole('button', { name: 'Confirm deletion' }).click();
     await expect(history(local).getByText('Deleted')).toBeVisible();
     await expect(local.getByText('1 pending change')).toBeVisible();
-    await expect(chart.getByText('1 workout')).toBeVisible();
+    await expect(volume.getByText('1 workout')).toBeVisible();
+    await expect(volume.getByText('Change in range')).toHaveCount(0);
     await localContext.setOffline(false);
     await expect(local.getByText('Synced', { exact: true })).toBeVisible();
     await pull(peer);

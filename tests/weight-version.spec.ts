@@ -13,11 +13,12 @@ test('the chart plots dated measurements and follows offline corrections and del
     await expect(chart.getByText('Your weight trend will appear here.')).toBeVisible();
 
     await save(page, '78.4', '2026-01-03T10:00');
-    await save(page, '76.5', '2026-03-01T10:00');
+    await save(page, '76.5', '2026-03-16T10:00');
     await save(page, '74.2', '2026-03-22T10:00');
     await expect(page.getByText('Synced', { exact: true })).toBeVisible();
     await expect(page.getByText(/Last synced/)).toBeVisible();
     await expect(chart.getByText('3 measurements')).toBeVisible();
+    await expect(chart.getByText('-4.2 kg', { exact: true })).toBeVisible();
     const plot = chart.locator('canvas');
     await expect.poll(() => plot.evaluate(element => {
       const canvas = element as HTMLCanvasElement;
@@ -34,6 +35,12 @@ test('the chart plots dated measurements and follows offline corrections and del
     await chart.getByRole('button', { name: '30 days' }).click();
     await expect(chart.getByRole('button', { name: '30 days' })).toHaveAttribute('aria-pressed', 'true');
     await expect(chart.getByText('2 measurements')).toBeVisible();
+    await expect(chart.getByText('-2.3 kg', { exact: true })).toBeVisible();
+    await chart.getByRole('button', { name: '7-day average' }).click();
+    await expect(chart.getByRole('button', { name: '30 days' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(chart.getByText('-1.15 kg', { exact: true })).toBeVisible();
+    await plot.press('ArrowLeft');
+    await expect(chart.getByText('75.35 kg', { exact: true })).toBeVisible();
     await chart.getByRole('button', { name: '90 days' }).click();
     await expect(chart.getByText('3 measurements')).toBeVisible();
     await chart.getByRole('button', { name: 'All time' }).click();
@@ -41,13 +48,18 @@ test('the chart plots dated measurements and follows offline corrections and del
 
     await context.setOffline(true);
     await row(page, '78.4 kg').getByRole('button', { name: 'Edit' }).click();
-    await save(page, '79.1', '2026-01-03T10:00');
+    await save(page, '79.1', '2026-03-15T10:00');
     await expect(page.getByRole('status').getByText('1 pending change')).toBeVisible();
     await expect(chart.getByText('Not synced yet')).toBeVisible();
+    await plot.press('ArrowLeft');
+    await expect(chart.getByText('75.35 kg', { exact: true })).toBeVisible();
+    await plot.press('ArrowLeft');
+    await expect(chart.getByText('77.8 kg', { exact: true })).toBeVisible();
     await row(page, '76.5 kg').getByRole('button', { name: 'Delete', exact: true }).click();
     await row(page, '76.5 kg').getByRole('button', { name: 'Confirm deletion' }).click();
     await expect(page.getByRole('status').getByText('2 pending changes')).toBeVisible();
     await expect(chart.getByText('2 measurements')).toBeVisible();
+    await expect(chart.getByText('-4.9 kg', { exact: true })).toBeVisible();
     await context.setOffline(false);
     await expect(page.getByText('Synced', { exact: true })).toBeVisible();
     await expect(chart.getByText('Not synced yet')).toHaveCount(0);

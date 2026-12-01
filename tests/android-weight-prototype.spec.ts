@@ -180,11 +180,15 @@ test('installed Android app syncs with the browser and reconnects after account 
     await row(phone, '73.517 kg').getByRole('button', { name: 'Edit' }).click();
     await save(phone, '74.2');
     await expect(row(phone, '74.2 kg').getByText('Pending')).toBeVisible();
-    await save(phone, '75.4');
+    await save(phone, '75.4', '2026-03-23T12:15');
     await expect(row(phone, '75.4 kg').getByText('Pending')).toBeVisible();
     const chart = phone.getByRole('region', { name: 'Weight chart' });
     await chart.getByRole('button', { name: '30 days' }).click();
     await expect(chart.getByText('2 measurements')).toBeVisible();
+    await chart.getByRole('button', { name: '7-day average' }).click();
+    await chart.locator('canvas').press('ArrowLeft');
+    await expect(chart.getByText('74.8 kg', { exact: true })).toBeVisible();
+    await expect(chart.getByText('+0.6 kg', { exact: true })).toBeVisible();
     await expect(chart.getByText('Not synced yet')).toBeVisible();
     await expect(phone.getByRole('status').getByText('2 pending changes')).toBeVisible();
     phone = await launch();
@@ -269,6 +273,17 @@ test('installed Android app keeps offline exercises and sets and syncs them with
     await expect(history(phone).getByText('4 reps')).toBeVisible();
     await expect(phone.getByText('2 pending changes')).toBeVisible();
     await expect(web.getByRole('option', { name: 'Pull-up' })).toHaveCount(0);
+
+    await trainingChart(phone).getByRole('button', { name: 'Volume', exact: true }).click();
+    const volume = phone.getByRole('region', { name: 'Training volume' });
+    await expect(volume.getByText('Not synced yet')).toBeVisible();
+    await volume.locator('canvas').press('ArrowRight');
+    await expect(volume.getByText('20 kg', { exact: true })).toBeVisible();
+    await volume.getByRole('button', { name: 'Reps', exact: true }).click();
+    const reps = phone.getByRole('region', { name: 'Total reps' });
+    await reps.locator('canvas').press('ArrowRight');
+    await expect(reps.getByText('10 reps', { exact: true })).toBeVisible();
+    await reps.getByRole('button', { name: 'Heaviest set', exact: true }).click();
 
     await openTunnel();
     await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });

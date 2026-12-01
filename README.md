@@ -4,11 +4,11 @@ OpenFit tracks body weight and training on Android and in the browser. Both apps
 
 Use **Dark mode** in the header to switch the appearance. Each browser profile or Android installation remembers its own choice, including when you reopen the app offline.
 
-In the **weight chart**, **30 days** and **90 days** show the period ending at the latest measurement. **All time** shows every measurement. Tap a point or use the arrow keys to select it. Hollow points indicate pending changes.
+In the **weight chart**, switch between individual measurements and the rolling **7-day average**. **30 days** and **90 days** show the period ending at the latest measurement. **All time** shows the full history. The chart reports the change from the first to the latest displayed value. Tap a point or use the arrow keys to select it. Hollow points include pending changes.
 
 Use **History** to edit or delete any measurement. The sync status shows pending changes, conflicts and the last sync since unlocking the app. You can log or edit measurements when the connection is unavailable. Deletions sync the next time the app connects.
 
-Under **Training**, you can create and rename exercises. Select an exercise and log up to 30 sets with weight and repetitions in each workout. Enter 0 kg for sets without added weight. The set history lists every set. Each point in the chart shows the heaviest set in a workout for the selected exercise. You can edit workouts or delete them after confirming.
+Under **Training**, you can create and rename exercises. Select an exercise and log up to 30 sets with weight and repetitions in each workout. Enter 0 kg for sets without added weight. The set history lists every set. For the selected exercise, switch between the heaviest set, training volume, total reps and number of sets per workout. Training volume adds up the weight multiplied by repetitions for each set. You can edit workouts or delete them after confirming.
 
 You can create and edit exercises and workouts offline. If two devices change the same item, OpenFit shows the server version next to the local one. You can use the server version or save your changes as a new version.
 

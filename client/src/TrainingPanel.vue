@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import WeightChart from './WeightChart.vue';
 import ConfirmDelete from './ConfirmDelete.vue';
+import ProgressChart from './ProgressChart.vue';
 import SetHistory from './SetHistory.vue';
 import { dateTime, displayLocale, formatKg, kgNumber, parseGrams, toDateInput } from './format';
+import type { ChartSeries } from './progress';
 import { highestWeight, maxExerciseName, maxSets, type Exercise, type TrainingEntry, type TrainingRecord } from './training';
 import type { ViewRow } from './vault';
 
@@ -40,10 +41,21 @@ const history = computed(() => props.rows.flatMap(row => {
   return session?.exerciseId === active.value?.row.id && session ? [{ row, session }] : [];
 }).sort((a, b) => Number(b.row.conflict) - Number(a.row.conflict) ||
   Date.parse(b.session.measuredAt) - Date.parse(a.session.measuredAt)));
-const measurements = computed(() => history.value.flatMap(({ row }) => {
+const workouts = computed(() => history.value.flatMap(({ row }) => {
   const session = getSession(row.local);
-  return session ? [{ id: row.id, measuredAt: session.measuredAt, grams: highestWeight(session), pending: row.pending || row.conflict }] : [];
+  return session ? [{ session, id: row.id, measuredAt: session.measuredAt, pending: row.pending || row.conflict }] : [];
 }));
+const trainingMetrics: (Omit<ChartSeries, 'points'> & { measure: (session: TrainingEntry) => number })[] = [
+  { label: 'Heaviest set', unit: 'kg', measure: session => highestWeight(session) / 1000 },
+  { label: 'Volume', title: 'Training volume', unit: 'kg',
+    measure: session => session.sets.reduce((sum, set) => sum + set.grams * set.reps, 0) / 1000,
+    description: 'Weight × reps, added up across all sets.' },
+  { label: 'Reps', title: 'Total reps', unit: 'reps', measure: session => session.sets.reduce((sum, set) => sum + set.reps, 0) },
+  { label: 'Sets', title: 'Total sets', unit: 'sets', measure: session => session.sets.length },
+];
+const trainingSeries = computed<ChartSeries[]>(() => trainingMetrics.map(({ measure, ...metric }) => ({
+  ...metric, points: workouts.value.map(({ session, ...point }) => ({ ...point, value: measure(session) })),
+})));
 
 function appendSet() {
   if (sets.value.length < maxSets) sets.value.push({ id: ++setId, kg: '', reps: '' });
@@ -194,8 +206,8 @@ async function acceptServer(row: TrainingRow) {
         </form>
       </section>
 
-      <WeightChart :key="active.row.id" :measurements="measurements" title="Heaviest set"
-        empty-message="Log a workout to see your heaviest set over time."
+      <ProgressChart :key="active.row.id" :series="trainingSeries"
+        empty-message="Log a workout to see your progress over time."
         singular="workout" plural="workouts" />
 
       <section class="card history training-history" aria-labelledby="training-history-heading">
