@@ -39,7 +39,11 @@ test('installed Android app syncs with the browser and reconnects after account 
   };
   const launch = async () => {
     await device.shell('am force-stop ' + packageName);
-    const output = (await device.shell('am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ' + packageName)).toString();
+    const resolved = await adb('shell', 'cmd', 'package', 'resolve-activity', '--brief',
+      '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-p', packageName);
+    const activity = resolved.trim().split(/\r?\n/).at(-1)?.trim();
+    if (!activity?.startsWith(packageName + '/')) throw new Error('Cannot resolve OpenFit launcher: ' + resolved);
+    const output = await adb('shell', 'am', 'start', '-W', '-n', activity);
     if (!output.includes('Status: ok')) throw new Error(output);
     const webView = await device.webView({ pkg: packageName }, { timeout: 20_000 });
     const page = await webView.page();
@@ -65,6 +69,10 @@ test('installed Android app syncs with the browser and reconnects after account 
       await expect(row(web, '73,517 kg')).toBeVisible();
 
       await closeTunnel();
+      // Removing an ADB reverse listener can leave existing HTTP connections alive.
+      phone = await launch();
+      await signIn(phone, name, password, false);
+      await expect(phone.getByText('Offline', { exact: true })).toBeVisible({ timeout: 15_000 });
       await row(phone, '73,517 kg').getByRole('button', { name: 'Bearbeiten' }).click();
       await save(phone, '74,2');
       await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible();
