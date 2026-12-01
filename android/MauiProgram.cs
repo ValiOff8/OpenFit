@@ -28,6 +28,6 @@ public sealed class OpenFitApp : Application
             var response = await bridge.Request(args.Message);
             if (response is not null) web.Dispatcher.Dispatch(() => web.SendRawMessage(response));
         };
-        return new Window(new ContentPage { Content = web, Padding = 0 }) { Title = "OpenFit" };
+        return new Window(new ContentPage { Content = web, SafeAreaEdges = SafeAreaEdges.All }) { Title = "OpenFit" };
     }
 }

@@ -16,6 +16,7 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
   openTunnel: () => Promise<void>;
   closeTunnel: () => Promise<void>;
   installUpdate: () => Promise<void>;
+  tapTraining: (page: Page) => Promise<void>;
 } }>({
   previousApk: [undefined, { option: true }],
   emulator: async ({ baseURL, previousApk }, use) => {
@@ -66,7 +67,22 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
         await adb('shell', 'am', 'force-stop', packageName);
         await adb('install', '-r', apk);
       };
-      await use({ launch, openTunnel, closeTunnel, installUpdate });
+      const tapTraining = async (page: Page) => {
+        const button = page.getByRole('navigation', { name: 'Bereiche' }).getByRole('button', { name: 'Training', exact: true });
+        const target = await button.boundingBox();
+        if (!target) throw new Error('The Training section button is outside the viewport.');
+        const pixelRatio = await page.evaluate(() => window.devicePixelRatio);
+        const path = '/data/local/tmp/openfit-layout-test.xml';
+        await adb('shell', 'uiautomator', 'dump', path);
+        const xml = await adb('shell', 'cat', path);
+        const bounds = xml.match(/<node\b[^>]*\bclass="android\.webkit\.WebView"[^>]*\bbounds="\[(\d+),(\d+)\]/);
+        if (!bounds) throw new Error('Android did not expose the WebView bounds.');
+        const [left, top] = bounds.slice(1).map(Number);
+        const x = Math.round(left + (target.x + target.width / 2) * pixelRatio);
+        const y = Math.round(top + (target.y + target.height / 2) * pixelRatio);
+        await adb('shell', 'input', 'tap', String(x), String(y));
+      };
+      await use({ launch, openTunnel, closeTunnel, installUpdate, tapTraining });
     } finally {
       try {
         await device.shell('am force-stop ' + packageName);
@@ -204,7 +220,9 @@ test('installed Android app keeps offline exercises and sets and syncs them with
   let phone = await launch();
   const account = 'fit-' + randomUUID().slice(0, 12);
   await register(phone, account, false);
-  await goToTraining(phone);
+  // Use Android's touch target to detect native UI overlapping the section button.
+  await emulator.tapTraining(phone);
+  await expect(phone.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
   await addExercise(phone, 'Rudern mit Hantel');
   await addTraining(phone, '2026-03-19T10:00', [['18', '12'], ['24', '8'], ['20', '9']]);
   await expect(phone.getByText('Synchronisiert', { exact: true })).toBeVisible({ timeout: 15_000 });
