@@ -1,44 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, type Page } from '@playwright/test';
-
-const password = 'start-example-98271';
-const nextPassword = 'second-example-98271';
-const resetPassword = 'recovered-example-98271';
-
-async function register(page: Page, name: string) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Konto erstellen' }).click();
-  await page.getByLabel('Benutzername').fill(name);
-  await page.getByLabel('Passwort', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Konto erstellen', exact: true }).click();
-  const code = await page.getByTestId('recovery-code').textContent();
-  expect(code).toMatch(/^[a-zA-Z0-9_-]{43}$/);
-  await page.getByRole('button', { name: 'Code gesichert' }).click();
-  await expect(page.getByRole('heading', { name: 'Körpergewicht' })).toBeVisible();
-  return code!;
-}
-
-async function signIn(page: Page, name: string, pass = password) {
-  await page.goto('/');
-  await page.getByLabel('Benutzername').fill(name);
-  await page.getByLabel('Passwort', { exact: true }).fill(pass);
-  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
-}
-
-async function save(page: Page, kg: string) {
-  await page.getByLabel('Gewicht in kg').fill(kg);
-  await page.getByLabel('Datum und Uhrzeit').fill('2026-03-22T12:15');
-  await page.getByRole('button', { name: 'Eintrag speichern', exact: true }).click();
-}
-
-async function pull(page: Page) {
-  await page.getByRole('button', { name: 'Jetzt synchronisieren' }).click();
-  await expect(page.getByText('Synchronisiert', { exact: true })).toBeVisible();
-}
-
-function row(page: Page, weight: string) {
-  return page.getByRole('listitem').filter({ has: page.getByText(weight, { exact: true }) });
-}
+import { test, expect } from '@playwright/test';
+import { nextPassword, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 
 test('encrypted weight survives offline restart, upload retry, conflicts and recovery', async ({ browser }, testInfo) => {
   const name = 'fit-' + randomUUID().slice(0, 12);

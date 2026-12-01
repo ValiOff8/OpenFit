@@ -53,6 +53,15 @@ npm test
 
 Alternativ kann `OPENFIT_TEST_BROWSER=chrome` im Terminal gesetzt werden, um eine vorhandene Chrome-Installation zu verwenden. Der Test legt Testkonten mit zufälligen Namen an.
 
+Für den gemeinsamen Test mit einem gestarteten Android-Emulator muss die Debug-APK gebaut sein. Wähle die Seriennummer aus `adb devices` und starte den Test in PowerShell:
+
+```powershell
+$env:OPENFIT_EMULATOR_SERIAL = 'emulator-5554'
+npm test -- tests/android-weight-prototype.spec.ts
+```
+
+Falls `adb` nicht im PATH liegt, setze `OPENFIT_TEST_ADB` auf den Pfad zur ausführbaren Datei. Der Test installiert die APK und verbindet sie über den freien Emulator-Port 5080 mit der Test-API. Er trennt diese Verbindung für den Offline-Test und entfernt die Weiterleitung beim Aufräumen. Playwright steuert das WebView der Debug-App und zwei getrennte Desktop-Profile. [Playwright für Android](https://playwright.dev/docs/api/class-android)
+
 ## Aufbau des Prototyps
 
 - Die Android-App liefert dieselbe Vue-Oberfläche wie der Browser mit. MAUI verbindet sie mit der konfigurierten API. Im Browser speichert ein Service Worker die Oberfläche für den Offline-Start. Er speichert keine API-Antworten. [MAUI HybridWebView](https://learn.microsoft.com/dotnet/maui/user-interface/controls/hybridwebview)
