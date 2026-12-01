@@ -9,6 +9,8 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 });
 var connectionString = builder.Configuration.GetConnectionString("OpenFit")
     ?? "Host=127.0.0.1;Port=55432;Database=openfit;Username=openfit;Password=openfit-local";
+var authRequestsPerMinute = builder.Configuration.GetValue("OpenFit:Auth:RequestsPerMinute", 100);
+ArgumentOutOfRangeException.ThrowIfNegativeOrZero(authRequestsPerMinute);
 var lookupKey = Convert.FromBase64String(builder.Configuration["OPENFIT_LOOKUP_KEY"]
     ?? throw new InvalidOperationException("Set OPENFIT_LOOKUP_KEY before starting the API."));
 if (lookupKey.Length != 32)
@@ -19,12 +21,14 @@ builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton(new AccountLookup(lookupKey));
 builder.Services.AddSingleton<OpaqueWorker>();
 builder.Services.AddSingleton<LoginChallenges>();
+builder.Services.AddSingleton<AuthStartLimits>();
+builder.Services.AddHostedService<ExpiredSessionCleanup>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 100, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authRequestsPerMinute, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();

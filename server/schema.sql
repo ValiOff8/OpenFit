@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account_id);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 
 CREATE TABLE IF NOT EXISTS entries (
     account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

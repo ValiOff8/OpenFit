@@ -18,6 +18,8 @@ export default defineConfig({
     env: {
       OPENFIT_PAKE_SETUP: keys.serverSetup,
       OPENFIT_LOOKUP_KEY: keys.lookupKey,
+      // All test profiles use the same loopback IP, including the account rate-limit test.
+      OpenFit__Auth__RequestsPerMinute: '300',
       ConnectionStrings__OpenFit: process.env.OPENFIT_TEST_DB ??
         'Host=127.0.0.1;Port=55432;Database=openfit_test;Username=openfit;Password=openfit-local',
     },

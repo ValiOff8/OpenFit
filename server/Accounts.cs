@@ -47,10 +47,13 @@ internal static partial class Accounts
         auth.MapPost("/logout", Logout);
     }
 
-    private static async Task<IResult> StartRegistration(RegisterStart request, OpaqueWorker opaque, CancellationToken ct)
+    private static async Task<IResult> StartRegistration(RegisterStart request, AccountLookup lookup,
+        AuthStartLimits limits, OpaqueWorker opaque, CancellationToken ct)
     {
         if (!Name(request.Username) || !Purpose(request.Purpose) || !Encoded(request.RegistrationRequest, 32, 512))
             return BadInput();
+        if (!limits.TryStart(lookup.Get(request.Username), "register:" + request.Purpose))
+            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
         var result = await opaque.Run(new
         {
             action = "registration",
@@ -78,17 +81,20 @@ internal static partial class Accounts
     }
 
     private static async Task<IResult> StartLogin(LoginStart request, AccountLookup lookup, NpgsqlDataSource source,
-        OpaqueWorker opaque, LoginChallenges challenges, CancellationToken ct)
+        AuthStartLimits limits, OpaqueWorker opaque, LoginChallenges challenges, CancellationToken ct)
     {
         if (!Name(request.Username) || !Purpose(request.Purpose) || !Encoded(request.StartLoginRequest, 32, 1024))
             return BadInput();
+        var accountLookup = lookup.Get(request.Username);
+        if (!limits.TryStart(accountLookup, "login:" + request.Purpose))
+            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
         LoginAccount? account = null;
         await using (var db = await source.OpenConnectionAsync(ct))
         await using (var command = db.Sql("""
             SELECT id, generation, CASE WHEN @p1 = 'password' THEN password_record ELSE recovery_record END
             FROM accounts WHERE lookup = @p0
-            """, lookup.Get(request.Username), request.Purpose))
+            """, accountLookup, request.Purpose))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             if (await reader.ReadAsync(ct))
