@@ -5,6 +5,7 @@ import { credential, login, type Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
+import { savingTheme, theme, toggleTheme } from './theme';
 import ConfirmDelete from './ConfirmDelete.vue';
 import type { TrainingRecord } from './training';
 import TrainingPanel from './TrainingPanel.vue';
@@ -358,7 +359,12 @@ onUnmounted(() => {
   <div class="shell">
     <header class="top">
       <div class="brand"><img src="/icon.svg" width="36" height="36" alt="">OpenFit</div>
-      <button v-if="vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
+      <div class="top-actions">
+        <button class="quiet theme-toggle" type="button" :aria-pressed="theme === 'dark'" :disabled="savingTheme" @click="toggleTheme">
+          <span class="theme-switch" aria-hidden="true"></span>Dark mode
+        </button>
+        <button v-if="vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
+      </div>
     </header>
 
     <main>

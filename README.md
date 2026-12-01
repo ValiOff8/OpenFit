@@ -2,6 +2,8 @@
 
 OpenFit tracks body weight and training on Android and in the browser. Both apps show charts and entry histories, encrypt entries locally and sync with the same API. A recovery code restores access to your history on a new device.
 
+Use **Dark mode** in the header to switch the appearance. Each browser profile or Android installation remembers its own choice, including when you reopen the app offline.
+
 In the **weight chart**, **30 days** and **90 days** show the period ending at the latest measurement. **All time** shows every measurement. Tap a point or use the arrow keys to select it. Hollow points indicate pending changes.
 
 Use **History** to edit or delete any measurement. The sync status shows pending changes, conflicts and the last sync since unlocking the app. You can log or edit measurements when the connection is unavailable. Deletions sync the next time the app connects.

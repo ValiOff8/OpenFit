@@ -97,6 +97,25 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
 
 test.skip(!serial, 'Set OPENFIT_EMULATOR_SERIAL to run against an Android emulator.');
 
+test('installed Android app remembers both theme choices after offline restarts', async ({ emulator }) => {
+  let phone = await emulator.launch();
+  const initial = await phone.locator('html').getAttribute('data-theme');
+  const next = initial === 'dark' ? 'light' : 'dark';
+  await phone.getByRole('button', { name: 'Dark mode' }).click();
+  await expect(phone.locator('html')).toHaveCSS('color-scheme', next);
+
+  await emulator.closeTunnel();
+  phone = await emulator.launch();
+  const toggle = phone.getByRole('button', { name: 'Dark mode' });
+  await expect(toggle).toHaveAttribute('aria-pressed', String(next === 'dark'));
+  await expect(phone.locator('html')).toHaveCSS('color-scheme', next);
+
+  await toggle.click();
+  phone = await emulator.launch();
+  await expect(phone.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', String(initial === 'dark'));
+  await expect(phone.locator('html')).toHaveCSS('color-scheme', initial === 'dark' ? 'dark' : 'light');
+});
+
 test.describe('Android APK update', () => {
   test.skip(!baselineApk, 'Set OPENFIT_TEST_BASELINE_APK to the previous debug APK.');
   test.use({ previousApk: baselineApk });

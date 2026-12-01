@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { dateTime, displayLocale, kgNumber } from './format';
+import { theme } from './theme';
 
 interface Measurement {
   id: string;
@@ -110,13 +111,16 @@ function draw() {
   element.height = Math.ceil(height * ratio);
   const ctx = element.getContext('2d');
   if (!ctx) return;
+  const style = getComputedStyle(element);
+  const lineColor = style.getPropertyValue('--chart-line').trim();
+  const surfaceColor = style.getPropertyValue('--surface').trim();
   ctx.scale(ratio, ratio);
   const { left, right, top, bottom, x, y } = layout(width, height, scale);
   ctx.font = '12px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'right';
-  ctx.strokeStyle = '#dce7dc';
-  ctx.fillStyle = '#516358';
+  ctx.strokeStyle = style.getPropertyValue('--chart-grid').trim();
+  ctx.fillStyle = style.getPropertyValue('--muted').trim();
   ctx.fillText('kg', left - 8, 8);
   const tickCount = Math.round((scale.above - scale.below) / scale.step);
   for (let tick = 0; tick <= tickCount; tick++) {
@@ -140,7 +144,7 @@ function draw() {
 
   if (active.value) {
     const cursor = x(active.value.time);
-    ctx.strokeStyle = '#82a28a';
+    ctx.strokeStyle = style.getPropertyValue('--chart-cursor').trim();
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(cursor, top);
@@ -149,7 +153,7 @@ function draw() {
     ctx.setLineDash([]);
   }
 
-  ctx.strokeStyle = '#28704e';
+  ctx.strokeStyle = lineColor;
   ctx.lineWidth = 2.5;
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -164,7 +168,7 @@ function draw() {
     const selected = point.id === selection.value;
     ctx.beginPath();
     ctx.arc(x(point.time), y(point.kg), selected ? 6 : 3.5, 0, 2 * Math.PI);
-    ctx.fillStyle = point.pending ? '#fff' : '#28704e';
+    ctx.fillStyle = point.pending ? surfaceColor : lineColor;
     ctx.fill();
     ctx.lineWidth = selected ? 2.5 : 1.5;
     ctx.stroke();
@@ -177,7 +181,7 @@ onMounted(() => {
   if (canvas.value) observer.observe(canvas.value);
 });
 onUnmounted(() => observer?.disconnect());
-watch([model, selection], draw, { flush: 'post' });
+watch([model, selection, theme], draw, { flush: 'post' });
 </script>
 
 <template>
