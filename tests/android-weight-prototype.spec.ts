@@ -13,24 +13,29 @@ const packageName = 'org.openfit.prototype';
 const apk = 'android/bin/Debug/net10.0-android/org.openfit.prototype-Signed.apk';
 const run = promisify(execFile);
 
-const test = base.extend<{ previousApk: string | undefined; emulator: {
+const test = base.extend<{ previousApk: string | undefined; testApk: string; emulator: {
   launch: () => Promise<Page>;
+  shell: (command: string) => Promise<string>;
   openTunnel: () => Promise<void>;
   closeTunnel: () => Promise<void>;
   installUpdate: () => Promise<void>;
   tapTraining: (page: Page) => Promise<void>;
 } }>({
   previousApk: [undefined, { option: true }],
-  emulator: async ({ baseURL, previousApk }, use) => {
+  testApk: [apk, { option: true }],
+  emulator: async ({ baseURL, previousApk, testApk }, use) => {
     expect(serial).toMatch(/^emulator-\d+$/);
     const adb = async (...args: string[]) => (await run(
       process.env.OPENFIT_TEST_ADB || 'adb', ['-s', serial!, ...args], { timeout: 15_000 },
     )).stdout;
     const listen = 'tcp:5080';
-    const upstream = 'tcp:' + new URL(baseURL!).port;
-    const forwardings = (await adb('reverse', '--list')).split(/\r?\n/);
-    if (forwardings.some(line => line.trim().split(/\s+/).slice(-2)[0] === listen)) {
-      throw new Error('Emulator port 5080 already has an ADB reverse mapping. Use a test emulator without this mapping.');
+    const origin = new URL(baseURL!);
+    const upstream = 'tcp:' + origin.port;
+    if (origin.protocol === 'http:') {
+      const forwardings = (await adb('reverse', '--list')).split(/\r?\n/);
+      if (forwardings.some(line => line.trim().split(/\s+/).slice(-2)[0] === listen)) {
+        throw new Error('Emulator port 5080 already has an ADB reverse mapping. Use a test emulator without this mapping.');
+      }
     }
 
     const devices = await _android.devices();
@@ -63,11 +68,11 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
 
     try {
       if (previousApk) await adb('install', '-r', '-d', previousApk);
-      else await device.installApk(apk);
-      await openTunnel();
+      else await device.installApk(testApk);
+      if (origin.protocol === 'http:') await openTunnel();
       const installUpdate = async () => {
         await adb('shell', 'am', 'force-stop', packageName);
-        await adb('install', '-r', apk);
+        await adb('install', '-r', testApk);
       };
       const tapTraining = async (page: Page) => {
         const button = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training', exact: true });
@@ -84,7 +89,8 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
         const y = Math.round(top + (target.y + target.height / 2) * pixelRatio);
         await adb('shell', 'input', 'tap', String(x), String(y));
       };
-      await use({ launch, openTunnel, closeTunnel, installUpdate, tapTraining });
+      await use({ launch, openTunnel, closeTunnel, installUpdate, tapTraining,
+        shell: async command => (await device.shell(command)).toString().trim() });
     } finally {
       try {
         await device.shell('am force-stop ' + packageName);
@@ -97,6 +103,90 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
 });
 
 test.skip(!serial, 'Set OPENFIT_EMULATOR_SERIAL to run against an Android emulator.');
+
+test.describe('Android airplane mode against an HTTPS test deployment', () => {
+  const origin = process.env.OPENFIT_TEST_HTTPS_ORIGIN;
+  const testApk = process.env.OPENFIT_TEST_HTTPS_APK;
+  const username = process.env.OPENFIT_TEST_ACCOUNT;
+  const pass = process.env.OPENFIT_TEST_PASSWORD;
+  test.skip(!origin || !testApk || !username || !pass, 'Requires a deployment APK and a seeded test account.');
+  test.use({ baseURL: origin, testApk });
+
+  test('manual and automatic sync keep an unlocked workout open during network loss', async ({ browser, page: web, emulator }) => {
+    test.setTimeout(120_000);
+    expect(new URL(origin!).protocol).toBe('https:');
+    expect(await emulator.shell('cmd connectivity airplane-mode')).toBe('disabled');
+    const phone = await emulator.launch();
+    await signIn(phone, username!, pass!, false);
+    await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await goToDays(phone);
+    await phone.getByLabel('Select training day').selectOption({ label: 'Legday' });
+    const exercises = (await phone.locator('.day-exercise h3').allTextContents()).slice(0, 2);
+    expect(exercises).toHaveLength(2);
+    const sets: [string, string][][] = [[['62.5', '8'], ['67.5', '6']], [['105', '10']]];
+    const workoutTime = await phone.getByLabel('Workout date and time').evaluate(input =>
+      new Date((input as HTMLInputElement).value).toISOString());
+    const pid = await emulator.shell('pidof ' + packageName);
+    expect(pid).toMatch(/^\d+$/);
+    const selection = (page: Page, name: string) => page.getByLabel('Select exercise').selectOption({ label: name });
+    await signIn(web, username!, pass!);
+    await goToTraining(web);
+    const before: number[] = [];
+    for (const name of exercises) {
+      await selection(web, name);
+      before.push(await history(web).getByRole('article').count());
+    }
+
+    // The WebView also emits an offline event. Wait for the native HTTP result to prove the request completed.
+    const bridgeReply = (status: number) => phone.evaluate(expected => new Promise<void>(resolve => {
+      function receive(event: Event) {
+        if (JSON.parse((event as CustomEvent).detail.message).status === expected) {
+          window.removeEventListener('HybridWebViewMessageReceived', receive);
+          resolve();
+        }
+      }
+      window.addEventListener('HybridWebViewMessageReceived', receive);
+    }), status);
+    const syncNow = phone.getByRole('button', { name: 'Sync now' });
+    try {
+      await Promise.all([bridgeReply(0), emulator.shell('cmd connectivity airplane-mode enable')]);
+      await expect.poll(() => emulator.shell('dumpsys connectivity')).toContain('Active default network: none');
+      await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
+      await Promise.all([bridgeReply(0), syncNow.click()]);
+      for (const [i, name] of exercises.entries()) await enterSets(phone, name, sets[i]);
+      await phone.getByRole('button', { name: 'Save workout' }).click();
+      await expect(phone.getByText('2 pending changes')).toBeVisible();
+      await pull(web);
+      for (const [i, name] of exercises.entries()) {
+        await selection(web, name);
+        await expect(history(web).getByRole('article')).toHaveCount(before[i]);
+      }
+    } finally {
+      await emulator.shell('cmd connectivity airplane-mode disable');
+    }
+
+    await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(phone.getByText('2 pending changes')).toHaveCount(0);
+    await Promise.all([bridgeReply(200), syncNow.click()]);
+    expect(await emulator.shell('pidof ' + packageName)).toBe(pid);
+    const fresh = await browser.newContext({ baseURL: origin });
+    try {
+      const peer = await fresh.newPage();
+      await signIn(peer, username!, pass!);
+      await goToTraining(peer);
+      for (const [i, name] of exercises.entries()) {
+        await selection(peer, name);
+        const workouts = history(peer).getByRole('article');
+        await expect(workouts).toHaveCount(before[i] + 1);
+        const saved = workouts.filter({ has: peer.locator(`time[datetime="${workoutTime}"]`) })
+          .filter({ has: peer.getByText(sets[i][0][0] + ' kg', { exact: true }) }).first();
+        const items = saved.getByRole('listitem');
+        await expect(items.locator('strong')).toHaveText(sets[i].map(([kg]) => kg + ' kg'));
+        await expect(items.locator('span:last-child')).toHaveText(sets[i].map(([, reps]) => reps + ' reps'));
+      }
+    } finally { await fresh.close(); }
+  });
+});
 
 test('Android and Chrome log the same reusable training day offline in both directions', async ({ page: web, emulator }) => {
   test.setTimeout(150_000);

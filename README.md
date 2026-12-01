@@ -80,6 +80,8 @@ The emulator training test creates an exercise and a workout offline, restarts t
 
 The training day tests log multiple exercises offline in one workout and verify the sets in the other client after reconnecting. The [browser tests](tests/training-days.spec.ts) also cover template conflicts and changes from another device while a workout is in progress.
 
+To test Android DNS failures, build an APK for your HTTPS test deployment. Set `OPENFIT_TEST_HTTPS_ORIGIN`, `OPENFIT_TEST_HTTPS_APK` (the APK path), `OPENFIT_TEST_ACCOUNT` and `OPENFIT_TEST_PASSWORD` in the test environment. Use a test account with at least two exercises in a training day named **Legday**. With the emulator online, run `npm test -- --grep "unlocked workout"`. The test switches the emulator into airplane mode with the account open, checks automatic and manual sync, then reconnects and verifies one new workout for each of the first two exercises in a fresh browser profile.
+
 ## Operations and updates
 
 The [operations guide](docs/operations.md) covers the Linux stack with HTTPS, backing up and restoring the database and server secrets, and signing the Android APK. PostgreSQL and the API are available on Docker networks. The API applies numbered database migrations when it starts.

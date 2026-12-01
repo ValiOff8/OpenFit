@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
@@ -63,7 +64,8 @@ internal sealed class ApiBridge
             using var response = await Client.SendAsync(request);
             return Response(id, (int)response.StatusCode, await response.Content.ReadAsStringAsync());
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        // AndroidMessageHandler can surface DNS failures directly as WebException.
+        catch (Exception exception) when (exception is HttpRequestException or WebException or TaskCanceledException)
         {
             return Response(id, 0, "");
         }
