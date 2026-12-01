@@ -29,6 +29,7 @@ test('remembers both theme choices through offline reloads', async ({ context, p
   await expect.poll(() => logo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
   await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(root).toHaveCSS('color-scheme', 'light');
