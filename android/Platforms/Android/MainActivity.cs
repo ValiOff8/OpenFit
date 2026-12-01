@@ -1,6 +1,9 @@
 using Android.App;
 using Android.Content.PM;
+using Android.Graphics.Drawables;
 using Android.OS;
+using AndroidX.Core.View;
+using AndroidColor = Android.Graphics.Color;
 
 namespace OpenFit.Mobile;
 
@@ -14,5 +17,28 @@ public sealed class MainActivity : MauiAppCompatActivity
         base.OnCreate(savedInstanceState);
         // The WebView owns the app header and navigation.
         SupportActionBar?.Hide();
+    }
+
+    internal void ApplySystemBars(AndroidColor background, bool dark)
+    {
+        if (Window is not { } window) return;
+
+        window.SetBackgroundDrawable(new ColorDrawable(background));
+        if (OperatingSystem.IsAndroidVersionAtLeast(35))
+        {
+            // Transparent bars show the app background, including in three-button navigation.
+            window.NavigationBarContrastEnforced = false;
+        }
+        else
+        {
+            window.SetStatusBarColor(background);
+            window.SetNavigationBarColor(background);
+        }
+
+        if (WindowCompat.GetInsetsController(window, window.DecorView) is { } controller)
+        {
+            controller.AppearanceLightStatusBars = !dark;
+            controller.AppearanceLightNavigationBars = !dark;
+        }
     }
 }

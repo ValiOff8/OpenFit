@@ -29,8 +29,14 @@ export const savingTheme = readonly(saving);
 function applyTheme(value: Theme) {
   const root = document.documentElement;
   root.dataset.theme = value;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).backgroundColor);
+  const background = getComputedStyle(root).getPropertyValue('--page').trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
   currentTheme.value = value;
+  try {
+    window.HybridWebView?.SendRawMessage(`openfit:appearance:${value}:${background}`);
+  } catch {
+    // Keep the web content usable if the native view is no longer available.
+  }
 }
 
 export async function initializeTheme() {
