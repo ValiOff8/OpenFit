@@ -39,7 +39,7 @@ internal sealed class ApiBridge
     private static readonly HashSet<string> PostPaths = new(StringComparer.Ordinal)
     {
         "/auth/registration/start", "/auth/registration", "/auth/login/start", "/auth/login/finish",
-        "/auth/recover", "/auth/password", "/auth/logout", "/entries/changes"
+        "/auth/recover", "/auth/password", "/auth/logout", "/entries/changes", "/training/changes"
     };
 
     internal async Task<string?> Request(string? payload)
@@ -50,7 +50,7 @@ internal sealed class ApiBridge
         catch (JsonException) { return null; }
         if (message is null || message.Id == Guid.Empty) return null;
         var (id, method, path, body, token) = message;
-        if (!(method == "GET" && path == "/entries" || method == "POST" && PostPaths.Contains(path)) ||
+        if (!(method == "GET" && (path is "/entries" or "/training") || method == "POST" && PostPaths.Contains(path)) ||
             body is null || body.Length > 16_384 || token is null ||
             token.Length != 0 && (token.Length != 64 || !token.All(Uri.IsHexDigit)))
             return Response(id, 400, "");

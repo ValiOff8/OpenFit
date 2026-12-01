@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 
 interface Measurement {
   id: string;
@@ -8,7 +8,19 @@ interface Measurement {
   pending: boolean;
 }
 
-const props = defineProps<{ measurements: Measurement[] }>();
+const props = withDefaults(defineProps<{
+  measurements: Measurement[];
+  title?: string;
+  emptyMessage?: string;
+  singular?: string;
+  plural?: string;
+}>(), {
+  title: 'Gewichtsdiagramm',
+  emptyMessage: 'Hier siehst du die Entwicklung deines Gewichts.',
+  singular: 'Messung',
+  plural: 'Messungen',
+});
+const headingId = useId();
 const periods = [30, 90, 0] as const;
 const days = ref<(typeof periods)[number]>(0);
 const canvas = ref<HTMLCanvasElement>();
@@ -170,25 +182,25 @@ watch([model, selection], draw, { flush: 'post' });
 </script>
 
 <template>
-  <section class="card chart-card" aria-labelledby="chart-heading">
+  <section class="card chart-card" :aria-labelledby="headingId">
     <div class="chart-heading">
-      <h2 id="chart-heading">Gewichtsdiagramm</h2>
-      <div v-if="count" class="periods" role="group" aria-label="Zeitraum bis zur letzten Messung">
+      <h2 :id="headingId">{{ title }}</h2>
+      <div v-if="count" class="periods" role="group" aria-label="Zeitraum bis zum letzten Eintrag">
         <button v-for="period in periods" :key="period" type="button" class="quiet"
           :aria-pressed="days === period" @click="choosePeriod(period)">
           {{ period ? period + ' Tage' : 'Alles' }}
         </button>
       </div>
     </div>
-    <p v-if="!count" class="chart-empty muted">Hier siehst du die Entwicklung deines Gewichts.</p>
+    <p v-if="!count" class="chart-empty muted">{{ emptyMessage }}</p>
     <figure v-show="count" class="weight-figure">
       <canvas ref="canvas" class="weight-canvas" tabindex="0"
-        aria-label="Gewicht in Kilogramm. Messung mit Pfeiltasten oder Tippen auswählen."
+        aria-label="Gewicht in Kilogramm. Wert mit Pfeiltasten oder Tippen auswählen."
         @pointerup="selectAt" @keydown.left.prevent="selectRelative(-1)" @keydown.right.prevent="selectRelative(1)">
       </canvas>
       <figcaption class="chart-caption" aria-live="polite">
         <span v-if="active"><strong>{{ kg.format(active.kg) }} kg</strong> · {{ fullDate.format(active.time) }}</span>
-        <span v-else>{{ count === 1 ? '1 Messung' : count + ' Messungen' }}</span>
+        <span v-else>{{ count + ' ' + (count === 1 ? singular : plural) }}</span>
         <span v-if="model?.values.some(point => point.pending)" class="chart-legend">Noch nicht synchronisiert</span>
       </figcaption>
     </figure>

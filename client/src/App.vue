@@ -4,6 +4,10 @@ import { api, ApiError } from './api';
 import { credential, login, type Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { claimVault, Vault, type ViewRow } from './vault';
+import { dateTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
+import ConfirmDelete from './ConfirmDelete.vue';
+import type { TrainingRecord } from './training';
+import TrainingPanel from './TrainingPanel.vue';
 import WeightChart from './WeightChart.vue';
 
 type Mode = 'login' | 'register' | 'recover';
@@ -23,6 +27,8 @@ const syncError = ref('');
 const pendingAccount = shallowRef<PendingAccount>();
 const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
+const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
+const section = ref<'weight' | 'training'>('weight');
 const accountName = ref('');
 const weight = ref('');
 const date = ref('');
@@ -37,8 +43,6 @@ let refreshId = 0;
 let syncRequested = false;
 
 const headings: Record<Mode, string> = { login: 'Anmelden', register: 'Konto erstellen', recover: 'Konto wiederherstellen' };
-const formatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
-const dateFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 const sorted = computed(() => [...rows.value].sort((a, b) => {
   if (a.conflict !== b.conflict) return Number(b.conflict) - Number(a.conflict);
   return Date.parse(b.local?.measuredAt ?? b.remote?.measuredAt ?? '1970-01-01') -
@@ -48,8 +52,9 @@ const measurements = computed(() => rows.value.flatMap(row => row.local ? [{
   ...row.local, id: row.id, pending: row.pending || row.conflict,
 }] : []).sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt)));
 const latest = computed(() => measurements.value[0]);
-const pendingCount = computed(() => rows.value.filter(row => row.pending && !row.conflict).length);
-const conflictCount = computed(() => rows.value.filter(row => row.conflict).length);
+const syncRows = computed(() => [...rows.value, ...trainingRows.value]);
+const pendingCount = computed(() => syncRows.value.filter(row => row.pending && !row.conflict).length);
+const conflictCount = computed(() => syncRows.value.filter(row => row.conflict).length);
 const syncStatus = computed(() => {
   const labels = {
     waiting: 'Synchronisierung ausstehend',
@@ -62,16 +67,12 @@ const syncStatus = computed(() => {
   return labels[phase.value];
 });
 
-function toInput(iso: string) {
-  const local = new Date(iso);
-  return new Date(local.valueOf() - local.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-function formatWeight(value: Weight) { return formatter.format(value.grams / 1000) + ' kg'; }
-function formatDate(value: Weight) { return dateFormat.format(new Date(value.measuredAt)); }
+function formatWeight(value: Weight) { return formatKg(value.grams); }
+function formatDate(value: Weight) { return dateTime.format(new Date(value.measuredAt)); }
 function resetForm() {
   editing.value = undefined;
   weight.value = '';
-  date.value = toInput(new Date().toISOString());
+  date.value = toDateInput(new Date().toISOString());
 }
 function selectMode(value: Mode) {
   mode.value = value;
@@ -84,7 +85,7 @@ function describeError(reason: unknown) {
 }
 
 async function action(work: () => Promise<void>, syncAfter = false) {
-  if (busy.value) return;
+  if (busy.value) return false;
   busy.value = true;
   error.value = '';
   let finished = false;
@@ -93,6 +94,7 @@ async function action(work: () => Promise<void>, syncAfter = false) {
   finally { busy.value = false; }
   if (finished && syncAfter) syncRequested = true;
   if (syncRequested && !syncing.value) void sync();
+  return finished;
 }
 
 async function unlockOnline(user: string, pass: string, session: Session, raw: BufferSource) {
@@ -109,8 +111,11 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
 async function refresh() {
   const incoming = ++refreshId;
   const current = vault.value;
-  const view = await current?.view() ?? [];
-  if (incoming === refreshId && current === vault.value) rows.value = view;
+  const [weights, training] = current ? await Promise.all([current.view(), current.training()]) : [[], []];
+  if (incoming === refreshId && current === vault.value) {
+    rows.value = weights;
+    trainingRows.value = training;
+  }
 }
 
 async function submitAuth() {
@@ -243,6 +248,8 @@ function lock() {
   syncRequested = false;
   vault.value = undefined;
   rows.value = [];
+  trainingRows.value = [];
+  section.value = 'weight';
   accountName.value = '';
   phase.value = 'waiting';
   lastSync.value = undefined;
@@ -260,17 +267,16 @@ function lock() {
 function edit(row: ViewRow) {
   editing.value = row;
   const initial = row.local ?? row.remote;
-  weight.value = initial ? formatter.format(initial.grams / 1000) : '';
-  date.value = initial ? toInput(initial.measuredAt) : toInput(new Date().toISOString());
+  weight.value = initial ? kgNumber.format(initial.grams / 1000) : '';
+  date.value = initial ? toDateInput(initial.measuredAt) : toDateInput(new Date().toISOString());
   document.getElementById('weight')?.focus();
 }
 
 function saveWeight() {
   void action(async () => {
-    const input = weight.value.trim().replace(',', '.');
-    const grams = Math.round(Number(input) * 1000);
+    const grams = parseGrams(weight.value);
     const measured = new Date(date.value);
-    if (!/^\d{1,3}(\.\d{1,3})?$/.test(input) || grams < 100 || grams > 500_000 ||
+    if (!Number.isInteger(grams) || grams < 100 || grams > 500_000 ||
         !Number.isFinite(measured.valueOf())) throw new Error('Gib ein Gewicht zwischen 0,1 und 500 kg und einen gültigen Zeitpunkt ein.');
     await vault.value!.save(editing.value?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, editing.value?.stamp);
     await refresh();
@@ -279,7 +285,6 @@ function saveWeight() {
 }
 
 function remove(row: ViewRow) {
-  if (!window.confirm('Diesen Gewichtseintrag löschen?')) return;
   void action(async () => {
     await vault.value!.save(row.id, null, row.stamp);
     if (editing.value?.id === row.id) resetForm();
@@ -291,6 +296,20 @@ function useServer(row: ViewRow) {
   void action(async () => {
     await vault.value!.useServer(row.id, row.stamp);
     if (editing.value?.id === row.id) resetForm();
+    await refresh();
+  }, true);
+}
+
+function saveTraining(id: string, value: TrainingRecord | null, stamp?: string) {
+  return action(async () => {
+    await vault.value!.saveTraining(id, value, stamp);
+    await refresh();
+  }, true);
+}
+
+function useTrainingServer(row: ViewRow<TrainingRecord>) {
+  return action(async () => {
+    await vault.value!.useServer(row.id, row.stamp, 'trainingRows');
     await refresh();
   }, true);
 }
@@ -376,27 +395,35 @@ onUnmounted(() => {
       </section>
 
       <template v-else>
+        <nav class="sections" aria-label="Bereiche">
+          <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="section = 'weight'">Körpergewicht</button>
+          <button type="button" class="quiet" :aria-pressed="section === 'training'" @click="section = 'training'">Training</button>
+        </nav>
         <section class="summary">
-          <div>
+          <div v-if="section === 'weight'">
             <h1>Körpergewicht</h1>
             <p v-if="latest" class="latest">{{ formatWeight(latest) }}</p>
             <p v-if="latest" class="muted">Letzte Messung · {{ formatDate(latest) }}</p>
             <p v-else class="muted">Erfasse dein erstes Gewicht.</p>
           </div>
+          <h1 v-else>Training</h1>
           <div class="sync" aria-label="Synchronisierung">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
               <span v-if="pendingCount">{{ pendingCount === 1 ? '1 Änderung offen' : pendingCount + ' Änderungen offen' }}</span>
               <span v-if="conflictCount">{{ conflictCount === 1 ? '1 Konflikt' : conflictCount + ' Konflikte' }}</span>
             </div>
-            <p v-if="lastSync" class="sync-time">Letzter Abgleich · <time :datetime="lastSync">{{ dateFormat.format(new Date(lastSync)) }}</time></p>
+            <p v-if="lastSync" class="sync-time">Letzter Abgleich · <time :datetime="lastSync">{{ dateTime.format(new Date(lastSync)) }}</time></p>
             <p v-if="syncError" class="sync-error">{{ syncError }}</p>
             <button v-if="phase === 'reauth'" type="button" class="quiet" :disabled="busy || syncing" @click="lock">Erneut anmelden</button>
             <button v-else type="button" class="quiet" :disabled="busy || syncing" @click="sync(true)">Jetzt synchronisieren</button>
           </div>
         </section>
 
-        <div class="dashboard">
+        <TrainingPanel v-if="section === 'training'" :rows="trainingRows" :busy="busy" :save-record="saveTraining"
+          :use-server="useTrainingServer" />
+
+        <div v-else class="dashboard">
           <section class="card editor" aria-labelledby="editor-heading">
             <h2 id="editor-heading">{{ editing?.conflict ? 'Konflikt bearbeiten' : editing ? 'Eintrag korrigieren' : 'Gewicht erfassen' }}</h2>
             <form @submit.prevent="saveWeight">
@@ -425,7 +452,8 @@ onUnmounted(() => {
                 </div>
                 <div class="row-actions">
                   <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Fassung wählen oder bearbeiten' : 'Bearbeiten' }}</button>
-                  <button v-if="row.local || row.conflict && row.remote" type="button" class="quiet danger" :disabled="busy" @click="remove(row)">Löschen</button>
+                  <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Löschen"
+                    question="Diesen Gewichtseintrag löschen?" :disabled="busy" @confirm="remove(row)" />
                   <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Serverfassung übernehmen</button>
                 </div>
               </li>

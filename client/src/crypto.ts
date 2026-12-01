@@ -1,3 +1,5 @@
+import { isTrainingRecord, type TrainingRecord } from './training';
+
 const utf8 = new TextEncoder();
 const decode = new TextDecoder('utf-8', { fatal: true });
 
@@ -55,5 +57,18 @@ export async function openWeight(key: CryptoKey, accountId: string, id: string, 
     typeof value.measuredAt !== 'string' || !Number.isFinite(Date.parse(value.measuredAt))) {
     throw new Error('Der verschlüsselte Gewichtseintrag ist ungültig.');
   }
+  return value;
+}
+
+const trainingLabel = (accountId: string, id: string) => 'openfit-v1:training:' + accountId + ':' + id;
+
+export async function sealTraining(key: CryptoKey, accountId: string, id: string, record: TrainingRecord) {
+  if (!isTrainingRecord(record)) throw new Error('Der Trainingseintrag ist ungültig.');
+  return seal(key, utf8.encode(JSON.stringify(record)), trainingLabel(accountId, id));
+}
+
+export async function openTraining(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingRecord> {
+  const value: unknown = JSON.parse(decode.decode(await open(key, cipher, trainingLabel(accountId, id))));
+  if (!isTrainingRecord(value)) throw new Error('Der verschlüsselte Trainingseintrag ist ungültig.');
   return value;
 }

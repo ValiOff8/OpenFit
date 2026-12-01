@@ -49,7 +49,7 @@ app.UseRateLimiter();
 var api = app.MapGroup("/api");
 api.MapGet("/health", () => Results.Ok(new { ready = true }));
 Accounts.Map(api.MapGroup("/auth").RequireRateLimiting("auth"));
-Weights.Map(api);
+EncryptedEntries.Map(api);
 
 await using (var db = await app.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync())
 {

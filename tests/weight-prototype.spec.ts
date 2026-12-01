@@ -90,8 +90,8 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await offlineDevice.setOffline(true);
     await row(phone, '74,3 kg').getByRole('button', { name: 'Bearbeiten' }).click();
     await save(phone, '75');
-    web.once('dialog', dialog => dialog.accept());
     await row(web, '74,3 kg').getByRole('button', { name: 'Löschen', exact: true }).click();
+    await row(web, '74,3 kg').getByRole('button', { name: 'Löschen bestätigen' }).click();
     await expect(row(web, '74,3 kg')).toHaveCount(0);
     await expect(web.getByText('Synchronisiert', { exact: true })).toBeVisible();
     await offlineDevice.setOffline(false);

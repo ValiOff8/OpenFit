@@ -1,10 +1,14 @@
 # OpenFit
 
-OpenFit erfasst, bearbeitet und löscht Körpergewicht in der Android-App und im Browser. Beide zeigen einen Gewichtsverlauf mit Diagramm, speichern Einträge lokal verschlüsselt und synchronisieren mit derselben API. Ein Wiederherstellungscode öffnet den Verlauf auf einem neuen Gerät.
+OpenFit erfasst Körpergewicht und Training in der Android-App und im Browser. Beide zeigen die Verläufe als Liste und Diagramm, speichern Einträge lokal verschlüsselt und synchronisieren mit derselben API. Ein Wiederherstellungscode öffnet die Verläufe auf einem neuen Gerät.
 
 Im **Gewichtsdiagramm** zeigen „30 Tage“ und „90 Tage“ den Zeitraum bis zur jüngsten Messung. „Alles“ zeigt den gesamten Verlauf. Messpunkte lassen sich per Tippen oder Pfeiltasten auswählen. Offene Werte sind durch hohle Punkte gekennzeichnet.
 
 Im **Verlauf** lassen sich auch ältere Messungen korrigieren oder löschen. Der Sync zeigt offene Änderungen, Konflikte und den letzten Abgleich seit dem Entsperren. Bei schwacher Verbindung bleiben Erfassung und Korrektur verfügbar. Löschungen werden genauso wie neue Messungen beim nächsten Abgleich übertragen.
+
+Unter **Training** legst du eigene Übungen an und kannst sie umbenennen. Wähle eine Übung und erfasse für einen Zeitpunkt bis zu 30 Sätze mit Gewicht und Wiederholungen. Für Sätze ohne Zusatzgewicht kannst du 0 kg eingeben. Die Satzhistorie zeigt alle Sätze jedes Trainingseintrags. Im Diagramm steht pro Eintrag das höchste Satzgewicht der ausgewählten Übung. Trainingseinträge lassen sich nachträglich korrigieren oder nach Bestätigung löschen.
+
+Übungen und Trainingseinträge lassen sich offline anlegen und bearbeiten. Bei gleichzeitigen Änderungen zeigt OpenFit die Fassung vom Server neben der lokalen Fassung. Du kannst die Serverfassung übernehmen oder deine Änderung als neue Fassung speichern.
 
 ## Lokal starten
 
@@ -68,6 +72,8 @@ npm test -- tests/android-weight-prototype.spec.ts
 
 Falls `adb` nicht im PATH liegt, setze `OPENFIT_TEST_ADB` auf den Pfad zur ausführbaren Datei. Der Test installiert die APK und verbindet sie über den freien Emulator-Port 5080 mit der Test-API. Er trennt diese Verbindung für den Offline-Test und entfernt die Weiterleitung beim Aufräumen. Playwright steuert das WebView der Debug-App und zwei getrennte Desktop-Profile. Die Browser-Suite prüft zusätzlich Zeitfilter, die Diagrammauswahl per Tastatur, die Anzeige offener Änderungen und das Speichern bei einem laufenden Upload. [Playwright für Android](https://playwright.dev/docs/api/class-android)
 
+Der zweite Emulatortest legt offline eine Übung und einen Trainingseintrag an, startet die App neu und prüft den Abgleich mit Chrome in beide Richtungen sowie die Löschbestätigung. Der [Browser-Trainingstest](tests/training.spec.ts) prüft zusätzlich Höchstwerte über mehrere Einträge, verschlüsselte Übertragung, Konflikte bei Übungsnamen und Sätzen sowie eine Löschung ohne Netz.
+
 ## Aufbau des Prototyps
 
 Die [Abnahme und Architektur des Prototyps](docs/prototype-acceptance.md) dokumentiert die Prüfungen, die festgelegte OPAQUE-Konfiguration, das verschlüsselte Datenformat und die Wiederherstellung.
@@ -78,5 +84,6 @@ Die [Abnahme und Architektur des Prototyps](docs/prototype-acceptance.md) dokume
 - Für den Offline-Start schützt PBKDF2-SHA-256 mit 600.000 Iterationen und einem lokalen Zufallssalt die lokale Schlüsselhülle. Einträge, Löschungen und offene Änderungen bleiben im lokalen WebView- beziehungsweise Browser-Speicher. Sperren leert den entsperrten Zustand im Arbeitsspeicher. Für die automatische Anmeldung nach einem Offline-Start bleibt das eingegebene Passwort bis zum ersten Verbindungsversuch mit gültiger Anmeldung oder bis zum Sperren im Arbeitsspeicher. Eine vom Server abgewiesene Anmeldung muss erneut eingegeben werden.
 - Der Sync lädt den kleinen Verlauf vollständig. Stabile Änderungs-IDs verhindern doppelte Übertragungen. Ausgangsversionen erkennen parallele Änderungen, und Löschmarkierungen verhindern stilles Wiederanlegen. Der Nutzer kann die Serverfassung übernehmen oder auf Basis der angezeigten Fassung neu speichern. Die Änderung der Kontozugänge und der Widerruf von Sitzungen erfolgen in derselben Datenbanktransaktion.
 - App und Browser bestätigen lokale Änderungen erst, wenn die IndexedDB-Transaktion abgeschlossen ist. Die Transaktionen verwenden `strict`, damit bestätigte Änderungen einen abrupten Prozessstopp überstehen. Bestehende verschlüsselte Daten aus dem bisherigen lokalen Speicher werden beim nächsten Öffnen des Kontos übernommen. [IndexedDB-Dauerhaftigkeit](https://developer.chrome.com/blog/indexeddb-durability-mode-now-defaults-to-relaxed)
+- Trainingsdaten verwenden dieselbe Schlüsselverwaltung und dasselbe Sync-Verfahren. Das authentifizierte Label `openfit-v1:training:<konto-uuid>:<eintrags-uuid>` bindet das Chiffrat an Konto und Eintrag. Übungsname, Zuordnung zur Übung, Zeitpunkt, Sätze und der Datensatztyp stehen im Chiffrat. Die API hat mit `/api/training` einen eigenen Bereich, sodass `/api/entries` weiterhin nur Körpergewicht liefert. Für den Umstieg zuerst die API aktualisieren und anschließend Browser und Android.
 
 Der Prototyp setzt auf ein aktuelles WebView beziehungsweise einen aktuellen Browser. Lokal gespeicherte Inhalte hängen am jeweiligen Browserprofil oder der App-Installation. Bereits vorhandene lokale Kopien bleiben durch einen Sitzungswiderruf unberührt. Browser und Android vertrauen dem jeweils ausgeführten Anwendungscode. Vor einer öffentlichen Bereitstellung sind das Betriebs- und Sicherheitskonzept getrennt zu prüfen.

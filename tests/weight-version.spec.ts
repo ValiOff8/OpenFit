@@ -44,8 +44,8 @@ test('the chart plots dated measurements and follows offline corrections and del
     await save(page, '79,1', '2026-01-03T10:00');
     await expect(page.getByRole('status').getByText('1 Änderung offen')).toBeVisible();
     await expect(chart.getByText('Noch nicht synchronisiert')).toBeVisible();
-    page.once('dialog', dialog => dialog.accept());
     await row(page, '76,5 kg').getByRole('button', { name: 'Löschen', exact: true }).click();
+    await row(page, '76,5 kg').getByRole('button', { name: 'Löschen bestätigen' }).click();
     await expect(page.getByRole('status').getByText('2 Änderungen offen')).toBeVisible();
     await expect(chart.getByText('2 Messungen')).toBeVisible();
     await context.setOffline(false);
