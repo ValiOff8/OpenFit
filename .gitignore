@@ -64,6 +64,9 @@ opencode.jsonc
 .github/prompts/
 .github/skills/
 
+# Local documentation
+/README.plan.md
+
 # Local configuration and credentials
 .env
 .env.*
