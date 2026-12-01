@@ -17,7 +17,7 @@ export async function registerBaseline(page: Page, account: string) {
 }
 
 export async function addBaselineExercise(page: Page, name: string) {
-  await page.locator('.sections button').last().click();
+  await page.locator('.sections button').nth(1).click();
   await page.locator('.exercise-toolbar button').last().click();
   await page.locator('#exercise-name').fill(name);
   await page.locator('.exercise-form button:not([type])').click();
@@ -34,7 +34,7 @@ export async function queueBaselineChanges(page: Page, account: string, kg: stri
   await page.locator('.editor form button:not([type])').click();
   await expect(page.locator('.entries .entry-status.pending')).toHaveCount(1);
 
-  await page.locator('.sections button').last().click();
+  await page.locator('.sections button').nth(1).click();
   const form = page.locator('.training-dashboard .editor form');
   await form.locator('#training-date').fill('2026-03-19T10:00');
   await form.locator(':scope > button[type="button"]').first().click();

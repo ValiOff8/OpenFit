@@ -10,7 +10,9 @@ Use **History** to edit or delete any measurement. The sync status shows pending
 
 Under **Training**, you can create and rename exercises. Select an exercise and log up to 30 sets with weight and repetitions in each workout. Enter 0 kg for sets without added weight. The set history lists every set. For the selected exercise, switch between the heaviest set, training volume, total reps and number of sets per workout. Training volume adds up the weight multiplied by repetitions for each set. You can edit workouts or delete them after confirming.
 
-You can create and edit exercises and workouts offline. If two devices change the same item, OpenFit shows the server version next to the local one. You can use the server version or save your changes as a new version.
+Under **Training days**, choose **New training day**, give it a name such as **Legday** and select existing exercises. Open that day whenever you train, enter sets directly under each exercise and choose **Save workout**. All entries use the workout date and time at the top. You can leave an exercise blank to skip it. The saved sets appear in each exercise’s history and charts under **Training**. Use **Edit day** to rename the template, change its exercises or delete it. Earlier workouts stay in your history.
+
+You can create and edit training days, exercises and workouts offline. If two devices change the same item, OpenFit shows the server version next to the local one. You can use the server version or save your changes as a new version.
 
 ## Run locally
 
@@ -76,6 +78,8 @@ If `adb` is outside your PATH, set `OPENFIT_TEST_ADB` to the executable's path. 
 
 The emulator training test creates an exercise and a workout offline, restarts the app, checks sync with Chrome in both directions and checks deletion confirmation. The [browser training test](tests/training.spec.ts) also checks the heaviest sets across workouts, encrypted transfers, exercise and workout conflicts, and offline deletion.
 
+The training day tests log multiple exercises offline in one workout and verify the sets in the other client after reconnecting. The [browser tests](tests/training-days.spec.ts) also cover template conflicts and changes from another device while a workout is in progress.
+
 ## Operations and updates
 
 The [operations guide](docs/operations.md) covers the Linux stack with HTTPS, backing up and restoring the database and server secrets, and signing the Android APK. PostgreSQL and the API are available on Docker networks. The API applies numbered database migrations when it starts.
@@ -93,5 +97,6 @@ The [prototype acceptance report](docs/prototype-acceptance.md) documents the ch
 - Sync downloads the complete history. Stable change IDs prevent duplicate uploads. Base versions detect concurrent edits, and tombstones prevent silent recreation of deleted entries. The user can use the server version or save an update based on the displayed version. Changes to account credentials and session revocation run in one database transaction.
 - The apps confirm local edits only after the IndexedDB transaction completes. Transactions use `strict` durability so confirmed edits survive an abrupt process stop. Opening an account migrates encrypted data from the earlier local store. [IndexedDB durability](https://developer.chrome.com/blog/indexeddb-durability-mode-now-defaults-to-relaxed)
 - Training data uses the same keys and sync process. The authenticated label `openfit-v1:training:<account-uuid>:<entry-uuid>` binds the ciphertext to the account and entry. The ciphertext contains the exercise name, exercise association, timestamp, sets and record type. `/api/training` serves training data and `/api/entries` continues to serve body weight. Update the API first, then deploy the browser and Android builds.
+- Training day templates use `/api/training-days` and the authenticated label `openfit-v1:training-day:<account-uuid>:<entry-uuid>`. Names and exercise lists are encrypted. The client queues all exercises logged together in one local transaction and syncs each workout using the existing training format. Earlier clients can still read these workouts.
 
 The prototype requires a current WebView or browser. Local data belongs to a particular browser profile or Android installation. Previously saved local copies survive server-side session revocation. Both clients trust the application code they run. Review the operational and security setup before public deployment.

@@ -1,4 +1,4 @@
-import { isTrainingRecord, type TrainingRecord } from './training';
+import { isTrainingDay, isTrainingRecord, type TrainingDay, type TrainingRecord } from './training';
 
 const utf8 = new TextEncoder();
 const decode = new TextDecoder('utf-8', { fatal: true });
@@ -71,4 +71,17 @@ export async function openTraining(key: CryptoKey, accountId: string, id: string
   const value: unknown = JSON.parse(decode.decode(await open(key, cipher, trainingLabel(accountId, id))));
   if (!isTrainingRecord(value)) throw new Error('Invalid encrypted workout entry.');
   return value;
+}
+
+const dayLabel = (accountId: string, id: string) => 'openfit-v1:training-day:' + accountId + ':' + id;
+
+export async function sealDay(key: CryptoKey, accountId: string, id: string, day: TrainingDay) {
+  if (!isTrainingDay(day)) throw new Error('Invalid training day.');
+  return seal(key, utf8.encode(JSON.stringify(day)), dayLabel(accountId, id));
+}
+
+export async function openDay(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingDay> {
+  const day: unknown = JSON.parse(decode.decode(await open(key, cipher, dayLabel(accountId, id))));
+  if (!isTrainingDay(day)) throw new Error('Invalid encrypted training day.');
+  return day;
 }

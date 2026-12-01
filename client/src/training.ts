@@ -1,3 +1,5 @@
+import { parseGrams } from './format';
+
 export interface Exercise {
   kind: 'exercise';
   name: string;
@@ -17,8 +19,17 @@ export interface TrainingEntry {
 
 export type TrainingRecord = Exercise | TrainingEntry;
 
+export interface TrainingDay {
+  name: string;
+  exerciseIds: string[];
+}
+
+export interface SetDraft { id: string; kg: string; reps: string }
+export const blankSet = (): SetDraft => ({ id: crypto.randomUUID(), kg: '', reps: '' });
+
 export const maxSets = 30;
 export const maxExerciseName = 64;
+export const maxDayExercises = 100;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isSet(set: unknown): set is TrainingSet {
@@ -26,6 +37,21 @@ function isSet(set: unknown): set is TrainingSet {
   const { grams, reps } = set as TrainingSet;
   return Number.isInteger(grams) && grams >= 0 && grams <= 500_000 &&
     Number.isInteger(reps) && reps >= 1 && reps <= 1000;
+}
+
+export function parseSets(drafts: SetDraft[]): TrainingSet[] | null {
+  const sets = drafts.map(set => ({
+    grams: parseGrams(set.kg), reps: /^\d{1,4}$/.test(set.reps) ? Number(set.reps) : NaN,
+  }));
+  return sets.length && sets.length <= maxSets && sets.every(isSet) ? sets : null;
+}
+
+export function isTrainingDay(value: unknown): value is TrainingDay {
+  if (!value || typeof value !== 'object') return false;
+  const { name, exerciseIds } = value as TrainingDay;
+  return typeof name === 'string' && name.trim() === name && name.length > 0 && name.length <= maxExerciseName &&
+    Array.isArray(exerciseIds) && exerciseIds.length > 0 && exerciseIds.length <= maxDayExercises &&
+    exerciseIds.every(id => typeof id === 'string' && uuid.test(id)) && new Set(exerciseIds).size === exerciseIds.length;
 }
 
 export function isTrainingRecord(value: unknown): value is TrainingRecord {

@@ -3,9 +3,10 @@ import { computed, ref, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import ProgressChart from './ProgressChart.vue';
 import SetHistory from './SetHistory.vue';
-import { dateTime, displayLocale, formatKg, kgNumber, parseGrams, toDateInput } from './format';
+import SetFields from './SetFields.vue';
+import { dateTime, displayLocale, kgNumber, toDateInput } from './format';
 import type { ChartSeries } from './progress';
-import { highestWeight, maxExerciseName, maxSets, type Exercise, type TrainingEntry, type TrainingRecord } from './training';
+import { blankSet, highestWeight, maxExerciseName, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
 import type { ViewRow } from './vault';
 
 type TrainingRow = ViewRow<TrainingRecord>;
@@ -21,8 +22,7 @@ const exerciseName = ref('');
 const exerciseRevision = ref<{ id: string; stamp: string }>();
 const editing = ref<TrainingRow>();
 const trainingDate = ref(toDateInput(new Date().toISOString()));
-const sets = ref<{ id: number; kg: string; reps: string }[]>([]);
-let setId = 0;
+const sets = ref<SetDraft[]>([]);
 const error = ref('');
 
 const source = (row: TrainingRow) => row.local ?? row.remote ?? row.previous;
@@ -57,14 +57,10 @@ const trainingSeries = computed<ChartSeries[]>(() => trainingMetrics.map(({ meas
   ...metric, points: workouts.value.map(({ session, ...point }) => ({ ...point, value: measure(session) })),
 })));
 
-function appendSet() {
-  if (sets.value.length < maxSets) sets.value.push({ id: ++setId, kg: '', reps: '' });
-}
 function resetEntry() {
   editing.value = undefined;
   trainingDate.value = toDateInput(new Date().toISOString());
-  sets.value = [];
-  appendSet();
+  sets.value = [blankSet()];
 }
 function resetExercise() {
   exerciseForm.value = undefined;
@@ -108,7 +104,7 @@ function editEntry(row: TrainingRow) {
   error.value = '';
   editing.value = row;
   trainingDate.value = toDateInput(session.measuredAt);
-  sets.value = session.sets.map(set => ({ id: ++setId, kg: kgNumber.format(set.grams / 1000), reps: String(set.reps) }));
+  sets.value = session.sets.map(set => ({ id: crypto.randomUUID(), kg: kgNumber.format(set.grams / 1000), reps: String(set.reps) }));
   document.getElementById('training-date')?.focus();
 }
 
@@ -116,10 +112,8 @@ async function saveEntry() {
   error.value = '';
   const exerciseId = active.value?.row.id;
   const measured = new Date(trainingDate.value);
-  const items = sets.value.map(set => ({ grams: parseGrams(set.kg), reps: /^\d{1,4}$/.test(set.reps) ? Number(set.reps) : NaN }));
-  if (!exerciseId || !Number.isFinite(measured.valueOf()) || !items.length || items.length > maxSets ||
-    items.some(set => !Number.isInteger(set.grams) || set.grams < 0 || set.grams > 500_000 ||
-      !Number.isInteger(set.reps) || set.reps < 1 || set.reps > 1000)) {
+  const items = parseSets(sets.value);
+  if (!exerciseId || !Number.isFinite(measured.valueOf()) || !items) {
     error.value = 'Enter a valid date and time, 0 to 500 kg and 1 to 1,000 reps per set.';
     return;
   }
@@ -186,21 +180,7 @@ async function acceptServer(row: TrainingRow) {
         <form @submit.prevent="saveEntry">
           <label for="training-date">Workout date and time</label>
           <input id="training-date" v-model="trainingDate" type="datetime-local" :disabled="busy" required>
-          <fieldset v-for="(set, index) in sets" :key="set.id" class="training-set" :disabled="busy">
-            <legend>Set {{ index + 1 }}</legend>
-            <div class="set-fields">
-              <div>
-                <label :for="'set-kg-' + set.id">Weight in kg</label>
-                <input :id="'set-kg-' + set.id" v-model="set.kg" inputmode="decimal" maxlength="7" required>
-              </div>
-              <div>
-                <label :for="'set-reps-' + set.id">Reps</label>
-                <input :id="'set-reps-' + set.id" v-model="set.reps" inputmode="numeric" maxlength="4" required>
-              </div>
-            </div>
-            <button v-if="sets.length > 1" type="button" class="quiet danger" @click="sets.splice(index, 1)">Remove set</button>
-          </fieldset>
-          <button type="button" class="quiet" :disabled="busy || sets.length >= maxSets" @click="appendSet">Add set</button>
+          <SetFields v-model="sets" :busy="busy" required />
           <button :disabled="busy">{{ editing?.conflict ? 'Save as new workout version' : 'Save workout' }}</button>
           <button v-if="editing" type="button" class="quiet" :disabled="busy" @click="resetEntry">Cancel</button>
         </form>

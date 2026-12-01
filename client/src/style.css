@@ -174,6 +174,18 @@ form > button:first-of-type { margin-top: 8px; }
 .set-history li + li { border-top: 1px solid var(--border); }
 .server-training { margin-top: 10px; max-width: 490px; padding: 9px 12px; border-radius: 9px; background: var(--conflict-bg); }
 
+.day-form { max-width: 520px; }
+.day-form h2 { margin-bottom: 5px; }
+.day-options { min-width: 0; border: 0; padding: 0; margin: 8px 0; }
+.day-options legend { font-weight: 650; margin-bottom: 4px; padding: 0; }
+.day-options label { min-height: 44px; display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.day-options input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--button-bg); }
+.day-workout { gap: 16px; }
+.day-workout > button { justify-self: start; }
+.day-exercises { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; align-items: start; }
+.day-exercise h3 { margin: 0 0 10px; overflow-wrap: anywhere; }
+.day-exercise > button { margin-top: 4px; }
+
 @media (max-width: 640px) {
   .shell { padding-inline: 14px; }
   .top { height: 58px; }

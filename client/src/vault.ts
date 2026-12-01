@@ -1,6 +1,6 @@
 import { api, ApiError } from './api';
-import { base64, dataKey, offlineKey, open, openTraining, openWeight, random, seal, sealTraining, sealWeight, type Weight } from './crypto';
-import type { TrainingRecord } from './training';
+import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
+import type { TrainingDay, TrainingEntry, TrainingRecord } from './training';
 
 interface Entry { id: string; version: number; cipher: string | null }
 interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
@@ -17,6 +17,7 @@ interface State {
   wrap: string;
   rows: Record<string, Row>;
   trainingRows?: Record<string, Row>;
+  dayRows?: Record<string, Row>;
 }
 export interface ViewRow<T = Weight> {
   id: string;
@@ -27,10 +28,10 @@ export interface ViewRow<T = Weight> {
   conflict: boolean;
   stamp: string;
 }
-type Collection = 'rows' | 'trainingRows';
+type Collection = 'rows' | 'trainingRows' | 'dayRows';
 type Decode<T> = (key: CryptoKey, accountId: string, id: string, cipher: string) => Promise<T>;
 
-const endpoint = { rows: '/entries', trainingRows: '/training' } satisfies Record<Collection, string>;
+const endpoint = { rows: '/entries', trainingRows: '/training', dayRows: '/training-days' } satisfies Record<Collection, string>;
 
 const storageKey = (username: string) => 'openfit-v1:' + username;
 const offlineLabel = (id: string) => 'openfit-v1:offline:' + id;
@@ -110,7 +111,7 @@ export class Vault {
     }
     const salt = base64(random(16));
     const wrap = await seal(await offlineKey(password, salt), raw, offlineLabel(id));
-    const state: State = { version: 1, accountId: id, salt, wrap, rows: old?.rows ?? {}, trainingRows: old?.trainingRows };
+    const state: State = { ...old, version: 1, accountId: id, salt, wrap, rows: old?.rows ?? {} };
     const vault = new Vault(username, state, await dataKey(raw));
     await vault.commit(state);
     return vault;
@@ -185,6 +186,23 @@ export class Vault {
 
   training() { return this.viewCollection('trainingRows', openTraining); }
 
+  days() { return this.viewCollection('dayRows', openDay); }
+
+  async saveDay(id: string, day: TrainingDay | null, stamp?: string) {
+    const cipher = day ? await sealDay(this.key, this.accountId, id, day) : null;
+    await this.saveCipher('dayRows', id, cipher, stamp);
+  }
+
+  async logDay(sessions: TrainingEntry[]) {
+    const entries = await Promise.all(sessions.map(async session => {
+      const id = crypto.randomUUID();
+      return { id, cipher: await sealTraining(this.key, this.accountId, id, session) };
+    }));
+    await this.update('trainingRows', rows => {
+      for (const { id, cipher } of entries) rows[id] = { draft: { cipher } };
+    });
+  }
+
   async save(id: string, weight: Weight | null, stamp?: string) {
     const cipher = weight ? await sealWeight(this.key, this.accountId, id, weight) : null;
     await this.saveCipher('rows', id, cipher, stamp);
@@ -223,6 +241,7 @@ export class Vault {
   async sync(token: string) {
     await this.syncCollection('rows', openWeight, token);
     await this.syncCollection('trainingRows', openTraining, token);
+    await this.syncCollection('dayRows', openDay, token);
   }
 
   private async syncCollection<T>(collection: Collection, decrypt: Decode<T>, token: string) {

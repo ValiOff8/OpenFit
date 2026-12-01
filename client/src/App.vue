@@ -9,8 +9,9 @@ import { savingTheme, theme, toggleTheme } from './theme';
 import ConfirmDelete from './ConfirmDelete.vue';
 import ProgressChart from './ProgressChart.vue';
 import { weeklyWeightAverage, type ChartSeries } from './progress';
-import type { TrainingRecord } from './training';
+import type { TrainingDay, TrainingEntry, TrainingRecord } from './training';
 import TrainingPanel from './TrainingPanel.vue';
+import TrainingDays from './TrainingDays.vue';
 
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
@@ -30,7 +31,8 @@ const pendingAccount = shallowRef<PendingAccount>();
 const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
-const section = ref<'weight' | 'training'>('weight');
+const dayRows = ref<ViewRow<TrainingDay>[]>([]);
+const section = ref<'weight' | 'training' | 'days'>('weight');
 const accountName = ref('');
 const weight = ref('');
 const date = ref('');
@@ -59,7 +61,7 @@ const weightSeries = computed<ChartSeries[]>(() => [
     description: 'Each point averages measurements from the previous seven days, including that reading.' },
 ]);
 const latest = computed(() => measurements.value[0]);
-const syncRows = computed(() => [...rows.value, ...trainingRows.value]);
+const syncRows = computed(() => [...rows.value, ...trainingRows.value, ...dayRows.value]);
 const pendingCount = computed(() => syncRows.value.filter(row => row.pending && !row.conflict).length);
 const conflictCount = computed(() => syncRows.value.filter(row => row.conflict).length);
 const syncStatus = computed(() => {
@@ -118,10 +120,11 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
 async function refresh() {
   const incoming = ++refreshId;
   const current = vault.value;
-  const [weights, training] = current ? await Promise.all([current.view(), current.training()]) : [[], []];
+  const [weights, training, days] = current ? await Promise.all([current.view(), current.training(), current.days()]) : [[], [], []];
   if (incoming === refreshId && current === vault.value) {
     rows.value = weights;
     trainingRows.value = training;
+    dayRows.value = days;
   }
 }
 
@@ -256,6 +259,7 @@ function lock() {
   vault.value = undefined;
   rows.value = [];
   trainingRows.value = [];
+  dayRows.value = [];
   section.value = 'weight';
   accountName.value = '';
   phase.value = 'waiting';
@@ -317,6 +321,27 @@ function saveTraining(id: string, value: TrainingRecord | null, stamp?: string) 
 function useTrainingServer(row: ViewRow<TrainingRecord>) {
   return action(async () => {
     await vault.value!.useServer(row.id, row.stamp, 'trainingRows');
+    await refresh();
+  }, true);
+}
+
+function saveDay(id: string, value: TrainingDay | null, stamp?: string) {
+  return action(async () => {
+    await vault.value!.saveDay(id, value, stamp);
+    await refresh();
+  }, true);
+}
+
+function logDay(sessions: TrainingEntry[]) {
+  return action(async () => {
+    await vault.value!.logDay(sessions);
+    await refresh();
+  }, true);
+}
+
+function useDayServer(row: ViewRow<TrainingDay>) {
+  return action(async () => {
+    await vault.value!.useServer(row.id, row.stamp, 'dayRows');
     await refresh();
   }, true);
 }
@@ -410,6 +435,7 @@ onUnmounted(() => {
         <nav class="sections" aria-label="Sections">
           <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="section = 'weight'">Body weight</button>
           <button type="button" class="quiet" :aria-pressed="section === 'training'" @click="section = 'training'">Training</button>
+          <button type="button" class="quiet" :aria-pressed="section === 'days'" @click="section = 'days'">Training days</button>
         </nav>
         <section class="summary">
           <div v-if="section === 'weight'">
@@ -418,7 +444,7 @@ onUnmounted(() => {
             <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
             <p v-else class="muted">Log your first weight measurement.</p>
           </div>
-          <h1 v-else>Training</h1>
+          <h1 v-else>{{ section === 'training' ? 'Training' : 'Training days' }}</h1>
           <div class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
@@ -434,6 +460,8 @@ onUnmounted(() => {
 
         <TrainingPanel v-if="section === 'training'" :rows="trainingRows" :busy="busy" :save-record="saveTraining"
           :use-server="useTrainingServer" />
+        <TrainingDays v-else-if="section === 'days'" :days="dayRows" :training="trainingRows" :busy="busy"
+          :save-day="saveDay" :log-day="logDay" :use-server="useDayServer" @exercises="section = 'training'" />
 
         <div v-else class="dashboard">
           <section class="card editor" aria-labelledby="editor-heading">

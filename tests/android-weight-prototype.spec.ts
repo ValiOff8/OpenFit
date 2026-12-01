@@ -5,6 +5,7 @@ import { _android, expect, test as base, type Page } from '@playwright/test';
 import { password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
+import { createDay, enterSets, goToDays } from './day-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
 const baselineApk = process.env.OPENFIT_TEST_BASELINE_APK;
@@ -96,6 +97,68 @@ const test = base.extend<{ previousApk: string | undefined; emulator: {
 });
 
 test.skip(!serial, 'Set OPENFIT_EMULATOR_SERIAL to run against an Android emulator.');
+
+test('Android and Chrome log the same reusable training day offline in both directions', async ({ page: web, emulator }) => {
+  test.setTimeout(150_000);
+  const account = 'fit-' + randomUUID().slice(0, 12);
+  await register(web, account);
+  await goToTraining(web);
+  await addExercise(web, 'Squat');
+  await addExercise(web, 'Calf raise');
+  await expect(web.getByText('Synced', { exact: true })).toBeVisible();
+  await goToDays(web);
+
+  let phone = await emulator.launch();
+  await signIn(phone, account, password, false);
+  await expect(phone.getByText('Synced', { exact: true })).toBeVisible();
+  await emulator.closeTunnel();
+  phone = await emulator.launch();
+  await signIn(phone, account, password, false);
+  await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
+  await goToDays(phone);
+  await createDay(phone, 'Legday', ['Squat', 'Calf raise']);
+  await phone.getByLabel('Workout date and time').fill('2026-03-19T10:00');
+  await enterSets(phone, 'Squat', [['60', '8'], ['65', '6']]);
+  await enterSets(phone, 'Calf raise', [['25', '12']]);
+  await phone.getByRole('button', { name: 'Save workout' }).click();
+  await expect(phone.getByText('Workout saved for 2 exercises.')).toBeVisible();
+  await expect(phone.getByText('3 pending changes')).toBeVisible();
+  await expect(web.getByLabel('Select training day')).toHaveCount(0);
+
+  phone = await emulator.launch();
+  await signIn(phone, account, password, false);
+  await goToDays(phone);
+  await expect(phone.getByLabel('Select training day').locator('option:checked')).toHaveText('Legday');
+  await expect(phone.getByText('3 pending changes')).toBeVisible();
+  await emulator.openTunnel();
+  await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await pull(web);
+  await expect(web.getByRole('heading', { name: 'Squat' })).toBeVisible();
+  await goToTraining(web);
+  await web.getByLabel('Select exercise').selectOption({ label: 'Squat' });
+  await expect(history(web).getByRole('listitem')).toHaveText([/60 kg.*8 reps/, /65 kg.*6 reps/]);
+  await web.getByLabel('Select exercise').selectOption({ label: 'Calf raise' });
+  await expect(history(web).getByRole('listitem')).toHaveText([/25 kg.*12 reps/]);
+
+  await goToDays(web);
+  await web.context().setOffline(true);
+  await web.getByLabel('Workout date and time').fill('2026-03-26T10:00');
+  await enterSets(web, 'Squat', [['67.5', '7']]);
+  await enterSets(web, 'Calf raise', [['27.5', '10']]);
+  await web.getByRole('button', { name: 'Save workout' }).click();
+  await expect(web.getByText('2 pending changes')).toBeVisible();
+  await web.context().setOffline(false);
+  await expect(web.getByText('Synced', { exact: true })).toBeVisible();
+  await goToTraining(phone);
+  await pull(phone);
+  await phone.getByLabel('Select exercise').selectOption({ label: 'Squat' });
+  await expect(history(phone).getByRole('article')).toHaveCount(2);
+  await expect(history(phone).getByText('67.5 kg')).toBeVisible();
+  await expect(trainingChart(phone).getByText('2 workouts')).toBeVisible();
+  await phone.getByLabel('Select exercise').selectOption({ label: 'Calf raise' });
+  await expect(history(phone).getByText('27.5 kg')).toBeVisible();
+  await expect(history(phone).getByText('10 reps')).toBeVisible();
+});
 
 test('installed Android app remembers both theme choices after offline restarts', async ({ emulator }) => {
   let phone = await emulator.launch();
