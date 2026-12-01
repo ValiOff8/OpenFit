@@ -28,13 +28,52 @@ export interface ViewRow {
 const storageKey = (username: string) => 'openfit-v1:' + username;
 const offlineLabel = (id: string) => 'openfit-v1:offline:' + id;
 const hasPending = (row: Row) => !!(row.draft || row.inFlight);
+const vaultStore = 'vaults';
+let database: Promise<IDBDatabase> | undefined;
 
-function read(username: string): State | null {
-  const value = localStorage.getItem(storageKey(username));
-  if (!value) return null;
-  const parsed = JSON.parse(value) as State;
-  if (parsed.version !== 1) throw new Error('Unbekannte Version des lokalen Speichers.');
-  return parsed;
+function openDatabase() {
+  database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('openfit-v1', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(vaultStore);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => { db.close(); database = undefined; };
+      resolve(db);
+    };
+    request.onerror = () => reject(request.error);
+  }).catch(error => {
+    database = undefined;
+    throw error;
+  });
+  return database;
+}
+
+async function write(username: string, state: State) {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(vaultStore, 'readwrite', { durability: 'strict' });
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error('Der lokale Speichervorgang wurde abgebrochen.'));
+    transaction.objectStore(vaultStore).put(state, username);
+  });
+}
+
+async function read(username: string): Promise<State | null> {
+  const db = await openDatabase();
+  const saved = await new Promise<State | undefined>((resolve, reject) => {
+    const request = db.transaction(vaultStore).objectStore(vaultStore).get(username);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const key = storageKey(username);
+  const legacy = localStorage.getItem(key);
+  if (!saved && legacy === null) return null;
+  const state = saved ?? JSON.parse(legacy!) as State;
+  if (state?.version !== 1) throw new Error('Unbekannte Version des lokalen Speichers.');
+  if (!saved) await write(username, state);
+  // Keep old data until the migration is durable, including after an interrupted migration.
+  if (legacy !== null) localStorage.removeItem(key);
+  return state;
 }
 
 export async function claimVault(username: string): Promise<() => void> {
@@ -53,7 +92,7 @@ export class Vault {
   get accountId() { return this.state.accountId; }
 
   static async online(username: string, id: string, password: string, raw: BufferSource) {
-    const old = read(username);
+    const old = await read(username);
     if (old && old.accountId !== id) {
       throw new Error('Der lokale Speicher gehört zu einem anderen Konto. Verwende für dieses Konto ein separates Browserprofil.');
     }
@@ -61,12 +100,12 @@ export class Vault {
     const wrap = await seal(await offlineKey(password, salt), raw, offlineLabel(id));
     const state: State = { version: 1, accountId: id, salt, wrap, rows: old?.rows ?? {} };
     const vault = new Vault(username, state, await dataKey(raw));
-    vault.commit(state);
+    await vault.commit(state);
     return vault;
   }
 
   static async offline(username: string, password: string) {
-    const state = read(username);
+    const state = await read(username);
     if (!state) throw new Error('Melde dich auf diesem Gerät zuerst online an.');
     try {
       const raw = await open(await offlineKey(password, state.salt), state.wrap, offlineLabel(state.accountId));
@@ -77,15 +116,15 @@ export class Vault {
     }
   }
 
-  private commit(state: State) {
-    localStorage.setItem(storageKey(this.username), JSON.stringify(state));
+  private async commit(state: State) {
+    await write(this.username, state);
     this.state = state;
   }
 
-  private update(fn: (rows: State['rows']) => void) {
+  private async update(fn: (rows: State['rows']) => void) {
     const next = structuredClone(this.state);
     fn(next.rows);
-    this.commit(next);
+    await this.commit(next);
   }
 
   async view(): Promise<ViewRow[]> {
@@ -110,7 +149,7 @@ export class Vault {
       throw new Error('Der Eintrag hat sich geändert. Öffne ihn erneut.');
     }
     const cipher = weight ? await sealWeight(this.key, this.accountId, id, weight) : null;
-    this.update(rows => {
+    await this.update(rows => {
       const row = rows[id] ??= {};
       if (row.conflict) {
         row.entry = row.conflict.current ?? undefined;
@@ -121,11 +160,11 @@ export class Vault {
     });
   }
 
-  useServer(id: string, stamp: string) {
+  async useServer(id: string, stamp: string) {
     const current = this.state.rows[id];
     if (!current?.conflict || JSON.stringify(current) !== stamp) throw new Error('Öffne den Konflikt erneut.');
     const entry = current.conflict.current;
-    this.update(rows => {
+    await this.update(rows => {
       if (entry) rows[id] = { entry };
       else delete rows[id];
     });
@@ -140,7 +179,7 @@ export class Vault {
           const change: Change = {
             operationId: crypto.randomUUID(), entryId: id, baseVersion: row.entry?.version ?? 0, cipher: row.draft.cipher,
           };
-          this.update(rows => {
+          await this.update(rows => {
             rows[id].inFlight = change;
             delete rows[id].draft;
           });
@@ -148,7 +187,7 @@ export class Vault {
         const change = this.state.rows[id].inFlight!;
         try {
           const entry = await api<Entry>('/entries/changes', change, token);
-          this.update(rows => {
+          await this.update(rows => {
             rows[id].entry = entry;
             delete rows[id].inFlight;
           });
@@ -156,7 +195,7 @@ export class Vault {
           if (!(error instanceof ApiError) || error.status !== 409) throw error;
           const { current } = error.data as { current: Entry | null };
           if (current?.cipher) await openWeight(this.key, this.accountId, id, current.cipher);
-          this.update(rows => {
+          await this.update(rows => {
             rows[id].draft ??= { cipher: change.cipher };
             delete rows[id].inFlight;
             rows[id].conflict = { current };
@@ -168,12 +207,12 @@ export class Vault {
     for (const entry of remote) {
       if (entry.cipher) await openWeight(this.key, this.accountId, entry.id, entry.cipher);
     }
-    this.update(rows => {
-      for (const entry of remote) {
-        const row = rows[entry.id];
-        if (!row || (!hasPending(row) && (row.entry?.version ?? 0) <= entry.version))
-          rows[entry.id] = { entry };
-      }
+    const changed = remote.filter(entry => {
+      const row = this.state.rows[entry.id];
+      return !row || (!hasPending(row) && (row.entry?.version ?? 0) < entry.version);
+    });
+    if (changed.length) await this.update(rows => {
+      for (const entry of changed) rows[entry.id] = { entry };
     });
   }
 }

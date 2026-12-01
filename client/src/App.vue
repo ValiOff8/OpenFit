@@ -253,7 +253,7 @@ function remove(row: ViewRow) {
 
 function useServer(row: ViewRow) {
   void action(async () => {
-    vault.value!.useServer(row.id, row.stamp);
+    await vault.value!.useServer(row.id, row.stamp);
     if (editing.value?.id === row.id) resetForm();
     await refresh();
   }, true);

@@ -36,11 +36,34 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await row(phone, '73,517 kg').getByRole('button', { name: 'Bearbeiten' }).click();
     await save(phone, '74,2');
     await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible();
-    const localStorageText = await phone.evaluate(() => JSON.stringify(localStorage));
-    expect(localStorageText).not.toMatch(/74200|grams|start-example-98271/);
+    // Recreate a profile from the old version with an encrypted, unsent change.
+    const stored = await phone.evaluate(async username => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('openfit-v1');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        return await new Promise<string>((resolve, reject) => {
+          const transaction = db.transaction('vaults', 'readwrite', { durability: 'strict' });
+          const store = transaction.objectStore('vaults');
+          const request = store.get(username);
+          transaction.onabort = () => reject(transaction.error ?? new Error('Vault fixture transaction aborted'));
+          transaction.oncomplete = () => resolve(JSON.stringify(request.result));
+          request.onsuccess = () => {
+            if (!request.result) { transaction.abort(); return; }
+            localStorage.setItem('openfit-v1:' + username, JSON.stringify(request.result));
+            store.delete(username);
+          };
+        });
+      } finally { db.close(); }
+    }, name);
+    expect(stored).toContain('"draft":{"cipher":"1.');
+    expect(stored).not.toMatch(/74200|grams|start-example-98271/);
     await phone.reload();
     await signIn(phone, name);
     await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible();
+    expect(await phone.evaluate(username => localStorage.getItem('openfit-v1:' + username), name)).toBeNull();
 
     await save(web, '70');
     await expect(web.getByText('Synchronisiert', { exact: true })).toBeVisible();
