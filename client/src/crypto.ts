@@ -1,0 +1,59 @@
+const utf8 = new TextEncoder();
+const decode = new TextDecoder('utf-8', { fatal: true });
+
+export const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
+
+export function base64(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function fromBase64(text: string) {
+  return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
+}
+
+export async function seal(key: CryptoKey, data: BufferSource, label: string) {
+  const iv = random(12);
+  const bytes = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8.encode(label) }, key, data);
+  return '1.' + base64(iv) + '.' + base64(new Uint8Array(bytes));
+}
+
+export async function open(key: CryptoKey, cipher: string, label: string) {
+  const [version, iv, bytes, extra] = cipher.split('.');
+  if (version !== '1' || !iv || !bytes || extra !== undefined) throw new Error('Unbekanntes Verschlüsselungsformat.');
+  const nonce = fromBase64(iv);
+  if (nonce.length !== 12) throw new Error('Ungültiger verschlüsselter Eintrag.');
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce, additionalData: utf8.encode(label) }, key, fromBase64(bytes));
+}
+
+export const dataKey = (raw: BufferSource) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+export async function opaqueKey(exportKey: string, accountId: string, purpose: string) {
+  const material = await crypto.subtle.importKey('raw', fromBase64(exportKey), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({
+    name: 'HKDF', hash: 'SHA-256', salt: utf8.encode(accountId), info: utf8.encode('openfit-v1:wrap:' + purpose),
+  }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export async function offlineKey(password: string, salt: string) {
+  const material = await crypto.subtle.importKey('raw', utf8.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({
+    name: 'PBKDF2', hash: 'SHA-256', iterations: 600_000, salt: fromBase64(salt),
+  }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export interface Weight {
+  grams: number;
+  measuredAt: string;
+}
+
+export const sealWeight = (key: CryptoKey, accountId: string, id: string, weight: Weight) =>
+  seal(key, utf8.encode(JSON.stringify(weight)), 'openfit-v1:weight:' + accountId + ':' + id);
+
+export async function openWeight(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<Weight> {
+  const value = JSON.parse(decode.decode(await open(key, cipher, 'openfit-v1:weight:' + accountId + ':' + id)));
+  if (!Number.isInteger(value?.grams) || value.grams < 100 || value.grams > 500_000 ||
+    typeof value.measuredAt !== 'string' || !Number.isFinite(Date.parse(value.measuredAt))) {
+    throw new Error('Der verschlüsselte Gewichtseintrag ist ungültig.');
+  }
+  return value;
+}

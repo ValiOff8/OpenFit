@@ -1,0 +1,23 @@
+{
+  "name": "openfit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build",
+    "build:android": "vue-tsc --noEmit && vite build --mode android",
+    "test": "playwright test",
+    "setup:keys": "node server/opaque-worker.mjs --setup"
+  },
+  "dependencies": {
+    "@serenity-kit/opaque": "1.1.0",
+    "vue": "3.5.46"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.60.0",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "6.0.1",
+    "typescript": "~5.9.3",
+    "vite": "7.3.8",
+    "vue-tsc": "3.2.9"
+  }
+}

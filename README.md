@@ -1,1 +1,64 @@
 # OpenFit
+
+Der Prototyp erfasst, bearbeitet und löscht Körpergewicht in der Android-App und im Browser. Beide speichern Einträge lokal verschlüsselt, synchronisieren mit derselben API und können ein Konto mit einem Wiederherstellungscode auf einem neuen Gerät öffnen.
+
+## Lokal starten
+
+Voraussetzungen sind .NET 10, Node.js 24 und PostgreSQL 17 (beispielsweise über Docker Compose). Für Android werden zusätzlich der .NET-MAUI-Android-Workload, Android SDK 36, JDK 21 und ein Gerät mit aktuellem Android System WebView benötigt.
+
+Im Repo in PowerShell ausführen:
+
+```powershell
+npm ci
+npm run build
+docker compose up -d
+$keyFile = 'openfit-keys.local.json'
+if (-not (Test-Path -LiteralPath $keyFile)) {
+    node server/opaque-worker.mjs --setup | Set-Content -LiteralPath $keyFile
+}
+$keys = Get-Content -Raw -LiteralPath $keyFile | ConvertFrom-Json
+$env:OPENFIT_PAKE_SETUP = $keys.serverSetup
+$env:OPENFIT_LOOKUP_KEY = $keys.lookupKey
+dotnet run --project server/OpenFit.Api.csproj --no-launch-profile -- --urls http://127.0.0.1:5080
+```
+
+Die Web-App ist unter [127.0.0.1:5080](http://127.0.0.1:5080) erreichbar. Die ignorierte Schlüsseldatei gehört zum lokalen Datenbestand und muss für spätere Neustarts erhalten bleiben. Die Standardverbindung zur Datenbank ist für das lokale Compose-Setup gedacht. Für eine andere Datenbank lässt sie sich über `ConnectionStrings__OpenFit` setzen.
+
+Für Android bei laufender API ein Gerät mit USB-Debugging oder einen Emulator verbinden und in einem zweiten Terminal ausführen:
+
+```powershell
+npm run build:android
+dotnet build android/OpenFit.Android.csproj
+adb reverse tcp:5080 tcp:5080
+adb install -r android/bin/Debug/net10.0-android/org.openfit.prototype-Signed.apk
+```
+
+Bei Bedarf beim Android-Build `-p:AndroidSdkDirectory=…` und `-p:JavaSdkDirectory=…` setzen. Das USB-Tunneling verbindet die Debug-App mit der API auf dem Rechner. Für einen Release-Build benötigt die App eine HTTPS-URL, die beim Build als `-p:OpenFitApiOrigin=https://…` gesetzt wird.
+
+## Den Durchlauf prüfen
+
+1. In der Android-App registrieren, den angezeigten Code sichern und einen Gewichtseintrag speichern.
+2. Im Browser anmelden und den Eintrag im Verlauf öffnen.
+3. Die Verbindung des Android-Geräts zur API mit `adb reverse --remove tcp:5080` trennen, den Eintrag ändern und die App neu starten. Mit dem gleichen Passwort entsperren. Der Eintrag bleibt lokal und wird als ausstehend angezeigt. Mit `adb reverse tcp:5080 tcp:5080` wieder verbinden und die Änderung im Browser abrufen.
+4. In einem frischen Browserprofil „Konto wiederherstellen“ wählen, den ursprünglichen Code eingeben und ein neues Passwort vergeben. Den neuen Code sichern und bestätigen. Der Verlauf erscheint wieder und die bisherigen Sitzungen verlieren ihren Serverzugriff.
+
+Der automatisierte Browser-Test nutzt getrennte Browserprofile und eine eigene Datenbank. Die Datenbank einmal anlegen, den Web-Build erzeugen und den Test ausführen:
+
+```powershell
+docker compose exec -T db createdb -U openfit openfit_test
+npm run build
+npx playwright install chromium
+npm test
+```
+
+Alternativ kann `OPENFIT_TEST_BROWSER=chrome` im Terminal gesetzt werden, um eine vorhandene Chrome-Installation zu verwenden. Der Test legt Testkonten mit zufälligen Namen an.
+
+## Aufbau des Prototyps
+
+- Die Android-App liefert dieselbe Vue-Oberfläche wie der Browser mit. MAUI verbindet sie mit der konfigurierten API. Im Browser speichert ein Service Worker die Oberfläche für den Offline-Start. Er speichert keine API-Antworten. [MAUI HybridWebView](https://learn.microsoft.com/dotnet/maui/user-interface/controls/hybridwebview)
+- Die Passwortanmeldung und der Wiederherstellungscode nutzen getrennte OPAQUE-Zugänge mit `@serenity-kit/opaque 1.1.0` und Argon2id (64 MiB, 3 Iterationen, 1 Spur). Die ASP.NET-API ruft dieselbe Bibliothek über einen lokalen Node-Prozess auf. Ein zufälliger Datenschlüssel wird mit jeweils einem durch HKDF-SHA-256 abgeleiteten Schlüssel geschützt. Der Wiederherstellungscode enthält 256 zufällige Bits. [RFC 9807](https://www.rfc-editor.org/rfc/rfc9807.html) · [OPAQUE-Bibliothek](https://github.com/serenity-kit/opaque)
+- Einträge und Schlüsselhüllen verwenden AES-256-GCM mit einem zufälligen 96-Bit-Nonce. Das Format `1.<nonce>.<ciphertext+tag>` kodiert die Binärteile als Base64url. Konto-ID und Eintrags-ID sind Teil der authentifizierten Zusatzdaten des Eintrags. PostgreSQL sieht die technischen Metadaten und den verschlüsselten Inhalt. Die API findet Konten über einen HMAC des normalisierten Benutzernamens.
+- Für den Offline-Start schützt PBKDF2-SHA-256 mit 600.000 Iterationen und einem lokalen Zufallssalt die lokale Schlüsselhülle. Einträge, Löschungen und offene Änderungen bleiben im lokalen WebView- beziehungsweise Browser-Speicher. Sperren leert den entsperrten Zustand im Arbeitsspeicher. Für die automatische Anmeldung nach einem Offline-Start bleibt das eingegebene Passwort bis zum ersten Verbindungsversuch mit gültiger Anmeldung oder bis zum Sperren im Arbeitsspeicher. Eine vom Server abgewiesene Anmeldung muss erneut eingegeben werden.
+- Der Sync lädt den kleinen Verlauf vollständig. Stabile Änderungs-IDs verhindern doppelte Übertragungen. Ausgangsversionen erkennen parallele Änderungen, und Löschmarkierungen verhindern stilles Wiederanlegen. Der Nutzer kann die Serverfassung übernehmen oder auf Basis der angezeigten Fassung neu speichern. Die Änderung der Kontozugänge und der Widerruf von Sitzungen erfolgen in derselben Datenbanktransaktion.
+
+Der Prototyp setzt auf ein aktuelles WebView beziehungsweise einen aktuellen Browser. Lokal gespeicherte Inhalte hängen am jeweiligen Browserprofil oder der App-Installation. Bereits vorhandene lokale Kopien bleiben durch einen Sitzungswiderruf unberührt. Browser und Android vertrauen dem jeweils ausgeführten Anwendungscode. Vor einer öffentlichen Bereitstellung sind das Betriebs- und Sicherheitskonzept getrennt zu prüfen.

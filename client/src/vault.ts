@@ -1,0 +1,179 @@
+import { api, ApiError } from './api';
+import { base64, dataKey, offlineKey, open, openWeight, random, seal, sealWeight, type Weight } from './crypto';
+
+interface Entry { id: string; version: number; cipher: string | null }
+interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
+interface Row {
+  entry?: Entry;
+  draft?: { cipher: string | null };
+  inFlight?: Change;
+  conflict?: { current: Entry | null };
+}
+interface State {
+  version: 1;
+  accountId: string;
+  salt: string;
+  wrap: string;
+  rows: Record<string, Row>;
+}
+export interface ViewRow {
+  id: string;
+  local: Weight | null;
+  remote: Weight | null;
+  pending: boolean;
+  conflict: boolean;
+  stamp: string;
+}
+
+const storageKey = (username: string) => 'openfit-v1:' + username;
+const offlineLabel = (id: string) => 'openfit-v1:offline:' + id;
+const hasPending = (row: Row) => !!(row.draft || row.inFlight);
+
+function read(username: string): State | null {
+  const value = localStorage.getItem(storageKey(username));
+  if (!value) return null;
+  const parsed = JSON.parse(value) as State;
+  if (parsed.version !== 1) throw new Error('Unbekannte Version des lokalen Speichers.');
+  return parsed;
+}
+
+export async function claimVault(username: string): Promise<() => void> {
+  if (!navigator.locks) throw new Error('Diese Browser-Version unterstützt den lokalen Speicher nicht vollständig.');
+  return new Promise((resolve, reject) => {
+    void navigator.locks.request(storageKey(username), { ifAvailable: true }, lock => {
+      if (!lock) return reject(new Error('Dieses Konto ist bereits in einem anderen Tab geöffnet.'));
+      return new Promise<void>(release => resolve(release));
+    }).catch(reject);
+  });
+}
+
+export class Vault {
+  private constructor(private username: string, private state: State, private key: CryptoKey) {}
+
+  get accountId() { return this.state.accountId; }
+
+  static async online(username: string, id: string, password: string, raw: BufferSource) {
+    const old = read(username);
+    if (old && old.accountId !== id) {
+      throw new Error('Der lokale Speicher gehört zu einem anderen Konto. Verwende für dieses Konto ein separates Browserprofil.');
+    }
+    const salt = base64(random(16));
+    const wrap = await seal(await offlineKey(password, salt), raw, offlineLabel(id));
+    const state: State = { version: 1, accountId: id, salt, wrap, rows: old?.rows ?? {} };
+    const vault = new Vault(username, state, await dataKey(raw));
+    vault.commit(state);
+    return vault;
+  }
+
+  static async offline(username: string, password: string) {
+    const state = read(username);
+    if (!state) throw new Error('Melde dich auf diesem Gerät zuerst online an.');
+    try {
+      const raw = await open(await offlineKey(password, state.salt), state.wrap, offlineLabel(state.accountId));
+      try { return new Vault(username, state, await dataKey(raw)); }
+      finally { new Uint8Array(raw).fill(0); }
+    } catch {
+      throw new Error('Das Passwort passt nicht zum lokalen Speicher.');
+    }
+  }
+
+  private commit(state: State) {
+    localStorage.setItem(storageKey(this.username), JSON.stringify(state));
+    this.state = state;
+  }
+
+  private update(fn: (rows: State['rows']) => void) {
+    const next = structuredClone(this.state);
+    fn(next.rows);
+    this.commit(next);
+  }
+
+  async view(): Promise<ViewRow[]> {
+    const view = await Promise.all(Object.entries(this.state.rows).map(async ([id, row]): Promise<ViewRow> => {
+      const cipher = (row.draft ?? row.inFlight ?? row.entry)?.cipher;
+      const remote = row.conflict?.current?.cipher;
+      return {
+        id,
+        local: cipher ? await openWeight(this.key, this.accountId, id, cipher) : null,
+        remote: remote ? await openWeight(this.key, this.accountId, id, remote) : null,
+        pending: hasPending(row),
+        conflict: !!row.conflict,
+        stamp: JSON.stringify(row),
+      };
+    }));
+    return view.filter(row => row.local || row.pending || row.conflict);
+  }
+
+  async save(id: string, weight: Weight | null, stamp?: string) {
+    const current = this.state.rows[id];
+    if (stamp !== undefined && (!current || JSON.stringify(current) !== stamp)) {
+      throw new Error('Der Eintrag hat sich geändert. Öffne ihn erneut.');
+    }
+    const cipher = weight ? await sealWeight(this.key, this.accountId, id, weight) : null;
+    this.update(rows => {
+      const row = rows[id] ??= {};
+      if (row.conflict) {
+        row.entry = row.conflict.current ?? undefined;
+        delete row.conflict;
+      }
+      if (!row.entry && !row.inFlight && cipher === null) delete rows[id];
+      else row.draft = { cipher };
+    });
+  }
+
+  useServer(id: string, stamp: string) {
+    const current = this.state.rows[id];
+    if (!current?.conflict || JSON.stringify(current) !== stamp) throw new Error('Öffne den Konflikt erneut.');
+    const entry = current.conflict.current;
+    this.update(rows => {
+      if (entry) rows[id] = { entry };
+      else delete rows[id];
+    });
+  }
+
+  async sync(token: string) {
+    for (const id of Object.keys(this.state.rows)) {
+      while (true) {
+        const row = this.state.rows[id];
+        if (!row || row.conflict || !hasPending(row)) break;
+        if (!row.inFlight && row.draft) {
+          const change: Change = {
+            operationId: crypto.randomUUID(), entryId: id, baseVersion: row.entry?.version ?? 0, cipher: row.draft.cipher,
+          };
+          this.update(rows => {
+            rows[id].inFlight = change;
+            delete rows[id].draft;
+          });
+        }
+        const change = this.state.rows[id].inFlight!;
+        try {
+          const entry = await api<Entry>('/entries/changes', change, token);
+          this.update(rows => {
+            rows[id].entry = entry;
+            delete rows[id].inFlight;
+          });
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.status !== 409) throw error;
+          const { current } = error.data as { current: Entry | null };
+          if (current?.cipher) await openWeight(this.key, this.accountId, id, current.cipher);
+          this.update(rows => {
+            rows[id].draft ??= { cipher: change.cipher };
+            delete rows[id].inFlight;
+            rows[id].conflict = { current };
+          });
+        }
+      }
+    }
+    const remote = await api<Entry[]>('/entries', undefined, token);
+    for (const entry of remote) {
+      if (entry.cipher) await openWeight(this.key, this.accountId, entry.id, entry.cipher);
+    }
+    this.update(rows => {
+      for (const entry of remote) {
+        const row = rows[entry.id];
+        if (!row || (!hasPending(row) && (row.entry?.version ?? 0) <= entry.version))
+          rows[entry.id] = { entry };
+      }
+    });
+  }
+}

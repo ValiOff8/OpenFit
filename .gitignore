@@ -124,6 +124,9 @@ local.properties
 node_modules/
 dist/
 dist-ssr/
+dist-android/
+playwright-report/
+test-results/
 coverage/
 .vite/
 .eslintcache

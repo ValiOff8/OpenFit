@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: openfit
+      POSTGRES_USER: openfit
+      POSTGRES_PASSWORD: openfit-local
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - openfit-db:/var/lib/postgresql/data
+volumes:
+  openfit-db:
