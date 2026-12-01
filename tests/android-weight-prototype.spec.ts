@@ -76,9 +76,12 @@ test('installed Android app syncs with the browser and reconnects after account 
       await row(phone, '73,517 kg').getByRole('button', { name: 'Bearbeiten' }).click();
       await save(phone, '74,2');
       await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible();
+      await save(phone, '75,4');
+      await expect(row(phone, '75,4 kg').getByText('Ausstehend')).toBeVisible();
       phone = await launch();
       await signIn(phone, name, password, false);
       await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toBeVisible({ timeout: 15_000 });
+      await expect(row(phone, '75,4 kg').getByText('Ausstehend')).toBeVisible();
       await pull(web);
       await expect(row(web, '73,517 kg')).toBeVisible();
       await expect(row(web, '74,2 kg')).toHaveCount(0);
@@ -87,6 +90,7 @@ test('installed Android app syncs with the browser and reconnects after account 
       await expect(row(phone, '74,2 kg').getByText('Ausstehend')).toHaveCount(0, { timeout: 20_000 });
       await pull(web);
       await expect(row(web, '74,2 kg')).toBeVisible();
+      await expect(row(web, '75,4 kg')).toBeVisible();
       await row(web, '74,2 kg').getByRole('button', { name: 'Bearbeiten' }).click();
       await save(web, '74,3');
       await expect(row(phone, '74,3 kg')).toBeVisible({ timeout: 15_000 });

@@ -42,7 +42,7 @@ Bei Bedarf beim Android-Build `-p:AndroidSdkDirectory=…` und `-p:JavaSdkDirect
 3. Die Weiterleitung mit `adb reverse --remove tcp:5080` entfernen. Die App mit `adb shell am force-stop org.openfit.prototype` beenden, neu öffnen und mit dem gleichen Passwort entsperren. Bei Status „Offline“ den Eintrag ändern. Nach einem weiteren erzwungenen Neustart bleibt er lokal und wird als ausstehend angezeigt. Mit `adb reverse tcp:5080 tcp:5080` wieder verbinden und die Änderung im Browser abrufen.
 4. In einem frischen Browserprofil „Konto wiederherstellen“ wählen, den ursprünglichen Code eingeben und ein neues Passwort vergeben. Den neuen Code sichern und bestätigen. Der Verlauf erscheint wieder und die bisherigen Sitzungen verlieren ihren Serverzugriff.
 
-Der automatisierte Browser-Test nutzt getrennte Browserprofile und eine eigene Datenbank. Die Datenbank einmal anlegen, den Web-Build erzeugen und den Test ausführen:
+Die Browser- und Abnahmetests nutzen getrennte Browserprofile und eine eigene Datenbank. Die Datenbank einmal anlegen, den Web-Build erzeugen und die Tests ausführen:
 
 ```powershell
 docker compose exec -T db createdb -U openfit openfit_test
@@ -63,6 +63,8 @@ npm test -- tests/android-weight-prototype.spec.ts
 Falls `adb` nicht im PATH liegt, setze `OPENFIT_TEST_ADB` auf den Pfad zur ausführbaren Datei. Der Test installiert die APK und verbindet sie über den freien Emulator-Port 5080 mit der Test-API. Er trennt diese Verbindung für den Offline-Test und entfernt die Weiterleitung beim Aufräumen. Playwright steuert das WebView der Debug-App und zwei getrennte Desktop-Profile. [Playwright für Android](https://playwright.dev/docs/api/class-android)
 
 ## Aufbau des Prototyps
+
+Die [Abnahme und Architektur des Prototyps](docs/prototype-acceptance.md) dokumentiert die Prüfungen, die festgelegte OPAQUE-Konfiguration, das verschlüsselte Datenformat und die Wiederherstellung.
 
 - Die Android-App liefert dieselbe Vue-Oberfläche wie der Browser mit. MAUI verbindet sie mit der konfigurierten API. Im Browser speichert ein Service Worker die Oberfläche für den Offline-Start. Er speichert keine API-Antworten. [MAUI HybridWebView](https://learn.microsoft.com/dotnet/maui/user-interface/controls/hybridwebview)
 - Die Passwortanmeldung und der Wiederherstellungscode nutzen getrennte OPAQUE-Zugänge mit `@serenity-kit/opaque 1.1.0` und Argon2id (64 MiB, 3 Iterationen, 1 Spur). Die ASP.NET-API ruft dieselbe Bibliothek über einen lokalen Node-Prozess auf. Ein zufälliger Datenschlüssel wird mit jeweils einem durch HKDF-SHA-256 abgeleiteten Schlüssel geschützt. Der Wiederherstellungscode enthält 256 zufällige Bits. [RFC 9807](https://www.rfc-editor.org/rfc/rfc9807.html) · [OPAQUE-Bibliothek](https://github.com/serenity-kit/opaque)
