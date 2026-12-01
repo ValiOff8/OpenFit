@@ -258,6 +258,8 @@ test('Android keeps both theme choices across offline restarts and APK updates',
     const check = async () => {
       await expect(phone.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', String(selected));
       await expect(phone.locator('html')).toHaveCSS('color-scheme', selected ? 'dark' : 'light');
+      await expect(phone.getByRole('button', { name: 'Sign in', exact: true }))
+        .toHaveCSS('background-color', selected ? 'rgb(37, 99, 235)' : 'rgb(36, 72, 125)');
     };
     await phone.getByRole('button', { name: 'Dark mode' }).click();
     await check();

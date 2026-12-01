@@ -4,23 +4,23 @@
   background: var(--page);
   color-scheme: light;
   font-synthesis: none;
-  --page: #f5f7f3;
+  --page: #f4f7fc;
   --surface: #fff;
-  --text: #172f25;
-  --accent: #204b3a;
+  --text: #182b47;
+  --accent: #24487d;
   --button-bg: var(--accent);
   --button-text: #fff;
-  --border: #d7e0d7;
-  --muted: #50665a;
-  --focus: #326849;
-  --hover: #e7efe6;
-  --selected: #e1ece0;
-  --periods: #edf3eb;
-  --period-shadow: #25483220;
-  --field-bg: #fcfdfc;
-  --field-border: #b9cabd;
-  --notice-bg: #e6eee0;
-  --code-bg: #edf2eb;
+  --border: #d6e0ee;
+  --muted: #4d617a;
+  --focus: #315d9b;
+  --hover: #e8f0fb;
+  --selected: #dbeafe;
+  --periods: #edf3fc;
+  --period-shadow: #24487d20;
+  --field-bg: #fbfcff;
+  --field-border: #8092ab;
+  --notice-bg: #e8f0fb;
+  --code-bg: #edf3fc;
   --error-bg: #fbe7e2;
   --error-text: #7d2c22;
   --danger: #8d3227;
@@ -29,13 +29,13 @@
   --pending: #845115;
   --conflict-bg: #f9f0df;
   --conflict-surface: #fffcf6;
-  --status-synced: #368056;
+  --status-synced: var(--accent);
   --status-waiting: #a56a1e;
-  --status-syncing: #687f8c;
+  --status-syncing: #527cb5;
   --status-failed: #9c3d2e;
-  --chart-line: #28704e;
-  --chart-grid: #dce7dc;
-  --chart-cursor: #82a28a;
+  --chart-line: var(--accent);
+  --chart-grid: #d6e0ee;
+  --chart-cursor: #8098bd;
 }
 
 :root[data-theme="dark"] {

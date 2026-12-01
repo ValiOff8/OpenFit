@@ -8,8 +8,11 @@ test('remembers both theme choices through offline reloads', async ({ context, p
   const toggle = page.getByRole('button', { name: 'Dark mode' });
   const card = page.locator('.auth');
   const logo = page.locator('.brand img');
+  const signIn = card.getByRole('button', { name: 'Sign in', exact: true });
   const lightSurface = await card.evaluate(element => getComputedStyle(element).backgroundColor);
   await expect(root).toHaveCSS('color-scheme', 'light');
+  await expect(root).toHaveCSS('background-color', 'rgb(244, 247, 252)');
+  await expect(signIn).toHaveCSS('background-color', 'rgb(36, 72, 125)');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
   await toggle.click();
@@ -30,6 +33,7 @@ test('remembers both theme choices through offline reloads', async ({ context, p
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(card).toHaveCSS('background-color', lightSurface);
+  await expect(signIn).toHaveCSS('background-color', 'rgb(36, 72, 125)');
   await expect(logo).toHaveAttribute('src', './icon.svg');
 });
 
@@ -38,11 +42,11 @@ test('repaints an existing chart when the theme changes', async ({ page }) => {
   await save(page, '72.5');
   const canvas = page.getByRole('region', { name: 'Weight chart' }).locator('canvas');
   const plotColor = () => canvas.evaluate(element => (element as HTMLCanvasElement).getContext('2d')?.strokeStyle);
-  await expect.poll(plotColor).toBe('#28704e');
+  await expect.poll(plotColor).toBe('#24487d');
 
   const toggle = page.getByRole('button', { name: 'Dark mode' });
   await toggle.click();
   await expect.poll(plotColor).toBe('#76aaff');
   await toggle.click();
-  await expect.poll(plotColor).toBe('#28704e');
+  await expect.poll(plotColor).toBe('#24487d');
 });

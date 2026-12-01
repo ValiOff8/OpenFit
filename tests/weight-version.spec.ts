@@ -24,7 +24,7 @@ test('the chart plots dated measurements and follows offline corrections and del
       const canvas = element as HTMLCanvasElement;
       const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
       for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] === 40 && pixels[i + 1] === 112 && pixels[i + 2] === 78 && pixels[i + 3] === 255) return true;
+        if (pixels[i] === 36 && pixels[i + 1] === 72 && pixels[i + 2] === 125 && pixels[i + 3] === 255) return true;
       }
       return false;
     })).toBe(true);
