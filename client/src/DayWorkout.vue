@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { toDateInput } from './format';
 import SetFields from './SetFields.vue';
 import { blankSet, parseSets, type SetDraft, type TrainingEntry } from './training';
@@ -11,12 +11,16 @@ const props = defineProps<{
 }>();
 const date = ref('');
 const entries = ref<{ id: string; name: string; sets: SetDraft[] }[]>([]);
+const selected = ref('');
+const activeIndex = computed(() => Math.max(0, entries.value.findIndex(entry => entry.id === selected.value)));
+const active = computed(() => entries.value[activeIndex.value]);
 const error = ref('');
 const saved = ref('');
 
 function reset() {
   date.value = toDateInput(new Date().toISOString());
   entries.value = props.exercises.map(exercise => ({ ...exercise, sets: [blankSet()] }));
+  selected.value = '';
 }
 watch(() => props.exercises, () => {
   // Keep the exercise list for a workout in progress if its template changes on another device.
@@ -27,6 +31,11 @@ watch(() => props.exercises, () => {
   }
 });
 reset();
+
+function moveExercise(offset: number) {
+  const entry = entries.value[activeIndex.value + offset];
+  if (entry) selected.value = entry.id;
+}
 
 async function submit() {
   saved.value = '';
@@ -41,6 +50,7 @@ async function submit() {
     if (entry.sets.every(set => !set.kg && !set.reps)) continue;
     const sets = parseSets(entry.sets);
     if (!sets) {
+      selected.value = entry.id;
       error.value = entry.name + ' needs 0 to 500 kg and 1 to 1,000 reps for each set.';
       return;
     }
@@ -58,19 +68,32 @@ async function submit() {
 </script>
 
 <template>
-  <form class="day-workout" @submit.prevent="submit" @input="saved = ''; error = ''">
-    <div class="exercise-control">
-      <label for="day-workout-date">Workout date and time</label>
-      <input id="day-workout-date" v-model="date" type="datetime-local" :disabled="busy" required>
+  <form class="card day-workout" @submit.prevent="submit" @input="saved = ''; error = ''">
+    <div v-if="active" class="day-workout-controls">
+      <div class="exercise-control">
+        <label for="day-workout-date">Workout date and time</label>
+        <input id="day-workout-date" v-model="date" type="datetime-local" :disabled="busy" required>
+      </div>
+      <div class="exercise-control">
+        <label for="day-workout-exercise">Select exercise</label>
+        <div class="day-exercise-picker">
+          <button v-if="entries.length > 1" type="button" class="quiet" aria-label="Previous exercise"
+            :disabled="busy || activeIndex === 0" @click="moveExercise(-1)">‹</button>
+          <select id="day-workout-exercise" :value="active.id" :disabled="busy"
+            @change="selected = ($event.target as HTMLSelectElement).value">
+            <option v-for="entry in entries" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
+          </select>
+          <button v-if="entries.length > 1" type="button" class="quiet" aria-label="Next exercise"
+            :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">›</button>
+        </div>
+      </div>
     </div>
-    <div class="day-exercises">
-      <section v-for="entry in entries" :key="entry.id" class="card day-exercise" :aria-labelledby="'day-ex-' + entry.id">
-        <h3 :id="'day-ex-' + entry.id">{{ entry.name }}</h3>
-        <SetFields v-model="entry.sets" :busy="busy" />
-      </section>
-    </div>
+    <section v-if="active" class="day-exercise" :aria-label="active.name">
+      <SetFields :key="active.id" v-model="active.sets" :busy="busy" compact />
+      <button type="submit" :disabled="busy">Save workout</button>
+    </section>
+    <p v-else class="muted">No exercises are available for this training day.</p>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <p v-if="saved" class="notice" role="status">{{ saved }}</p>
-    <button :disabled="busy || !entries.length">Save workout</button>
   </form>
 </template>

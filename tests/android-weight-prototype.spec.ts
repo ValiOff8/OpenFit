@@ -5,7 +5,7 @@ import { _android, expect, test as base, type Page } from '@playwright/test';
 import { password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
-import { createDay, enterSets, goToDays } from './day-ui';
+import { createDay, dayExercisePicker, enterSets, goToDays } from './day-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
 const baselineApk = process.env.OPENFIT_TEST_BASELINE_APK;
@@ -121,7 +121,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
     await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
     await goToDays(phone);
     await phone.getByLabel('Select training day').selectOption({ label: 'Legday' });
-    const exercises = (await phone.locator('.day-exercise h3').allTextContents()).slice(0, 2);
+    const exercises = (await dayExercisePicker(phone).locator('option').allTextContents()).slice(0, 2);
     expect(exercises).toHaveLength(2);
     const sets: [string, string][][] = [[['62.5', '8'], ['67.5', '6']], [['105', '10']]];
     const workoutTime = await phone.getByLabel('Workout date and time').evaluate(input =>

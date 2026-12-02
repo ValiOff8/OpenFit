@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { completedExercises, createDay, dayHistory, enterSets, goToDays } from './day-ui';
+import { completedExercises, createDay, dayExercisePicker, dayHistory, enterSets, goToDays } from './day-ui';
 import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { pull, register, signIn } from './weight-ui';
 
@@ -22,8 +22,10 @@ test('a browser logs a whole training day offline and reuses the template after 
   await page.getByLabel('Workout date and time').fill('2026-03-19T10:00');
   await enterSets(page, 'Squat', [['60', '8'], ['65', '5']]);
   await enterSets(page, 'Calf raise', [['25', '']]);
+  await dayExercisePicker(page).selectOption({ label: 'Lunge' });
   await page.getByRole('button', { name: 'Save workout' }).click();
   await expect(page.getByRole('alert')).toContainText('Calf raise');
+  await expect(dayExercisePicker(page).locator('option:checked')).toHaveText('Calf raise');
   await expect(page.getByText('1 pending change', { exact: true })).toBeVisible();
   await enterSets(page, 'Calf raise', [['25', '12']]);
   await page.getByRole('button', { name: 'Save workout' }).click();
@@ -61,9 +63,9 @@ test('a browser logs a whole training day offline and reuses the template after 
     const peer = await context.newPage();
     await signIn(peer, account);
     await goToDays(peer);
-    await expect(peer.getByRole('heading', { name: 'Lunge' })).toBeVisible();
+    await expect(dayExercisePicker(peer).locator('option')).toHaveText(['Squat', 'Calf raise', 'Lunge']);
     await peer.getByLabel('Select training day').selectOption({ label: 'Short day' });
-    await expect(peer.getByRole('heading', { name: 'Lunge' })).toHaveCount(0);
+    await expect(dayExercisePicker(peer).locator('option')).toHaveText('Squat');
     await peer.getByLabel('Select training day').selectOption({ label: 'Legday' });
     await peer.getByLabel('Workout date and time').fill('2026-03-27T12:15');
     await enterSets(peer, 'Squat', [['70', '6']]);
@@ -204,6 +206,44 @@ test('day history preserves input, sorts workout dates and updates counts after 
   await expect(page.getByText('Synced', { exact: true })).toBeVisible();
 });
 
+test('a long set list stays compact and keeps its draft when changing exercises', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await register(page, 'fit-' + randomUUID().slice(0, 12));
+  await goToTraining(page);
+  for (const name of ['Squat', 'Calf raise', 'Lunge']) await addExercise(page, name);
+  await goToDays(page);
+  await createDay(page, 'Legday', ['Squat', 'Calf raise', 'Lunge']);
+
+  const squat = page.getByRole('region', { name: 'Squat', exact: true });
+  await enterSets(page, 'Squat', [['60', '8'], ['62', '8'], ['64', '8'], ['66', '7'], ['68', '7'], ['70', '6']]);
+  const list = squat.locator('.compact-set-list');
+  const initialHeight = await list.evaluate(area => area.clientHeight);
+  await squat.getByRole('button', { name: 'Add set' }).click();
+  const lastSet = squat.getByRole('group', { name: 'Set 7', exact: true });
+  await expect(lastSet.getByLabel('Weight in kg')).toBeFocused();
+  await lastSet.getByLabel('Weight in kg').fill('72');
+  await lastSet.getByLabel('Reps').fill('5');
+  expect(await list.evaluate(area => area.clientHeight)).toBe(initialHeight);
+  expect(await list.evaluate(area => area.scrollHeight)).toBeGreaterThan(initialHeight);
+  expect(await list.evaluate(area => area.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  await page.getByRole('button', { name: 'Next exercise' }).click();
+  await expect(dayExercisePicker(page).locator('option:checked')).toHaveText('Calf raise');
+  await expect(squat).toHaveCount(0);
+  await enterSets(page, 'Calf raise', [['25', '12']]);
+  await page.getByRole('button', { name: 'Previous exercise' }).click();
+  await expect(lastSet.getByLabel('Weight in kg')).toHaveValue('72');
+  await expect(lastSet.getByLabel('Reps')).toHaveValue('5');
+  await squat.getByRole('button', { name: 'Remove set 2', exact: true }).click();
+  await expect(squat.getByRole('group', { name: 'Set 2', exact: true }).getByLabel('Weight in kg')).toHaveValue('64');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.getByText('Workout saved for 2 exercises.')).toBeVisible();
+  await page.getByRole('button', { name: 'History for Squat' }).click();
+  await expect(dayHistory(page, 'Squat').getByRole('listitem')).toHaveCount(6);
+  await expect(dayHistory(page, 'Squat').getByText('72 kg', { exact: true })).toBeVisible();
+});
+
 test('a remote template edit preserves sets already being typed', async ({ browser, page }) => {
   const account = 'fit-' + randomUUID().slice(0, 12);
   await register(page, account);
@@ -231,7 +271,7 @@ test('a remote template edit preserves sets already being typed', async ({ brows
     await expect(peer.getByRole('region', { name: 'Lunge' }).getByLabel('Reps')).toHaveValue('8');
     await peer.getByRole('button', { name: 'Save workout' }).click();
     await expect(peer.getByText('Workout saved for 1 exercise.')).toBeVisible();
-    await expect(peer.getByRole('heading', { name: 'Lunge' })).toHaveCount(0);
+    await expect(dayExercisePicker(peer).locator('option')).toHaveText('Squat');
     await expect(peer.getByText('Synced', { exact: true })).toBeVisible();
     await goToTraining(page);
     await pull(page);
