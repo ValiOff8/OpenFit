@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { completedExercises, createDay, dayHistory, enterSets, goToDays } from './day-ui';
-import { addExercise, goToTraining, history, trainingChart } from './training-ui';
+import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { pull, register, signIn } from './weight-ui';
 
 test('a browser logs a whole training day offline and reuses the template after sync', async ({ browser, page }) => {
@@ -117,6 +117,91 @@ test('a browser logs a whole training day offline and reuses the template after 
     await page.getByLabel('Select exercise').selectOption({ label: 'Squat' });
     await expect(history(page).getByText('70 kg')).toBeVisible();
   } finally { await context.close(); }
+});
+
+test('day history preserves input, sorts workout dates and updates counts after edits and deletions', async ({ page }, testInfo) => {
+  const account = 'fit-' + randomUUID().slice(0, 12);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await register(page, account);
+  await goToTraining(page);
+  await addExercise(page, 'Squat');
+  await addTraining(page, '2026-03-27T12:15', [['70', '6'], ['65', '8']]);
+  await addExercise(page, 'Bench press');
+  await addTraining(page, '2026-03-20T10:00', [['40', '10']]);
+  await goToDays(page);
+  await createDay(page, 'Legday', ['Squat']);
+  await expect(completedExercises(page).getByText('Trained 1 time', { exact: true })).toBeVisible();
+  await expect(completedExercises(page).getByRole('heading', { name: 'Bench press' })).toHaveCount(0);
+
+  // A backdated workout counts once, and saving leaves history closed and input ready.
+  await page.getByLabel('Workout date and time').fill('2026-03-19T10:00');
+  await enterSets(page, 'Squat', [['60', '8']]);
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(completedExercises(page).getByText('Trained 2 times', { exact: true })).toBeVisible();
+  await expect(dayHistory(page, 'Squat')).toHaveCount(0);
+  const input = page.getByRole('region', { name: 'Squat', exact: true });
+  await expect(input.getByLabel('Weight in kg')).toBeEmpty();
+  const inputBox = await input.boundingBox();
+  const summaryBox = await completedExercises(page).boundingBox();
+  expect(inputBox!.y + inputBox!.height).toBeLessThan(summaryBox!.y);
+  await page.screenshot({ path: testInfo.outputPath('day-entry-mobile.png'), fullPage: true });
+
+  // Reviewing history must leave a workout that is still being typed intact.
+  await page.getByLabel('Workout date and time').fill('2026-03-28T15:00');
+  await enterSets(page, 'Squat', [['80', '4']]);
+  const toggle = page.getByRole('button', { name: 'History for Squat' });
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const dates = await page.evaluate(() => ['2026-03-27T12:15', '2026-03-19T10:00'].map(date => new Date(date).toISOString()));
+  await expect(dayHistory(page, 'Squat').locator('time').first()).toHaveAttribute('datetime', dates[0]!);
+  await expect(dayHistory(page, 'Squat').locator('time').nth(1)).toHaveAttribute('datetime', dates[1]!);
+  await expect(dayHistory(page, 'Squat').getByRole('listitem')).toHaveText([/70 kg.*6 reps/, /65 kg.*8 reps/, /60 kg.*8 reps/]);
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(input.getByLabel('Weight in kg')).toHaveValue('80');
+  await expect(input.getByLabel('Reps')).toHaveValue('4');
+  await expect(page.getByLabel('Workout date and time')).toHaveValue('2026-03-28T15:00');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('day-history-mobile.png'), fullPage: true });
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.screenshot({ path: testInfo.outputPath('day-history-desktop.png'), fullPage: true });
+
+  await createDay(page, 'Upper body', ['Bench press']);
+  await expect(completedExercises(page).getByRole('heading', { name: 'Squat' })).toHaveCount(0);
+  await expect(completedExercises(page).getByText('Trained 1 time', { exact: true })).toBeVisible();
+  await page.getByLabel('Select training day').selectOption({ label: 'Legday' });
+  await expect(dayHistory(page, 'Squat')).toHaveCount(0);
+  await goToTraining(page);
+  await page.getByLabel('Select exercise').selectOption({ label: 'Squat' });
+  await history(page).getByRole('article').first().getByRole('button', { name: 'Edit workout', exact: true }).click();
+  await setFields(page, 1).getByLabel('Weight in kg').fill('72');
+  await saveTraining(page);
+  await goToDays(page);
+  await expect(completedExercises(page).getByText('Trained 2 times', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'History for Squat' }).click();
+  await expect(dayHistory(page, 'Squat').getByText('72 kg', { exact: true })).toBeVisible();
+
+  await goToTraining(page);
+  await page.getByLabel('Select exercise').selectOption({ label: 'Squat' });
+  await history(page).getByRole('article').first().getByRole('button', { name: 'Delete workout' }).click();
+  await history(page).getByRole('button', { name: 'Confirm deletion' }).click();
+  await goToDays(page);
+  await expect(completedExercises(page).getByText('Trained 1 time', { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await goToTraining(page);
+  await page.getByLabel('Select exercise').selectOption({ label: 'Squat' });
+  await page.context().setOffline(true);
+  await history(page).getByRole('button', { name: 'Delete workout' }).click();
+  await history(page).getByRole('button', { name: 'Confirm deletion' }).click();
+  await goToDays(page);
+  await expect(completedExercises(page).getByRole('button')).toHaveCount(0);
+  await page.reload();
+  await signIn(page, account);
+  await goToDays(page);
+  await expect(completedExercises(page).getByText('Your completed exercises will appear here after saving a workout.')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
 });
 
 test('a remote template edit preserves sets already being typed', async ({ browser, page }) => {
