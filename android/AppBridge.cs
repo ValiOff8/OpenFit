@@ -9,28 +9,35 @@ internal record BridgeResponse(Guid Id, int Status, string Content);
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(BridgeRequest))]
 [JsonSerializable(typeof(BridgeResponse))]
+[JsonSerializable(typeof(ChartPng))]
 internal partial class BridgeJson : JsonSerializerContext;
 
 internal static class AppBridge
 {
     internal static async Task<string?> Request(string? payload)
     {
-        if (payload is null || payload.Length > 40_000) return null;
+        if (payload is null) return null;
+        var response = payload.StartsWith(ChartExport.Prefix, StringComparison.Ordinal)
+            ? await ChartExport.Save(payload)
+            : await RequestJson(payload);
+        return response is null ? null : JsonSerializer.Serialize(response, BridgeJson.Default.BridgeResponse);
+    }
+
+    private static async Task<BridgeResponse?> RequestJson(string payload)
+    {
+        if (payload.Length > 40_000) return null;
         BridgeRequest? message;
         try { message = JsonSerializer.Deserialize(payload, BridgeJson.Default.BridgeRequest); }
         catch (JsonException) { return null; }
         if (message is null || message.Id == Guid.Empty) return null;
 
-        BridgeResponse response;
         if (message.Path == "/preferences/dark-mode")
-            response = await Task.Run(() => DarkModePreference(message));
-        else
+            return await Task.Run(() => DarkModePreference(message));
 #if OPENFIT_OFFLINE
-            response = new(message.Id, 404, "");
+        return new(message.Id, 404, "");
 #else
-            response = await ApiBridge.Request(message);
+        return await ApiBridge.Request(message);
 #endif
-        return JsonSerializer.Serialize(response, BridgeJson.Default.BridgeResponse);
     }
 
     private static BridgeResponse DarkModePreference(BridgeRequest message)

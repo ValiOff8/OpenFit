@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+import { exportChartPng } from './chartExport';
 import { dateTime, decimalNumber, displayLocale } from './format';
 import { millisecondsPerDay, type ChartSeries } from './progress';
 import { theme } from './theme';
 
 const props = withDefaults(defineProps<{
   series: ChartSeries[];
+  subject: string;
   title?: string;
   emptyMessage?: string;
   singular?: string;
@@ -24,6 +26,8 @@ const periods = [30, 90, 0] as const;
 const days = ref<(typeof periods)[number]>(0);
 const canvas = ref<HTMLCanvasElement>();
 const selection = ref<string>();
+const exporting = ref(false);
+const exportFailed = ref(false);
 const date = new Intl.DateTimeFormat(displayLocale, { day: '2-digit', month: 'short' });
 const datedYear = new Intl.DateTimeFormat(displayLocale, { dateStyle: 'short' });
 const time = new Intl.DateTimeFormat(displayLocale, { hour: '2-digit', minute: '2-digit' });
@@ -54,6 +58,8 @@ const model = computed(() => {
 
 const active = computed(() => model.value?.values.find(point => point.id === selection.value));
 const count = computed(() => model.value?.values.length ?? 0);
+const countLabel = computed(() => count.value + ' ' + (count.value === 1 ? props.singular : props.plural));
+const hasPending = computed(() => model.value?.values.some(point => point.pending));
 const change = computed(() => {
   const points = model.value?.values;
   if (!points?.length) return;
@@ -71,6 +77,10 @@ function valueLabel(value: number, signed = false) {
 function niceStep(ideal: number) {
   const unit = 10 ** Math.floor(Math.log10(ideal));
   return ([1, 2, 5, 10].find(factor => factor * unit >= ideal) ?? 10) * unit;
+}
+
+function periodLabel(period: number) {
+  return period ? period + ' days' : 'All time';
 }
 
 function choosePeriod(period: (typeof periods)[number]) {
@@ -127,10 +137,14 @@ function draw() {
   element.height = Math.ceil(height * ratio);
   const ctx = element.getContext('2d');
   if (!ctx) return;
-  const style = getComputedStyle(element);
+  ctx.scale(ratio, ratio);
+  drawPlot(ctx, width, height, scale, getComputedStyle(element));
+}
+
+function drawPlot(ctx: CanvasRenderingContext2D, width: number, height: number,
+  scale: NonNullable<typeof model.value>, style: CSSStyleDeclaration) {
   const lineColor = style.getPropertyValue('--chart-line').trim();
   const surfaceColor = style.getPropertyValue('--surface').trim();
-  ctx.scale(ratio, ratio);
   const { left, right, top, bottom, x, y } = layout(width, height, scale);
   ctx.font = '12px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
@@ -191,6 +205,29 @@ function draw() {
   }
 }
 
+async function exportPng() {
+  const scale = model.value;
+  if (!scale || !canvas.value || exporting.value) return;
+  exporting.value = true;
+  exportFailed.value = false;
+  try {
+    const style = getComputedStyle(canvas.value);
+    const caption = [
+      active.value ? valueLabel(active.value.value) + ' · ' + dateTime.format(active.value.time) : countLabel.value,
+      change.value === undefined ? '' : 'Change in range ' + valueLabel(change.value, true),
+      hasPending.value ? '○ Not synced yet' : '',
+    ].filter(Boolean).join('   ·   ');
+    await exportChartPng({
+      subject: props.subject, metric: metric.value.title ?? metric.value.label, period: periodLabel(days.value),
+      dates: datedYear.formatRange(scale.from, scale.to), caption,
+    }, style, (ctx, width, height) => drawPlot(ctx, width, height, scale, style));
+  } catch {
+    exportFailed.value = true;
+  } finally {
+    exporting.value = false;
+  }
+}
+
 let observer: ResizeObserver | undefined;
 onMounted(() => {
   observer = new ResizeObserver(draw);
@@ -207,14 +244,18 @@ watch([model, selection, theme], draw, { flush: 'post' });
       <div v-if="count" class="chart-buttons" role="group" aria-label="Date range ending at the latest entry">
         <button v-for="period in periods" :key="period" type="button" class="quiet"
           :aria-pressed="days === period" @click="choosePeriod(period)">
-          {{ period ? period + ' days' : 'All time' }}
+          {{ periodLabel(period) }}
         </button>
       </div>
     </div>
-    <div v-if="count" class="chart-buttons chart-metrics" role="group" aria-label="Chart metric">
-      <button v-for="(item, index) in series" :key="item.label" type="button" class="quiet"
-        :aria-pressed="metricIndex === index" @click="chooseMetric(index)">{{ item.label }}</button>
+    <div v-if="count" class="chart-tools">
+      <div class="chart-buttons" role="group" aria-label="Chart metric">
+        <button v-for="(item, index) in series" :key="item.label" type="button" class="quiet"
+          :aria-pressed="metricIndex === index" @click="chooseMetric(index)">{{ item.label }}</button>
+      </div>
+      <button type="button" class="quiet" :disabled="exporting" @click="exportPng">Export PNG</button>
     </div>
+    <p v-if="count && exportFailed" class="notice error" role="alert">Could not export the chart. Please try again.</p>
     <p v-if="!count" class="chart-empty muted">{{ emptyMessage }}</p>
     <p v-if="count && metric.description" class="chart-description muted">{{ metric.description }}</p>
     <figure v-show="count" class="chart-figure">
@@ -224,9 +265,9 @@ watch([model, selection, theme], draw, { flush: 'post' });
       </canvas>
       <figcaption class="chart-caption" aria-live="polite">
         <span v-if="active"><strong>{{ valueLabel(active.value) }}</strong> · {{ dateTime.format(active.time) }}</span>
-        <span v-else>{{ count + ' ' + (count === 1 ? singular : plural) }}</span>
+        <span v-else>{{ countLabel }}</span>
         <span v-if="change !== undefined" class="chart-change">Change in range <strong>{{ valueLabel(change, true) }}</strong></span>
-        <span v-if="model?.values.some(point => point.pending)" class="chart-legend">Not synced yet</span>
+        <span v-if="hasPending" class="chart-legend">Not synced yet</span>
       </figcaption>
     </figure>
   </section>

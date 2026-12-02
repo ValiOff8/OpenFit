@@ -580,7 +580,7 @@ onUnmounted(() => {
             </form>
           </section>
 
-          <ProgressChart title="Weight chart" :series="weightSeries" />
+          <ProgressChart title="Weight chart" subject="Body weight" :series="weightSeries" />
 
           <section class="card history" aria-labelledby="history-heading">
             <HistoryList :items="sorted" label="Weight measurements">

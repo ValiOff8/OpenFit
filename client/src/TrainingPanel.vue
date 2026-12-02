@@ -197,7 +197,7 @@ async function acceptServer(row: TrainingRow) {
         </form>
       </section>
 
-      <ProgressChart :key="active.row.id" :series="trainingSeries"
+      <ProgressChart :key="active.row.id" :subject="active.exercise.name" :series="trainingSeries"
         empty-message="Log a workout to see your progress over time."
         singular="workout" plural="workouts" />
 

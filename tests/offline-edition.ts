@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { _android, expect, test, type Page } from '@playwright/test';
 import { row, save } from './weight-ui';
-import { addExercise, goToTraining, history } from './training-ui';
+import { addExercise, addTraining, goToTraining, history } from './training-ui';
 import { createDay, enterSets, goToDays } from './day-ui';
 
 const packageName = 'org.openfit.offline';
@@ -83,6 +84,58 @@ test('offline bundle records and reopens entries without an API', async ({ conte
   expect(unexpectedRequests).toEqual([]);
 });
 
+test('exports the selected weight and training statistics as PNG files offline', async ({ context, page }) => {
+  await page.goto('/');
+  await expectTracking(page);
+  const exportButton = page.getByRole('button', { name: 'Export PNG' });
+  await expect(exportButton).toHaveCount(0);
+  await context.setOffline(true);
+  await save(page, '85', '2026-01-03T10:00');
+  await save(page, '72', '2026-03-19T10:00');
+  await save(page, '76', '2026-03-20T10:00');
+  await save(page, '71', '2026-03-22T10:00');
+  await page.getByRole('button', { name: '30 days' }).click();
+  await page.getByRole('button', { name: '7-day average' }).click();
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await page.getByLabel(/7-day average over time/).press('ArrowLeft');
+  await expect(page.getByText('73 kg', { exact: true })).toBeVisible();
+
+  async function downloadPng(name: string) {
+    const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
+    expect(download.suggestedFilename()).toBe(name);
+    const png = await readFile((await download.path())!);
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    return png;
+  }
+  const weight = await downloadPng('openfit-body-weight-7-day-average-30-days.png');
+  const pixels = await page.evaluate(async base64 => {
+    const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    let left = { x: image.width, y: 0 }, right = { x: -1, y: 0 };
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] !== 118 || data[i + 1] !== 170 || data[i + 2] !== 255) continue;
+      const x = (i / 4) % image.width, y = Math.floor(i / 4 / image.width);
+      if (x < left.x) left = { x, y };
+      if (x > right.x) right = { x, y };
+    }
+    return { background: Array.from(data.slice(0, 4)), firstPoint: left.x / image.width, rises: right.y < left.y };
+  }, weight.toString('base64'));
+  expect(pixels.background).toEqual([47, 47, 47, 255]);
+  // The three March readings lie at the right of the 30-day axis. Their average rises from 72 to 73 kg.
+  expect(pixels.firstPoint).toBeGreaterThan(0.75);
+  expect(pixels.firstPoint).toBeLessThan(0.95);
+  expect(pixels.rises).toBe(true);
+
+  await goToTraining(page);
+  await addExercise(page, 'Front squat / paused');
+  await addTraining(page, '2026-03-22T12:00', [['60', '8']]);
+  await page.getByRole('button', { name: 'Volume', exact: true }).click();
+  await downloadPng('openfit-front-squat-paused-training-volume-all-time.png');
+});
+
 test('offline APK works on first launch in airplane mode and keeps entries after restart', async () => {
   test.skip(!serial, 'Set OPENFIT_EMULATOR_SERIAL to run against an Android emulator.');
   expect(serial).toMatch(/^emulator-\d+$/);
@@ -121,6 +174,14 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     const page = await launch();
     expect(await page.evaluate(() => isSecureContext && 'HybridWebView' in window)).toBe(true);
     const theme = await recordEntries(page);
+    await goToTraining(page);
+    await page.getByRole('button', { name: 'Volume', exact: true }).click();
+    const exportButton = page.getByRole('button', { name: 'Export PNG' });
+    await exportButton.click();
+    await expect.poll(() => shell('dumpsys activity activities')).toMatch(/(?:topResumedActivity|mResumedActivity)[^\n]*documentsui/i);
+    await shell('input keyevent KEYCODE_BACK');
+    await expect(exportButton).toBeEnabled();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await expectEntries(await launch(), theme);
   } finally {
     try {
