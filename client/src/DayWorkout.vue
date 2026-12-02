@@ -160,7 +160,7 @@ defineExpose({ flush });
       <EntryDate v-model="date" id="day-workout-date" label="Workout date and time" :busy="busy" :current-time="startedAt" />
     </div>
     <section v-if="active" class="day-exercise" :aria-label="active.name">
-      <SetFields :key="active.id" v-model="active.sets" :busy="busy" compact />
+      <SetFields :key="active.id" v-model="active.sets" :busy="busy" />
       <button v-if="hasWorkout" type="button" :disabled="busy" @click="newWorkout">New workout</button>
     </section>
     <p v-else class="muted">No exercises are available for this training day.</p>

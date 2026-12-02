@@ -167,19 +167,13 @@ form > button:first-of-type { margin-top: 8px; }
 .exercise-pending { margin-top: 10px; }
 .exercise-conflict { margin-top: 12px; background: var(--conflict-bg); border-radius: 9px; padding: 10px 12px; overflow-wrap: anywhere; }
 .training-error { margin-bottom: 16px; }
-.set-list { display: contents; }
-.training-set { border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; margin: 2px 0 0; min-width: 0; }
-.training-set legend { padding: 0 4px; font-size: 14px; font-weight: 700; }
-.set-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
-.set-fields label { display: block; margin-bottom: 5px; overflow-wrap: anywhere; }
-.set-fields > button { grid-column: 1 / -1; justify-self: end; }
 .compact-set-list { display: block; max-block-size: min(17rem, 40vh); overflow-y: auto; scroll-padding-block-start: 2rem; padding-inline: 5px; margin-inline: -5px; }
-.compact-set-heading, .compact-set-list .set-fields { display: grid; grid-template-columns: 2rem repeat(2, minmax(0, 1fr)) 44px; column-gap: 8px; align-items: center; }
+.compact-set-heading, .set-fields { display: grid; grid-template-columns: 2rem repeat(2, minmax(0, 1fr)) 44px; column-gap: 8px; align-items: center; }
 .compact-set-heading { position: sticky; inset-block-start: 0; padding-block: 6px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 650; z-index: 1; }
 .compact-set-heading > :first-child, .set-number { text-align: center; }
 .set-number { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
-.compact-set-list .training-set { position: relative; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 5px 0; margin: 0; }
-.compact-set-list .set-fields > button { grid-column: auto; justify-self: stretch; font-size: 20px; padding-block: 0; }
+.training-set { position: relative; border: 0; border-top: 1px solid var(--border); padding: 5px 0; margin: 0; min-width: 0; }
+.set-fields > button { justify-self: stretch; font-size: 20px; padding-block: 0; }
 .training-history-entry { border-top: 1px solid var(--border); padding: 13px 0; }
 .training-history-entry.training-conflict { background: var(--conflict-surface); padding-inline: 8px; border-radius: 8px; }
 .training-entry-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; }

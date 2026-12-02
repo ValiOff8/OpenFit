@@ -27,7 +27,6 @@ export const trainingChart = (page: Page) => page.getByRole('region', { name: 'H
 export async function addTraining(page: Page, date: string, sets: [string, string][]) {
   await backdate(page, date);
   for (const [index, [weight, reps]] of sets.entries()) {
-    if (index) await page.getByRole('button', { name: 'Add set' }).click();
     const fields = setFields(page, index + 1);
     await fields.getByLabel('Weight in kg').fill(weight);
     await fields.getByLabel('Reps').fill(reps);

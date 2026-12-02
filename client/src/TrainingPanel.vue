@@ -116,7 +116,8 @@ async function saveEntry() {
   const exerciseId = active.value?.row.id;
   const original = editing.value ? getSession(source(editing.value)) : null;
   const measured = entryTime(trainingDate.value, original?.measuredAt);
-  const items = parseSets(sets.value);
+  const last = sets.value.at(-1);
+  const items = parseSets(last && !last.kg && !last.reps ? sets.value.slice(0, -1) : sets.value);
   if (!exerciseId || !Number.isFinite(measured.valueOf()) || !items) {
     error.value = 'Enter a valid date and time, 0 to 500 kg and 1 to 1,000 reps per set.';
     return;
@@ -183,7 +184,7 @@ async function acceptServer(row: TrainingRow) {
         <h2 id="training-editor-heading">{{ editing?.conflict ? 'Resolve workout conflict' : editing ? 'Edit workout' : 'Log workout' }}</h2>
         <form @submit.prevent="saveEntry">
           <EntryDate v-model="trainingDate" id="training-date" label="Workout date and time" :busy="busy" :editing="!!editing" />
-          <SetFields v-model="sets" :busy="busy" required />
+          <SetFields v-model="sets" :busy="busy" />
           <button :disabled="busy">{{ editing?.conflict ? 'Save as new workout version' : 'Save workout' }}</button>
           <button v-if="editing" type="button" class="quiet" :disabled="busy" @click="resetEntry">Cancel</button>
         </form>

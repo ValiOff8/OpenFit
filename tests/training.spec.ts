@@ -3,6 +3,39 @@ import { expect, test } from '@playwright/test';
 import { password, pull, register, signIn } from './weight-ui';
 import { addExercise, addTraining, goToTraining, history, renameExercise, saveTraining, setFields, trainingChart } from './training-ui';
 
+test('logging and editing workouts adds a blank row after each complete set', async ({ page }) => {
+  await register(page, 'fit-' + randomUUID().slice(0, 12));
+  await goToTraining(page);
+  await addExercise(page, 'Squat');
+
+  const first = setFields(page, 1);
+  const second = setFields(page, 2);
+  const reps = first.getByLabel('Reps');
+  await first.getByLabel('Weight in kg').fill('60');
+  await reps.fill('0');
+  await expect(second).toHaveCount(0);
+  await reps.fill('8');
+  await expect(second.getByLabel('Weight in kg')).toBeEmpty();
+  await expect(reps).toBeFocused();
+
+  await second.getByLabel('Weight in kg').fill('65');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.getByRole('alert')).toContainText('1 to 1,000 reps per set.');
+  await expect(history(page).getByRole('article')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Remove set 2' }).click();
+  await expect(second.getByLabel('Weight in kg')).toBeEmpty();
+  await saveTraining(page);
+  await expect(history(page).getByRole('listitem')).toHaveText([/60 kg.*8 reps/]);
+
+  await history(page).getByRole('button', { name: 'Edit workout' }).click();
+  await second.getByLabel('Weight in kg').fill('65');
+  await second.getByLabel('Reps').fill('5');
+  await expect(setFields(page, 3).getByLabel('Reps')).toBeEmpty();
+  await saveTraining(page);
+  await expect(history(page).getByRole('listitem')).toHaveText([/60 kg.*8 reps/, /65 kg.*5 reps/]);
+});
+
 test('encrypted training survives browser offline restart and syncs exercise and set conflicts', async ({ browser, baseURL }) => {
   const localContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 850 } });
   const peerContext = await browser.newContext({ baseURL });
