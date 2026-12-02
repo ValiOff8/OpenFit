@@ -1,4 +1,4 @@
-# Deploy and restore OpenFit
+# OpenFit operations
 
 ## Linux server
 
@@ -60,7 +60,7 @@ Run `apksigner verify --print-certs` on the `*-Signed.apk` in `android/bin/Relea
 
 Browser data belongs to the origin (scheme, host and port). The service worker downloads the new build in the background and activates it once all tabs using the old build close. Android keeps local data during updates installed with the same signing key. The encrypted format is still version 1 and both builds can read the existing local queue.
 
-For the automated tests, build `client/dist` and a debug APK from the previous commit in a separate checkout. Build both current versions in the current checkout as described in the README. Use a dedicated test emulator. If it already has the newer debug app installed, the test can install the older APK with `adb install -r -d` to set up the baseline. The update itself uses `adb install -r`.
+For the automated tests, build `client/dist` and a debug APK from the previous commit in a separate checkout. Build both current versions in the current checkout using the [local setup](#run-locally). Use a dedicated test emulator. If it already has the newer debug app installed, the test can install the older APK with `adb install -r -d` to set up the baseline. The update itself uses `adb install -r`.
 
 ```powershell
 $env:OPENFIT_TEST_BASELINE_WEB = 'C:/path/to/previous/client/dist'
@@ -70,3 +70,45 @@ $env:OPENFIT_TEST_BASELINE_APK = 'C:/path/to/previous-Signed.apk'
 $env:OPENFIT_EMULATOR_SERIAL = 'emulator-5554'
 npm test -- tests/android-weight-prototype.spec.ts
 ```
+
+## Run locally
+
+Use .NET 10, Node.js 24 and PostgreSQL 17. The commands below use PowerShell and Docker Compose.
+
+```powershell
+npm ci
+npm run build
+docker compose up -d
+$keyFile = 'openfit-keys.local.json'
+if (-not (Test-Path -LiteralPath $keyFile)) {
+    node server/opaque-worker.mjs --setup | Set-Content -LiteralPath $keyFile
+}
+$keys = Get-Content -Raw -LiteralPath $keyFile | ConvertFrom-Json
+$env:OPENFIT_PAKE_SETUP = $keys.serverSetup
+$env:OPENFIT_LOOKUP_KEY = $keys.lookupKey
+dotnet run --project server/OpenFit.Api.csproj --no-launch-profile -- --urls http://127.0.0.1:5080
+```
+
+Open [the web app](http://127.0.0.1:5080). Keep the key file with your local data so the API can reopen existing accounts.
+
+For Android, use the .NET MAUI Android workload, Android SDK 36, JDK 21, and an emulator or USB-connected device with USB debugging enabled and a current WebView. With the API running, use a second terminal.
+
+```powershell
+npm run build:android
+dotnet build android/OpenFit.Android.csproj
+adb reverse tcp:5080 tcp:5080
+adb install -r android/bin/Debug/net10.0-android/org.openfit.prototype-Signed.apk
+```
+
+## Test locally
+
+With PostgreSQL running, create the test database once, then run the Playwright suite.
+
+```powershell
+docker compose exec -T db createdb -U openfit openfit_test
+npm run build
+npx playwright install chromium
+npm test
+```
+
+To include the Android tests, set `OPENFIT_EMULATOR_SERIAL` to the emulator ID shown by `adb devices`.
