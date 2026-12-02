@@ -97,10 +97,9 @@ watch(() => active.value?.id, id => {
 async function toggleBrowser() {
   resetExercise();
   browsing.value = !browsing.value;
-  if (browsing.value) {
-    await nextTick();
-    browser.value?.focusSearch();
-  }
+  await nextTick();
+  if (browsing.value) browser.value?.focusSearch();
+  else activeSelect.value?.focus();
 }
 
 async function chooseExercise(id: string) {
@@ -173,23 +172,23 @@ async function acceptServer(row: TrainingRow) {
       Enter a valid date and time, 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps per set.
     </p>
 
-    <section class="card exercise-card" aria-labelledby="exercises-heading">
+    <section class="card exercise-card" aria-label="Exercises">
       <div class="exercise-heading">
-        <h2 id="exercises-heading">Exercises</h2>
-        <button type="button" class="quiet" :disabled="busy" @click="openExercise('new')">New exercise</button>
+        <h2 id="exercises-heading">{{ active && !browsing ? 'Select exercise' : 'Find an exercise' }}</h2>
+        <button v-if="browsing" type="button" class="quiet" @click="toggleBrowser">Close search</button>
+        <button v-else type="button" class="quiet" :disabled="busy" @click="openExercise('new')">New exercise</button>
       </div>
-      <div class="exercise-toolbar">
-        <div v-if="active" class="exercise-control">
-          <label for="active-exercise">Select exercise</label>
-          <select id="active-exercise" ref="activeSelect" :value="active.id" :disabled="busy"
+      <div v-if="active && !browsing" class="exercise-toolbar">
+        <div class="exercise-control">
+          <select id="active-exercise" ref="activeSelect" aria-labelledby="exercises-heading" :value="active.id" :disabled="busy"
             @change="chooseExercise(($event.target as HTMLSelectElement).value)">
             <option v-for="item in quickChoices" :key="item.id" :value="item.id">
               {{ exerciseOptionLabel(item) }}{{ conflictExercises.has(item.id) ? ' · Conflict' : '' }}
             </option>
           </select>
         </div>
-        <div v-if="active" class="exercise-actions">
-          <button type="button" :disabled="busy" :aria-expanded="browsing" @click="toggleBrowser">Browse exercises</button>
+        <div class="exercise-actions">
+          <button type="button" :disabled="busy" @click="toggleBrowser">Browse exercises</button>
           <button v-if="activePersonal && !activePersonal.row.conflict" type="button" class="quiet" :disabled="busy"
             @click="openExercise('rename')">Rename exercise</button>
         </div>
@@ -197,6 +196,7 @@ async function acceptServer(row: TrainingRow) {
 
       <ExerciseBrowser v-if="!exerciseForm && (browsing || !active)" ref="browser" :exercises="exercises"
         :selected-ids="active ? [active.id] : []" :busy="busy" @choose="chooseExercise" />
+      <button v-if="browsing" type="button" class="quiet" :disabled="busy" @click="openExercise('new')">New exercise</button>
       <p v-if="activePersonal?.row.pending && !activePersonal.row.conflict" class="exercise-pending entry-status pending">Exercise pending</p>
       <div v-if="activePersonal?.row.conflict" class="exercise-conflict">
         <p><strong>Exercise conflict</strong> · Server: {{ getExercise(activePersonal.row.remote)?.name ?? 'deleted' }}</p>

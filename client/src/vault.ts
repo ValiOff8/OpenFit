@@ -213,7 +213,7 @@ export class Vault {
       for (const { id, cipher, stamp } of entries) {
         const current = rows[id];
         if ((current ? revision(current) : null) !== stamp) {
-          throw new WorkoutChangedError('This workout changed. Review it under Training or start a new workout.');
+          throw new WorkoutChangedError('This workout changed. Review it under Exercises or start a new workout.');
         }
         this.setCipher(rows, id, cipher);
         stamps[id] = rows[id] ? revision(rows[id]) : null;

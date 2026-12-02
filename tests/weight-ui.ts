@@ -40,3 +40,9 @@ export async function pull(page: Page) {
 export function row(page: Page, weight: string) {
   return page.getByRole('listitem').filter({ has: page.getByText(weight, { exact: true }) });
 }
+
+export async function deleteWeight(page: Page, weight: string) {
+  await row(page, weight).getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete measurement' }).click();
+  await page.getByRole('button', { name: 'Confirm deletion' }).click();
+}

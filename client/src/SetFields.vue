@@ -1,14 +1,53 @@
 <script setup lang="ts">
-import { watch } from 'vue';
-import { blankSet, maxSets, parseSets, type SetDraft } from './training';
-import { convertWeightInput, unitSystem, weightUnit } from './units';
+import { computed, nextTick, onDeactivated, ref, useTemplateRef, watch } from 'vue';
+import SetInputs from './SetInputs.vue';
+import { blankSet, maxSets, parseSets, type SetDraft, type TrainingSet } from './training';
+import { convertWeightInput, weightUnit } from './units';
 
 const sets = defineModel<SetDraft[]>({ required: true });
-defineProps<{ busy: boolean }>();
+const props = defineProps<{ busy: boolean; saved?: ReadonlyMap<string, TrainingSet>; saving?: boolean; failed?: boolean }>();
+const pinned = ref('');
+const editor = useTemplateRef<HTMLFieldSetElement>('editor');
+const rows = computed(() => sets.value.map((draft, index) => {
+  const parsed = parseSets([draft])?.[0];
+  const stored = props.saved?.get(draft.id);
+  return { draft, number: index + 1, parsed, stored: !!stored && parsed?.grams === stored.grams && parsed.reps === stored.reps };
+}));
+const current = computed(() => rows.value.find(row => row.draft.id === pinned.value) ?? rows.value.find(row => !row.stored));
+const summaries = computed(() => rows.value.filter(row => row !== current.value &&
+  (row.draft.weight || row.draft.reps || props.saved?.has(row.draft.id))));
+const savedCount = computed(() => rows.value.filter(row => row.stored).length);
 
-function updateWeight(set: SetDraft, event: Event) {
-  set.weight = (event.target as HTMLInputElement).value;
-  set.weightSystem = unitSystem.value;
+async function openSet(id: string) {
+  pinned.value = id;
+  await nextTick();
+  editor.value?.querySelector('input')?.focus();
+}
+function releaseSet(event: FocusEvent) {
+  // Keep the layout steady while another control receives a click or keyboard focus.
+  if (!event.relatedTarget && current.value?.parsed) pinned.value = '';
+}
+onDeactivated(() => { pinned.value = ''; });
+async function advance() {
+  if (!current.value?.parsed) return;
+  const blank = sets.value.find(set => !set.weight && !set.reps);
+  if (blank) await openSet(blank.id);
+  else { editor.value?.querySelector<HTMLElement>(':focus')?.blur(); pinned.value = ''; }
+}
+function enterField(event: KeyboardEvent) {
+  if (!(event.target instanceof HTMLInputElement)) return;
+  event.preventDefault();
+  const inputs = editor.value?.querySelectorAll('input');
+  if (inputs && event.target === inputs[0]) inputs[1]?.focus();
+  else void advance();
+}
+async function removeCurrent() {
+  if (!current.value) return;
+  sets.value.splice(current.value.number - 1, 1);
+  if (!sets.value.length) sets.value.push(blankSet());
+  pinned.value = '';
+  await nextTick();
+  editor.value?.querySelector('input')?.focus();
 }
 
 watch(() => {
@@ -26,7 +65,31 @@ watch(() => {
 </script>
 
 <template>
-  <div class="compact-set-list">
+  <template v-if="saved">
+    <fieldset v-if="current" ref="editor" class="current-set" :disabled="busy"
+      @focusin="pinned = current.draft.id" @focusout="releaseSet" @keydown.enter="enterField">
+      <legend>Set {{ current.number }}</legend>
+      <div class="current-inputs"><SetInputs :set="current.draft" /></div>
+      <div v-if="current.parsed || saved.has(current.draft.id)" class="current-actions">
+        <button v-if="saved.has(current.draft.id)" type="button" class="quiet danger" :aria-label="'Remove set ' + current.number" @click="removeCurrent">Remove</button>
+        <button v-if="current.parsed" type="button" class="quiet" @click="advance">{{ sets.length === maxSets && rows.at(-1)?.parsed ? 'Done' : 'Next set' }}</button>
+      </div>
+    </fieldset>
+    <p class="workout-save-status muted" role="status">
+      <template v-if="saving">Saving…</template>
+      <template v-else-if="failed">Changes not saved.</template>
+      <template v-else-if="savedCount"><span aria-hidden="true">✓ </span>{{ savedCount }} {{ savedCount === 1 ? 'set' : 'sets' }} saved on this device</template>
+      <template v-else>Complete sets save automatically.</template>
+    </p>
+    <ul v-if="summaries.length" class="logged-sets" aria-label="Entered sets">
+      <li v-for="row in summaries" :key="row.draft.id">
+        <span>Set {{ row.number }}</span>
+        <strong>{{ convertWeightInput(row.draft.weight, row.draft.weightSystem) || '–' }} {{ weightUnit }} × {{ row.draft.reps || '–' }}</strong>
+        <button type="button" class="quiet" :aria-label="'Edit set ' + row.number" :disabled="busy" @click="openSet(row.draft.id)">Edit</button>
+      </li>
+    </ul>
+  </template>
+  <div v-else class="compact-set-list">
     <div class="compact-set-heading" aria-hidden="true">
       <span>Set</span>
       <span>Weight ({{ weightUnit }})</span>
@@ -36,15 +99,7 @@ watch(() => {
       <legend class="visually-hidden">Set {{ index + 1 }}</legend>
       <div class="set-fields">
         <span class="set-number" aria-hidden="true">{{ index + 1 }}</span>
-        <div>
-          <label class="visually-hidden" :for="'set-kg-' + set.id">Weight in {{ weightUnit }}</label>
-          <input :id="'set-kg-' + set.id" :value="convertWeightInput(set.weight, set.weightSystem)" inputmode="decimal"
-            :maxlength="unitSystem === 'metric' ? 7 : 8" @input="updateWeight(set, $event)">
-        </div>
-        <div>
-          <label class="visually-hidden" :for="'set-reps-' + set.id">Reps</label>
-          <input :id="'set-reps-' + set.id" v-model="set.reps" inputmode="numeric" maxlength="4">
-        </div>
+        <SetInputs :set="set" />
         <button v-if="sets.length > 1 && (index < sets.length - 1 || set.weight || set.reps)" type="button" class="quiet danger"
           :aria-label="'Remove set ' + (index + 1)" @click="sets.splice(index, 1)">×</button>
       </div>

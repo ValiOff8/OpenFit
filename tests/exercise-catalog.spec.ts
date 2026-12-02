@@ -18,7 +18,8 @@ test('catalog and custom exercises share search, training days and synced histor
   await page.getByRole('button', { name: /^Chest \d+/ }).click();
   await expect(page.getByRole('button', { name: bench, exact: true })).toBeVisible();
   await group.selectOption('chest');
-  await search.fill('bankdruecken langhantel');
+  await search.fill('barbell bench');
+  await expect(page.getByRole('button', { name: bench, exact: true }).locator('mark')).toHaveText(['Barbell', 'Bench']);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.screenshot({ path: testInfo.outputPath('exercise-search-mobile.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -33,7 +34,7 @@ test('catalog and custom exercises share search, training days and synced histor
   await group.selectOption('chest');
   await page.getByRole('checkbox', { name: bench, exact: true }).check();
   await group.selectOption('back');
-  await search.fill('klimmzug ohne schwung');
+  await search.fill('strict pull-up');
   await page.getByRole('checkbox', { name: 'Strict Overhand Pull-Up', exact: true }).check();
   await search.fill('unmatched exercise');
   await expect(page.getByText('No matching exercises.')).toBeVisible();
@@ -51,7 +52,7 @@ test('catalog and custom exercises share search, training days and synced histor
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await page.context().setOffline(true);
   await enterSets(page, bench, [['50', '8']]);
-  await expect(page.getByText('Autosaved for 1 exercise.')).toBeVisible();
+  await expect(page.getByText('1 set saved on this device')).toBeVisible();
   await page.reload();
   await signIn(page, account);
   await goToTraining(page);

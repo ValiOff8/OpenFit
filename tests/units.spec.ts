@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { createDay, dayHistory, goToDays } from './day-ui';
+import { createDay, dayHistory, goToDays, showHistory } from './day-ui';
 import { backdate } from './entry-date-ui';
 import { addExercise, addTraining, goToTraining, history, setFields, trainingChart } from './training-ui';
 import { register, row, save, signIn } from './weight-ui';
 
-const section = (page: Page, name: string) => page.getByRole('navigation', { name: 'Sections' })
-  .getByRole('button', { name, exact: true });
+const section = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const units = (page: Page, name: 'Metric' | 'Imperial') => page.getByRole('radio', { name, exact: true });
 
 test('unit settings convert existing measurements, charts, and workout drafts', async ({ page }) => {
@@ -26,11 +25,11 @@ test('unit settings convert existing measurements, charts, and workout drafts', 
   await expect(units(page, 'Metric')).toBeChecked();
   await units(page, 'Imperial').check();
 
-  await section(page, 'Body weight').click();
+  await section(page, 'Weight').click();
   const pounds = page.getByLabel('Weight in lb', { exact: true });
   await expect(pounds).toHaveValue('165.622');
   await expect(row(page, '176.372 lb')).toBeVisible();
-  const chart = page.getByRole('region', { name: 'Weight chart' });
+  const chart = page.getByRole('region', { name: 'Weight trend' });
   await chart.getByLabel(/Measurements over time \(lb\)/).press('ArrowRight');
   await expect(chart.getByText('176.372 lb', { exact: true })).toBeVisible();
   await chart.getByRole('button', { name: '7-day average' }).click();
@@ -63,11 +62,13 @@ test('unit settings convert existing measurements, charts, and workout drafts', 
   await section(page, 'Settings').click();
   await units(page, 'Metric').check();
   await goToDays(page);
+  await page.getByRole('button', { name: 'Edit set 1' }).click();
   await expect(set.getByLabel('Weight in kg')).toHaveValue('50');
+  await showHistory(page);
   await page.getByRole('button', { name: 'History for Squat' }).click();
   await expect(dayHistory(page, 'Squat').getByRole('listitem')).toHaveText([/50 kg.*8 reps/, /60 kg.*10 reps/]);
 
-  await section(page, 'Body weight').click();
+  await section(page, 'Weight').click();
   await expect(row(page, '80.001 kg')).toBeVisible();
   await expect(row(page, '100 kg')).toBeVisible();
 

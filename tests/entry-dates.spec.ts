@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { createDay, dayHistory, enterSets, goToDays } from './day-ui';
+import { createDay, dayHistory, enterSets, goToDays, newWorkout, showHistory } from './day-ui';
 import { backdate } from './entry-date-ui';
 import { addExercise, goToTraining, history, saveTraining, setFields } from './training-ui';
 import { register, row } from './weight-ui';
@@ -44,10 +44,11 @@ test('new entries use the current time and a training day keeps its time across 
   await expect(workoutDate).toBeHidden();
   await page.clock.setFixedTime(new Date(dayTime));
   await enterSets(page, 'Squat', [['60', '8']]);
-  await expect(page.getByText('Autosaved for 1 exercise.')).toBeVisible();
+  await expect(page.getByText('1 set saved on this device')).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-12-01T12:45:00.000Z'));
   await enterSets(page, 'Lunge', [['20', '10']]);
-  await expect(page.getByText('Autosaved for 2 exercises.')).toBeVisible();
+  await expect(page.getByText('1 set saved on this device')).toBeVisible();
+  await showHistory(page);
   for (const exercise of ['Squat', 'Lunge']) {
     await page.getByRole('button', { name: 'History for ' + exercise }).click();
     await expect(dayHistory(page, exercise).locator('time').first()).toHaveAttribute('datetime', dayTime);
@@ -60,6 +61,6 @@ test('new entries use the current time and a training day keeps its time across 
   await page.getByRole('button', { name: 'History for Squat' }).click();
   const squatWorkout = dayHistory(page, 'Squat').getByRole('article').filter({ hasText: '60 kg' });
   await expect(squatWorkout.locator('time')).toHaveAttribute('datetime', pastTime);
-  await page.getByRole('button', { name: 'New workout' }).click();
+  await newWorkout(page);
   await expect(workoutDate).toBeHidden();
 });

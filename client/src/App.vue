@@ -5,7 +5,8 @@ import type { Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
-import { savingTheme, theme, themeSaveFailed, toggleTheme } from './theme';
+import { theme, themeSaveFailed } from './theme';
+import ThemeToggle from './ThemeToggle.vue';
 import { convertWeightInput, formatWeight, parseWeightGrams, savingUnits, setUnitSystem,
   toDisplayWeight, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
 import ConfirmDelete from './ConfirmDelete.vue';
@@ -21,7 +22,7 @@ import type { PlanPreferences } from './trainingPlans';
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
-const sections = { weight: 'Body weight', training: 'Training', days: 'Training days', settings: 'Settings' };
+const sections = { weight: 'Weight', training: 'Exercises', days: 'Training days' };
 const unitOptions = [
   { value: 'metric', label: 'Metric', unit: 'kg' },
   { value: 'imperial', label: 'Imperial', unit: 'lb' },
@@ -44,7 +45,7 @@ const rows = ref<ViewRow[]>([]);
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
 const planPreferences = ref<PlanPreferences>({ activeId: '', startDates: {} });
-const section = ref<keyof typeof sections>('weight');
+const section = ref<keyof typeof sections | 'settings'>('weight');
 const previousSection = ref(section.value);
 const trainingDaysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('trainingDaysPanel');
 const accountName = ref('');
@@ -487,9 +488,8 @@ onUnmounted(() => {
     <header class="top">
       <div class="brand"><img :src="theme === 'dark' ? './icon-dark.svg' : './icon.svg'" width="36" height="36" alt="">OpenFit</div>
       <div class="top-actions">
-        <button class="quiet theme-toggle" type="button" :aria-pressed="theme === 'dark'" :disabled="savingTheme" @click="toggleTheme">
-          <span class="theme-switch" aria-hidden="true"></span>Dark mode
-        </button>
+        <ThemeToggle v-if="!vault" />
+        <button v-else class="quiet" type="button" :aria-pressed="section === 'settings'" @click="selectSection('settings')">Settings</button>
         <button v-if="!localOnly && vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
       </div>
     </header>
@@ -539,14 +539,13 @@ onUnmounted(() => {
           <button v-for="(label, key) in sections" :key="key" type="button" class="quiet"
             :aria-pressed="section === key" @click="selectSection(key)">{{ label }}</button>
         </nav>
-        <section class="summary">
+        <div v-if="section !== 'days' || !localOnly" class="summary" :class="{ 'day-sync': section === 'days' }">
           <div v-if="section === 'weight'">
             <h1>Body weight</h1>
             <p v-if="latest" class="latest">{{ formatWeight(latest.grams) }}</p>
             <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
-            <p v-else class="muted">Log your first weight measurement.</p>
           </div>
-          <h1 v-else>{{ sections[section] }}</h1>
+          <h1 v-else-if="section !== 'days'">{{ section === 'settings' ? 'Settings' : sections[section] }}</h1>
           <div v-if="!localOnly && section !== 'settings'" class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
@@ -558,9 +557,10 @@ onUnmounted(() => {
             <button v-if="phase === 'reauth'" type="button" class="quiet" :disabled="busy || syncing" @click="lock">Sign in again</button>
             <button v-else type="button" class="quiet" :disabled="busy || syncing" @click="sync(true)">Sync now</button>
           </div>
-        </section>
+        </div>
 
         <section v-if="section === 'settings'" class="card settings" aria-label="Settings">
+          <ThemeToggle />
           <fieldset class="unit-options" :disabled="savingUnits">
             <legend>Units</legend>
             <label v-for="option in unitOptions" :key="option.value">
@@ -581,9 +581,9 @@ onUnmounted(() => {
             :save-day="saveDay" :save-exercise="saveTraining" :save-workout="saveWorkout" :use-server="useDayServer" @exercises="selectSection('training')" />
         </KeepAlive>
 
-        <div v-if="section === 'weight'" class="dashboard">
+        <div v-if="section === 'weight' || section === 'settings' && previousSection === 'weight'" v-show="section === 'weight'" class="dashboard">
           <section class="card editor" aria-labelledby="editor-heading">
-            <h2 id="editor-heading">{{ editing?.conflict ? 'Resolve conflict' : editing ? 'Edit measurement' : 'Log weight' }}</h2>
+            <h2 id="editor-heading">{{ editing?.conflict ? 'Resolve conflict' : editing ? 'Edit measurement' : sorted.length ? 'Log weight' : 'Log your first measurement' }}</h2>
             <form @submit.prevent="saveWeight">
               <label for="weight">Weight in {{ weightUnit }}</label>
               <input id="weight" v-model="weight" inputmode="decimal" :placeholder="unitSystem === 'metric' ? 'e.g. 72.5' : 'e.g. 160'"
@@ -592,14 +592,15 @@ onUnmounted(() => {
               <button :disabled="busy">{{ editing?.conflict ? 'Save as new version' : 'Save measurement' }}</button>
               <button v-if="editing" type="button" class="quiet" @click="resetForm">Cancel</button>
             </form>
+            <ConfirmDelete v-if="editing && (editing.local || editing.conflict && editing.remote)" :key="editing.id + editing.stamp" label="Delete measurement"
+              question="Delete this measurement?" :disabled="busy" @confirm="remove(editing)" />
           </section>
 
-          <ProgressChart title="Weight chart" subject="Body weight" :series="weightSeries" />
+          <ProgressChart v-if="measurements.length" title="Weight trend" subject="Body weight" :series="weightSeries" />
 
-          <section class="card history" aria-labelledby="history-heading">
+          <section v-if="sorted.length" class="card history" aria-labelledby="history-heading">
             <HistoryList :items="sorted" label="Weight measurements">
               <template #heading><h2 id="history-heading">History</h2></template>
-              <template #empty><p class="muted">Your measurements will appear here.</p></template>
               <template #default="{ items }">
                 <ul class="entries">
                   <li v-for="row in items" :key="row.id" :class="{ conflict: row.conflict }">
@@ -612,8 +613,6 @@ onUnmounted(() => {
                     </div>
                     <div class="row-actions">
                       <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Review or edit versions' : 'Edit' }}</button>
-                      <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete"
-                        question="Delete this measurement?" :disabled="busy" @confirm="remove(row)" />
                       <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Use server version</button>
                     </div>
                   </li>

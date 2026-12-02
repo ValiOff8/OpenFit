@@ -33,11 +33,10 @@ watch(completed, list => {
 </script>
 
 <template>
-  <section class="card day-history" aria-labelledby="completed-exercises-heading">
-    <h2 id="completed-exercises-heading">Completed exercises</h2>
-    <p v-if="!completed.length" class="muted">Your completed exercises will appear here after saving a workout.</p>
+  <details class="day-history" aria-label="Completed exercises">
+    <summary>Exercise history</summary>
+    <p v-if="!completed.length" class="muted">No workouts yet.</p>
     <template v-else>
-      <p class="muted">All saved workouts for the exercises in this training day.</p>
       <ul class="completed-exercises">
         <li v-for="exercise in completed" :key="exercise.id">
           <div class="completed-exercise-header">
@@ -55,7 +54,7 @@ watch(completed, list => {
                 :class="{ 'training-conflict': row.conflict }">
                 <div class="training-entry-header">
                   <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
-                  <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Training.</p>
+                  <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Exercises.</p>
                   <p v-else-if="row.pending" class="entry-status pending">Pending</p>
                   <p v-else-if="!localOnly" class="entry-status">Up to date</p>
                 </div>
@@ -66,5 +65,5 @@ watch(completed, list => {
         </li>
       </ul>
     </template>
-  </section>
+  </details>
 </template>

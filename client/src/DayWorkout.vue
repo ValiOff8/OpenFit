@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onDeactivated, ref, shallowReactive, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
 import { entryTime, toDateInput } from './format';
 import SetFields from './SetFields.vue';
@@ -36,12 +36,16 @@ const pending = ref(false);
 const saving = ref(false);
 const starting = ref(false);
 const busy = computed(() => props.busy || starting.value);
+const lastSaved = shallowReactive(new Map<string, SavedWorkout>());
 const drafts = computed(() => entries.value.map(({ id, workoutId, name, sets }) => ({
-  id, workoutId, name, sets: sets.filter(set => set.weight || set.reps).map(set => ({ id: set.id, value: parseSets([set])?.[0] })),
+  id, workoutId, name,
+  sets: sets.filter(set => set.weight || set.reps || lastSaved.get(workoutId)?.sets.has(set.id))
+    .map(set => ({ id: set.id, value: parseSets([set])?.[0] })),
 })));
 const hasWorkout = computed(() => savedCount.value > 0 || drafts.value.some(entry => entry.sets.length > 0));
 const incomplete = computed(() => drafts.value.find(entry => entry.sets.some(set => !set.value)));
-const lastSaved = new Map<string, SavedWorkout>();
+const noSavedSets: ReadonlyMap<string, TrainingSet> = new Map();
+const optionsOpen = ref(false);
 let timer: number | undefined;
 let writing: Promise<boolean> | undefined;
 
@@ -53,6 +57,7 @@ function reset() {
   startedAt.value = undefined;
   entries.value = props.exercises.map(makeDraft);
   selected.value = '';
+  optionsOpen.value = false;
   lastSaved.clear();
   savedCount.value = 0;
   error.value = '';
@@ -147,41 +152,42 @@ function savePending() {
 }
 onDeactivated(savePending);
 onBeforeUnmount(savePending);
-defineExpose({ flush });
+const workoutDate = computed(() => date.value?.slice(0, 10) || (startedAt.value && toDateInput(startedAt.value).slice(0, 10)));
+defineExpose({ flush, workoutDate });
 </script>
 
 <template>
   <form class="card day-workout" @submit.prevent="flush">
-    <div v-if="active" class="day-workout-controls">
-      <div class="exercise-control">
-        <label for="day-workout-exercise">Select exercise</label>
-        <div class="day-exercise-picker">
-          <button v-if="entries.length > 1" type="button" class="quiet" aria-label="Previous exercise"
-            :disabled="busy || activeIndex === 0" @click="moveExercise(-1)">‹</button>
-          <select id="day-workout-exercise" :value="active.id" :disabled="busy"
+    <section v-if="active" class="day-exercise" :aria-label="active.name">
+      <div class="exercise-heading">
+        <span class="muted">Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span>
+        <label v-if="entries.length > 1" class="exercise-switch disclosure">Change
+          <select id="day-workout-exercise" :value="active.id" :disabled="busy" aria-label="Select exercise"
             @change="selected = ($event.target as HTMLSelectElement).value">
             <option v-for="entry in entries" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
           </select>
-          <button v-if="entries.length > 1" type="button" class="quiet" aria-label="Next exercise"
-            :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">›</button>
-        </div>
+        </label>
       </div>
-      <EntryDate v-model="date" id="day-workout-date" label="Workout date and time" :busy="busy" :current-time="startedAt" />
-    </div>
-    <section v-if="active" class="day-exercise" :aria-label="active.name">
-      <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">Target · {{ target }}</p>
-      <SetFields :key="active.id" v-model="active.sets" :busy="busy" />
-      <button v-if="hasWorkout" type="button" :disabled="busy" @click="newWorkout">New workout</button>
+      <h2>{{ active.name }}</h2>
+      <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">{{ target }}</p>
+      <SetFields :key="active.workoutId" v-model="active.sets" :busy="busy" :saved="lastSaved.get(active.workoutId)?.sets ?? noSavedSets"
+        :saving="pending || saving" :failed="!!error" />
+      <div v-if="entries.length > 1" class="exercise-steps">
+        <button type="button" class="quiet" aria-label="Previous exercise" :disabled="busy || activeIndex === 0" @click="moveExercise(-1)">‹ Previous</button>
+        <button type="button" class="quiet next-exercise" aria-label="Next exercise" :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">Next exercise ›</button>
+      </div>
     </section>
     <p v-else class="muted">No exercises are available for this training day.</p>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <p v-if="incomplete && !pending && !saving" class="muted workout-save-status">
       {{ incomplete.name }} needs 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps in each set.
     </p>
-    <p v-if="active" class="muted workout-save-status" role="status">
-      <template v-if="pending || saving">Saving workout…</template>
-      <template v-else-if="!error && savedCount">Autosaved for {{ savedCount }} {{ savedCount === 1 ? 'exercise' : 'exercises' }}.</template>
-      <template v-else-if="!error">Complete sets save automatically.</template>
-    </p>
+    <div v-if="active" class="workout-options">
+      <button class="quiet disclosure" type="button" :aria-expanded="optionsOpen" aria-controls="workout-options" @click="optionsOpen = !optionsOpen">Workout options</button>
+      <div v-show="optionsOpen" id="workout-options" class="workout-option-fields">
+        <EntryDate v-model="date" id="day-workout-date" label="Workout date and time" :busy="busy" :current-time="startedAt" />
+        <button v-if="hasWorkout" type="button" class="quiet" :disabled="busy" @click="newWorkout">New workout</button>
+      </div>
+    </div>
   </form>
 </template>

@@ -241,19 +241,24 @@ watch([model, selection, theme], draw, { flush: 'post' });
   <section class="card chart-card" :aria-labelledby="headingId">
     <div class="chart-heading">
       <h2 :id="headingId">{{ heading }}</h2>
-      <div v-if="count" class="chart-buttons" role="group" aria-label="Date range ending at the latest entry">
+      <div v-if="count" class="chart-buttons range-buttons" role="group" aria-label="Date range ending at the latest entry">
         <button v-for="period in periods" :key="period" type="button" class="quiet"
           :aria-pressed="days === period" @click="choosePeriod(period)">
           {{ periodLabel(period) }}
         </button>
       </div>
+      <select v-if="count" v-model.number="days" class="range-select" aria-label="Date range" @change="selection = undefined">
+        <option v-for="period in periods" :key="period" :value="period">{{ periodLabel(period) }}</option>
+      </select>
     </div>
+    <p v-if="change !== undefined" class="chart-change" aria-live="polite">
+      <strong>{{ valueLabel(change, true) }}</strong>Change in range
+    </p>
     <div v-if="count" class="chart-tools">
       <div class="chart-buttons" role="group" aria-label="Chart metric">
         <button v-for="(item, index) in series" :key="item.label" type="button" class="quiet"
           :aria-pressed="metricIndex === index" @click="chooseMetric(index)">{{ item.label }}</button>
       </div>
-      <button type="button" class="quiet" :disabled="exporting" @click="exportPng">Export PNG</button>
     </div>
     <p v-if="count && exportFailed" class="notice error" role="alert">Could not export the chart. Please try again.</p>
     <p v-if="!count" class="chart-empty muted">{{ emptyMessage }}</p>
@@ -266,8 +271,8 @@ watch([model, selection, theme], draw, { flush: 'post' });
       <figcaption class="chart-caption" aria-live="polite">
         <span v-if="active"><strong>{{ valueLabel(active.value) }}</strong> · {{ dateTime.format(active.time) }}</span>
         <span v-else>{{ countLabel }}</span>
-        <span v-if="change !== undefined" class="chart-change">Change in range <strong>{{ valueLabel(change, true) }}</strong></span>
         <span v-if="hasPending" class="chart-legend">Not synced yet</span>
+        <button type="button" class="quiet" :disabled="exporting" @click="exportPng">Export PNG</button>
       </figcaption>
     </figure>
   </section>

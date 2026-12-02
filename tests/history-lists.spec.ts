@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator } from '@playwright/test';
-import { createDay, dayHistory, goToDays } from './day-ui';
+import { createDay, dayHistory, goToDays, showHistory } from './day-ui';
 import { addExercise, addTraining, goToTraining, history } from './training-ui';
 import { register, save } from './weight-ui';
 
@@ -60,6 +60,7 @@ test('training and training day histories reveal older workouts on mobile', asyn
 
   await goToDays(page);
   await createDay(page, 'Legday', ['Squat']);
+  await showHistory(page);
   await page.getByRole('button', { name: 'History for Squat' }).click();
   await checkHistory(dayHistory(page, 'Squat'), 'Workouts', '60 kg');
 });

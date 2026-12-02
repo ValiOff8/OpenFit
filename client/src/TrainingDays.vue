@@ -64,6 +64,9 @@ const members = computed(() => (currentDay.value?.exerciseIds ?? []).flatMap((id
   return exercise ? [dayExercise(exercise, targetSession.value, currentDay.value?.targets?.[index])] : [];
 }));
 const showTargets = computed(() => !!targetSession.value || members.value.some(exercise => exercise.override));
+const planOpen = ref(false);
+const showPlan = computed(() => planOpen.value || !currentDay.value);
+const planToggle = useTemplateRef<HTMLButtonElement>('planToggle');
 const workoutKey = computed(() => plan.value ? [plan.value.id, sessionId.value, date.value].join('/') : active.value?.row.id);
 type DayForm = Pick<TrainingDay, 'name' | 'exerciseIds' | 'template'> & { id: string; stamp?: string; fields: Record<string, TargetDraft> };
 const form = ref<DayForm>();
@@ -85,6 +88,7 @@ async function selectDay(event: Event) {
   const id = field.value;
   field.value = plan.value ? sessionId.value : selected.value;
   if (!await flushWorkout()) return;
+  planOpen.value = true;
   if (plan.value) dayOverride.value = id;
   else selected.value = id;
 }
@@ -97,14 +101,22 @@ async function changePlan(event: Event, changeStart = false) {
   if (!start || !await flushWorkout()) return;
   const startDates = { ...props.planPreferences.startDates };
   if (id) startDates[id] = start;
-  await props.savePlanPreferences({ activeId: id, startDates });
+  if (await props.savePlanPreferences({ activeId: id, startDates })) planOpen.value = true;
 }
 
 async function changeDate(event: Event) {
   const field = event.target as HTMLInputElement;
   const value = field.value;
   field.value = date.value;
-  if (await flushWorkout()) date.value = value;
+  if (await flushWorkout()) {
+    planOpen.value = true;
+    date.value = value;
+  }
+}
+
+function closePlan() {
+  planOpen.value = false;
+  void nextTick(() => planToggle.value?.focus());
 }
 
 function updateToday() {
@@ -194,6 +206,7 @@ async function save() {
   if (await props.saveDay(draft.id, day, draft.stamp)) {
     selected.value = draft.id;
     form.value = undefined;
+    planOpen.value = false;
   }
 }
 function describe(day: TrainingDay | null) {
@@ -211,7 +224,14 @@ async function remove() {
 
 <template>
   <section class="training-days">
-    <div class="card exercise-card">
+    <div class="day-context">
+      <div>
+        <p v-if="currentDay && !form" class="muted">{{ shortDate.format(new Date(plan?.schedule ? date : workout?.workoutDate || today)) }}<template v-if="plan"> · {{ plan.name }}</template></p>
+        <h1>{{ !form && currentDay ? currentDay.name : 'Training days' }}</h1>
+      </div>
+      <button v-if="currentDay && !form" ref="planToggle" class="quiet disclosure" type="button" :aria-expanded="showPlan" aria-controls="plan-details" @click="planOpen = !planOpen">{{ plan?.schedule ? 'Plan & date' : 'Day details' }}</button>
+    </div>
+    <div v-show="form || showPlan" id="plan-details" class="card exercise-card">
       <template v-if="!form">
         <div class="plan-controls">
           <div class="exercise-control">
@@ -259,11 +279,12 @@ async function remove() {
           </div>
         </div>
         <PlanTargets v-if="currentDay && showTargets" :key="targetSession?.name ?? active?.row.id" :session="targetSession" :exercises="members" />
+        <button v-if="currentDay" class="quiet" type="button" @click="closePlan">Done</button>
       </template>
       <form v-else v-show="!creatingExercise" class="day-form" @submit.prevent="save">
         <h2>{{ form.stamp ? 'Edit training day' : form.template ? 'Customize training day' : 'New training day' }}</h2>
         <label for="day-name">Training day name</label>
-        <input id="day-name" v-model="form.name" placeholder="e.g. Legday" :maxlength="maxExerciseName" :disabled="busy" required>
+        <input id="day-name" v-model="form.name" placeholder="e.g. Lower body" :maxlength="maxExerciseName" :disabled="busy" required>
         <div class="exercise-heading day-exercise-heading">
           <h3>Exercises</h3>
           <button class="quiet" type="button" :disabled="busy || form.exerciseIds.length >= maxDayExercises"
@@ -295,15 +316,15 @@ async function remove() {
         <h2>New exercise</h2>
         <ExerciseForm :busy="busy" @save="addCustomExercise" @cancel="creatingExercise = false" />
       </template>
-      <div v-if="active?.row.conflict && !form" class="exercise-conflict">
-        <strong>Training day conflict</strong>
-        <p>Local: {{ describe(active.row.local) }}</p>
-        <p>Server: {{ describe(active.row.remote) }}</p>
-        <button type="button" class="quiet" :disabled="busy" @click="useServer(active.row)">Use server version</button>
-        <button type="button" class="quiet" :disabled="busy" @click="saveDay(active.row.id, active.row.local, active.row.stamp)">Keep local version</button>
-      </div>
-      <p v-else-if="active?.row.pending && !form" class="exercise-pending entry-status pending">Training day pending</p>
     </div>
+    <div v-if="active?.row.conflict && !form" class="exercise-conflict">
+      <strong>Training day conflict</strong>
+      <p>Local: {{ describe(active.row.local) }}</p>
+      <p>Server: {{ describe(active.row.remote) }}</p>
+      <button type="button" class="quiet" :disabled="busy" @click="useServer(active.row)">Use server version</button>
+      <button type="button" class="quiet" :disabled="busy" @click="saveDay(active.row.id, active.row.local, active.row.stamp)">Keep local version</button>
+    </div>
+    <p v-else-if="active?.row.pending && !form" class="exercise-pending entry-status pending">Training day pending</p>
     <KeepAlive>
       <DayWorkout v-if="currentDay" v-show="!form" :key="workoutKey" ref="workout"
         :training-date="plan?.schedule ? date : undefined" :exercises="members" :busy="busy" :save="saveWorkout" />

@@ -1,0 +1,20 @@
+<script setup lang="ts">
+import type { SetDraft } from './training';
+import { convertWeightInput, unitSystem, weightUnit } from './units';
+
+const props = defineProps<{ set: SetDraft }>();
+function updateWeight(event: Event) {
+  props.set.weight = (event.target as HTMLInputElement).value;
+  props.set.weightSystem = unitSystem.value;
+}
+</script>
+
+<template>
+  <label class="set-input"><span>Weight in {{ weightUnit }}</span>
+    <input :value="convertWeightInput(set.weight, set.weightSystem)" inputmode="decimal"
+      :maxlength="unitSystem === 'metric' ? 7 : 8" @input="updateWeight">
+  </label>
+  <label class="set-input"><span>Reps</span>
+    <input v-model="set.reps" inputmode="numeric" maxlength="4">
+  </label>
+</template>

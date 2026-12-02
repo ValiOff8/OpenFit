@@ -15,7 +15,7 @@ const search = useTemplateRef<HTMLInputElement>('search');
 const query = ref('');
 const groupFilter = ref('');
 const selectedOnly = ref(false);
-const custom = { key: 'custom', label: 'Unassigned', german: 'Eigene Übungen ohne Muskelgruppe' };
+const custom = { key: 'custom', label: 'Unassigned', alias: 'my exercises' };
 const groups = [custom, ...muscleGroups];
 const groupByKey = new Map(groups.map(group => [group.key, group]));
 const selected = computed(() => new Set(props.selectedIds));
@@ -26,16 +26,21 @@ const ordered = computed(() => {
 const hasPersonal = computed(() => props.exercises.some(exercise => !catalogById.has(exercise.id)));
 
 function fold(text: string) {
-  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss')
-    .replace(/([aou])e/g, '$1').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 const terms = computed(() => fold(query.value).split(' ').filter(Boolean));
+const highlight = computed(() => {
+  if (!terms.value.length) return;
+  const patterns = [...new Set(terms.value)].sort((a, b) => b.length - a.length)
+    .map(term => Array.from(term).join('[\\s-]*'));
+  return new RegExp('(' + patterns.join('|') + ')', 'iu');
+});
+function nameParts(name: string) { return highlight.value ? name.split(highlight.value) : [name]; }
 const filtered = computed(() => !!(terms.value.length || groupFilter.value || selectedOnly.value));
 const index = computed(() => [...props.exercises].sort(compareExercises).map(exercise => {
   const group = groupByKey.get(exercise.muscleGroup ?? '') ?? custom;
   const name = fold(exercise.name);
-  const german = fold(exercise.germanName ?? '');
-  const text = [name, name.replaceAll(' ', ''), german, german.replaceAll(' ', ''), fold(group.label + ' ' + group.german)].join(' ');
+  const text = [name, name.replaceAll(' ', ''), fold(group.label + ' ' + group.key + ' ' + (group.alias ?? ''))].join(' ');
   return { exercise, group, text };
 }));
 const results = computed(() => {
@@ -77,7 +82,7 @@ defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
     <div class="browser-filters">
       <div>
         <label :for="id + '-search'">Search exercises</label>
-        <input :id="id + '-search'" ref="search" v-model="query" type="search" placeholder="English or German name" autocomplete="off"
+        <input :id="id + '-search'" ref="search" v-model="query" type="search" placeholder="Name or muscle group" maxlength="160" autocomplete="off"
           @input="selectedOnly = false" @keydown.enter.prevent>
       </div>
       <div>
@@ -107,17 +112,15 @@ defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
         </h3>
         <ul v-if="filtered || group.key === custom.key">
           <li v-for="(exercise, index) in group.exercises" :key="exercise.id" :class="{ 'ordered-exercise': selectedOnly }">
-            <label v-if="multiple" class="browser-option">
-              <input type="checkbox" :aria-label="exerciseOptionLabel(exercise)" :checked="selected.has(exercise.id)"
+            <component :is="multiple ? 'label' : 'button'" class="browser-option"
+              :type="multiple ? undefined : 'button'" :disabled="multiple ? undefined : busy"
+              :aria-label="multiple ? undefined : exerciseOptionLabel(exercise)" :aria-pressed="multiple ? undefined : selected.has(exercise.id)"
+              @click="!multiple && emit('choose', exercise.id)">
+              <input v-if="multiple" type="checkbox" :aria-label="exerciseOptionLabel(exercise)" :checked="selected.has(exercise.id)"
                 :disabled="busy || !selected.has(exercise.id) && selected.size >= maxDayExercises" @change="emit('choose', exercise.id)">
-              <span>{{ exercise.name }}<small v-if="terms.length && exercise.germanName && exercise.germanName !== exercise.name" lang="de">{{ exercise.germanName }}</small></span>
+              <span><template v-for="(part, n) in nameParts(exercise.name)" :key="n"><mark v-if="n % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
               <small v-if="!catalogById.has(exercise.id)" class="custom-label">Custom</small>
-            </label>
-            <button v-else type="button" class="quiet browser-option" :disabled="busy"
-              :aria-pressed="selected.has(exercise.id)" @click="emit('choose', exercise.id)">
-              <span>{{ exercise.name }}<small v-if="terms.length && exercise.germanName && exercise.germanName !== exercise.name" lang="de">{{ exercise.germanName }}</small></span>
-              <small v-if="!catalogById.has(exercise.id)" class="custom-label">Custom</small>
-            </button>
+            </component>
             <template v-if="selectedOnly">
               <button type="button" class="quiet" :disabled="busy || index === 0" :aria-label="'Move ' + exercise.name + ' up'" @click="emit('move', exercise.id, -1)">↑</button>
               <button type="button" class="quiet" :disabled="busy || index === group.exercises.length - 1" :aria-label="'Move ' + exercise.name + ' down'" @click="emit('move', exercise.id, 1)">↓</button>

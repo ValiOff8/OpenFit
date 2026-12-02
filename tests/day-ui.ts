@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-export const completedExercises = (page: Page) => page.getByRole('region', { name: 'Completed exercises' });
+export const completedExercises = (page: Page) => page.locator('details.day-history');
 export const dayHistory = (page: Page, exercise: string) => page.getByRole('region', { name: 'History for ' + exercise });
 export const dayExercisePicker = (page: Page) => page.getByLabel('Select exercise', { exact: true });
 
@@ -8,20 +8,49 @@ export async function goToDays(page: Page) {
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training days' }).click();
 }
 
+export async function showPlan(page: Page) {
+  const toggle = page.locator('button[aria-controls="plan-details"][aria-expanded="false"]');
+  if (await toggle.isVisible()) await toggle.click();
+}
+
+export async function editDay(page: Page) {
+  await showPlan(page);
+  await page.getByRole('button', { name: 'Edit day' }).click();
+}
+
+export async function showHistory(page: Page) {
+  const closed = page.locator('details.day-history:not([open]) > summary');
+  if (await closed.isVisible()) await closed.click();
+}
+
+export async function newWorkout(page: Page) {
+  const closed = page.getByRole('button', { name: 'Workout options', expanded: false });
+  if (await closed.isVisible()) await closed.click();
+  await page.getByRole('button', { name: 'New workout' }).click();
+}
+
 export async function createDay(page: Page, name: string, exercises: string[]) {
+  await showPlan(page);
   await page.getByRole('button', { name: 'New training day' }).click();
   await page.getByLabel('Training day name').fill(name);
   for (const exercise of exercises) await page.getByRole('checkbox', { name: exercise, exact: true }).check();
   await page.getByRole('button', { name: 'Save training day' }).click();
-  await expect(page.getByLabel('Select training day').locator('option:checked')).toHaveText(name);
+  await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
 }
 
 export async function enterSets(page: Page, exercise: string, sets: [string, string][]) {
-  await dayExercisePicker(page).selectOption({ label: exercise });
+  const picker = dayExercisePicker(page);
   const editor = page.getByRole('region', { name: exercise, exact: true });
+  await expect(editor.or(picker).first()).toBeVisible({ timeout: 15_000 });
+  if (!await editor.isVisible()) await picker.selectOption({ label: exercise });
   for (const [index, [weight, reps]] of sets.entries()) {
-    const set = editor.getByRole('group', { name: 'Set ' + (index + 1), exact: true });
+    const number = index + 1;
+    const set = editor.getByRole('group', { name: 'Set ' + number, exact: true });
+    const edit = editor.getByRole('button', { name: 'Edit set ' + number, exact: true });
+    await expect(set.or(edit).first()).toBeVisible();
+    if (!await set.isVisible()) await edit.click();
     await set.getByLabel('Weight in kg').fill(weight);
     await set.getByLabel('Reps').fill(reps);
+    if (reps) await set.getByLabel('Reps').press('Enter');
   }
 }

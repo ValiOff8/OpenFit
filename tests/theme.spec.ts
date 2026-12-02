@@ -41,13 +41,19 @@ test('remembers both theme choices through offline reloads', async ({ context, p
 test('repaints an existing chart when the theme changes', async ({ page }) => {
   await register(page, 'fit-' + randomUUID().slice(0, 12));
   await save(page, '72.5');
-  const canvas = page.getByRole('region', { name: 'Weight chart' }).locator('canvas');
+  const canvas = page.getByRole('region', { name: 'Weight trend' }).locator('canvas');
   const plotColor = () => canvas.evaluate(element => (element as HTMLCanvasElement).getContext('2d')?.strokeStyle);
   await expect.poll(plotColor).toBe('#24487d');
 
   const toggle = page.getByRole('button', { name: 'Dark mode' });
+  const settings = page.getByRole('button', { name: 'Settings' });
+  const weight = page.getByRole('button', { name: 'Weight', exact: true });
+  await settings.click();
   await toggle.click();
+  await weight.click();
   await expect.poll(plotColor).toBe('#76aaff');
+  await settings.click();
   await toggle.click();
+  await weight.click();
   await expect.poll(plotColor).toBe('#24487d');
 });

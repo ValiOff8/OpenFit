@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { _android, expect, test, type Page } from '@playwright/test';
-import { row, save } from './weight-ui';
+import { deleteWeight, row, save } from './weight-ui';
 import { addExercise, addTraining, goToTraining, history } from './training-ui';
-import { createDay, enterSets, goToDays } from './day-ui';
+import { createDay, editDay, enterSets, goToDays, showPlan } from './day-ui';
 
 const packageName = 'org.openfit.offline';
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
@@ -24,14 +24,15 @@ async function recordEntries(page: Page) {
   await expect(row(page, '72.156 kg').getByText(/pending|up to date/i)).toHaveCount(0);
 
   await goToTraining(page);
-  await page.getByRole('searchbox', { name: 'Search exercises' }).fill('liegestuetz');
-  await expect(page.getByRole('button', { name: /^Push-Up\b/ })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search exercises' }).fill('pushup');
+  await expect(page.getByRole('button', { name: 'Push-Up', exact: true }).locator('mark')).toHaveText('Push-Up');
   await addExercise(page, 'Front squat');
   await goToDays(page);
   await createDay(page, 'Lower body', ['Front squat']);
   await enterSets(page, 'Front squat', [['60', '8']]);
-  await expect(page.getByText('Autosaved for 1 exercise.')).toBeVisible();
+  await expect(page.getByText('1 set saved on this device')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Settings' }).click();
   const theme = page.getByRole('button', { name: 'Dark mode' });
   await expect(theme).toBeEnabled();
   const nextTheme = await theme.getAttribute('aria-pressed') === 'true' ? 'false' : 'true';
@@ -43,7 +44,9 @@ async function recordEntries(page: Page) {
 
 async function expectEntries(page: Page, theme: string) {
   await expectTracking(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', theme);
+  await page.getByRole('button', { name: 'Weight', exact: true }).click();
   await expect(row(page, '72.156 kg')).toBeVisible();
   await goToTraining(page);
   await page.getByLabel('Select exercise').selectOption({ label: 'Front squat' });
@@ -72,7 +75,7 @@ test('offline bundle keeps a custom exercise separate from a catalog exercise wi
   await expect(history(page).getByRole('article')).toHaveCount(0);
   await goToDays(page);
   await createDay(page, 'Push-up variations', ['Push-Up · Custom']);
-  await page.getByRole('button', { name: 'Edit day' }).click();
+  await editDay(page);
   await search.fill('pushup');
   await page.getByRole('checkbox', { name: 'Push-Up', exact: true }).check();
   await page.getByRole('button', { name: 'Save training day' }).click();
@@ -91,7 +94,7 @@ test('a personal day without targets can gain, validate and clear individual tar
   for (const name of ['Bench demo', 'Row demo']) await addExercise(page, name);
   await goToDays(page);
   await createDay(page, 'My day', ['Bench demo', 'Row demo']);
-  await page.getByRole('button', { name: 'Edit day' }).click();
+  await editDay(page);
   const editor = page.getByRole('group', { name: 'Exercise targets' });
   const exercise = editor.getByLabel('Targets for');
   const sets = editor.getByLabel('Sets', { exact: true });
@@ -122,18 +125,18 @@ test('a personal day without targets can gain, validate and clear individual tar
   const lines = page.locator('.plan-targets li');
   await expect(lines.first()).toContainText('4 × 8 reps · 90 s rest');
   await expect(lines.last()).toContainText('30 s rest');
-  await page.getByRole('button', { name: 'Edit day' }).click();
+  await editDay(page);
   await sets.fill('9');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(lines.first()).toContainText('4 × 8 reps · 90 s rest');
-  await page.getByRole('button', { name: 'Edit day' }).click();
+  await editDay(page);
   await sets.fill('');
   await reps.fill('');
   await rest.fill('');
   await page.getByRole('checkbox', { name: 'Row demo' }).uncheck();
   await save.click();
   await expect(page.locator('.plan-targets')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Edit day' }).click();
+  await editDay(page);
   await page.getByRole('checkbox', { name: 'Row demo' }).check();
   await exercise.selectOption({ label: 'Row demo' });
   await expect(rest).toBeEmpty();
@@ -156,15 +159,17 @@ test('edited plan targets preserve round, time and distance prescriptions', asyn
   await save.click();
   await expect(lines.first()).toContainText('18 / 12 / 6 reps · 45 s rest · Women 65 lb');
   await expect(lines.last()).toContainText('21 / 15 / 9 reps');
-  await page.getByRole('button', { name: 'Edit day' }).click();
+  await editDay(page);
   await reps.fill('');
   await save.click();
   await expect(lines.first()).toContainText('21 / 15 / 9 reps · 45 s rest');
+  await showPlan(page);
   await plan.selectOption('helen');
   await change.click();
   await reps.fill('4');
   await save.click();
   await expect(lines.first()).toContainText('4 reps · 400 m');
+  await showPlan(page);
   await plan.selectOption('cf-foundations');
   await page.getByLabel('Select training day').selectOption('cf-start-emom');
   await change.click();
@@ -203,7 +208,7 @@ test('offline plan selection follows alternating weeks, rolling rest days and be
   await expect(day).toHaveValue('cf-gymnastics');
   await date.fill('2026-04-03');
   await expect(day).toHaveValue('cf-row-base');
-  await expect(page.getByText('20 min', { exact: true })).toBeVisible();
+  await expect(page.locator('.plan-targets').getByText('20 min', { exact: true })).toBeVisible();
   await plan.selectOption('cf-foundations');
   await day.selectOption('cf-start-emom');
   await expect(page.getByLabel('Select exercise', { exact: true }).locator('option')).toHaveText(['Rowing Ergometer', 'Bodyweight Squat']);
@@ -211,9 +216,9 @@ test('offline plan selection follows alternating weeks, rolling rest days and be
   await plan.selectOption('helen');
   const variant = page.getByLabel('Benchmark version');
   await expect(variant).toHaveValue('helen-rx');
-  await expect(page.getByText('400 m', { exact: true })).toBeVisible();
+  await expect(page.locator('.plan-targets').getByText('400 m', { exact: true })).toBeVisible();
   await variant.selectOption('helen-beginner');
-  await expect(page.getByText('200 m', { exact: true })).toBeVisible();
+  await expect(page.locator('.plan-targets').getByText('200 m', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Select exercise', { exact: true }).locator('option')).toHaveText(['Running', 'Overhead Kettlebell Swing', 'Jumping Pull-Up']);
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -245,17 +250,16 @@ test('offline bundle records and reopens entries without an API', async ({ conte
   await page.reload();
   await expectEntries(page, theme);
 
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Body weight' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Weight' }).click();
   await row(page, '72.156 kg').getByRole('button', { name: 'Edit', exact: true }).click();
   await save(page, '72.2');
   await page.reload();
   await expect(row(page, '72.2 kg')).toBeVisible();
   await expect(row(page, '72.156 kg')).toHaveCount(0);
-  await row(page, '72.2 kg').getByRole('button', { name: 'Delete', exact: true }).click();
-  await row(page, '72.2 kg').getByRole('button', { name: 'Confirm deletion' }).click();
-  await expect(page.getByText('Your measurements will appear here.')).toBeVisible();
+  await deleteWeight(page, '72.2 kg');
+  await expect(page.getByRole('heading', { name: 'Log your first measurement' })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Your measurements will appear here.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Log your first measurement' })).toBeVisible();
   expect(unexpectedRequests).toEqual([]);
 });
 
@@ -271,7 +275,9 @@ test('exports the selected weight and training statistics as PNG files offline',
   await save(page, '71', '2026-03-22T10:00');
   await page.getByRole('button', { name: '30 days' }).click();
   await page.getByRole('button', { name: '7-day average' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Dark mode' }).click();
+  await page.getByRole('button', { name: 'Weight', exact: true }).click();
   await page.getByLabel(/7-day average over time/).press('ArrowLeft');
   await expect(page.getByText('73 kg', { exact: true })).toBeVisible();
 

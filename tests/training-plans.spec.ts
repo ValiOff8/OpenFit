@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { dayExercisePicker, goToDays } from './day-ui';
+import { dayExercisePicker, editDay, goToDays, showHistory, showPlan } from './day-ui';
 import { register, signIn } from './weight-ui';
 
 test('a scheduled day can be customized offline and reused after sync', async ({ browser, page }) => {
@@ -32,7 +32,7 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await page.getByRole('checkbox', { name: original[4], exact: true }).click();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(4);
   await page.getByRole('button', { name: 'Move ' + original[1] + ' up', exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Search exercises' }).fill('Rudern an Ringen');
+  await page.getByRole('searchbox', { name: 'Search exercises' }).fill('ring row');
   await page.getByRole('checkbox', { name: 'Ring Row', exact: true }).check();
   await editor.getByLabel('Targets for').selectOption({ label: 'Ring Row' });
   await expect(editor.getByLabel('Reps', { exact: true })).toBeEmpty();
@@ -48,15 +48,17 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await expect(targets.last()).toContainText('14 reps · 0 s rest');
   await dayExercisePicker(page).selectOption({ label: 'Ring Row' });
   const workout = page.getByRole('region', { name: 'Ring Row', exact: true });
-  await expect(workout.getByText('Target · 14 reps · 0 s rest')).toBeVisible();
+  await expect(workout.getByText('14 reps · 0 s rest')).toBeVisible();
   await expect(workout.getByLabel('Reps', { exact: true })).toBeEmpty();
-  await expect(page.getByText('Your completed exercises will appear here after saving a workout.')).toBeVisible();
+  await showHistory(page);
+  await expect(page.getByText('No workouts yet.')).toBeVisible();
   await expect(day.locator('option:checked')).toHaveText('My Thursday');
   await expect(page.getByText('Training day pending')).toBeVisible();
 
   await page.reload();
   await signIn(page, account);
   await goToDays(page);
+  await showPlan(page);
   await expect(plan).toHaveValue('bb-upper-lower');
   await date.fill('2026-03-26');
   await expect(dayExercisePicker(page).locator('option')).toHaveText(expected);
@@ -77,10 +79,11 @@ test('a scheduled day can be customized offline and reused after sync', async ({
     await expect(other.getByLabel('Select training day').locator('option:checked')).toHaveText('My Thursday');
     await expect(dayExercisePicker(other).locator('option')).toHaveText(expected);
     await expect(other.locator('.plan-targets li').last()).toContainText('14 reps · 0 s rest');
+    await showPlan(other);
     await other.getByLabel('Training plan', { exact: true }).selectOption('bb-upper-lower');
     await other.getByLabel('Training date', { exact: true }).fill('2026-04-02');
     await expect(other.getByLabel('Select training day').locator('option:checked')).toHaveText('My Thursday');
-    await other.getByRole('button', { name: 'Edit day' }).click();
+    await editDay(other);
     const synced = other.getByRole('group', { name: 'Exercise targets' });
     await synced.getByLabel('Targets for').selectOption({ label: original[0] });
     await expect(synced.getByLabel('Sets', { exact: true })).toHaveValue('4');

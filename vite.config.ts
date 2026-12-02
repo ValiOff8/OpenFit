@@ -20,7 +20,7 @@ function catalogUuid(key: string) {
 const exercises = [...exerciseCatalog.exercises, ...exerciseCatalog.planExercises];
 const exerciseIds = new Map(exercises.map(({ key }) => [key, catalogUuid(key)]));
 const exerciseChoices = exercises.map(({ key, name, muscleGroup }) => ({
-  id: exerciseIds.get(key)!, name: name.en, germanName: name.de, muscleGroup,
+  id: exerciseIds.get(key)!, name: name.en, muscleGroup,
 }));
 
 const defaults: Record<string, string> = trainingCatalog.exerciseDefaults;

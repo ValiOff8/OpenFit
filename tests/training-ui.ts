@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { backdate } from './entry-date-ui';
 
 export async function goToTraining(page: Page) {
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Exercises', exact: true }).click();
 }
 
 export async function addExercise(page: Page, name: string) {

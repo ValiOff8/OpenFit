@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { nextPassword, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
+import { deleteWeight, nextPassword, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 
 test('encrypted weight survives offline restart, upload retry, conflicts and recovery', async ({ browser }, testInfo) => {
   const name = 'fit-' + randomUUID().slice(0, 12);
@@ -90,8 +90,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await offlineDevice.setOffline(true);
     await row(phone, '74.3 kg').getByRole('button', { name: 'Edit' }).click();
     await save(phone, '75');
-    await row(web, '74.3 kg').getByRole('button', { name: 'Delete', exact: true }).click();
-    await row(web, '74.3 kg').getByRole('button', { name: 'Confirm deletion' }).click();
+    await deleteWeight(web, '74.3 kg');
     await expect(row(web, '74.3 kg')).toHaveCount(0);
     await expect(web.getByText('Synced', { exact: true })).toBeVisible();
     await offlineDevice.setOffline(false);
@@ -131,7 +130,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
 
     const otherName = 'fit-' + randomUUID().slice(0, 12);
     await register(outsider, otherName);
-    await expect(outsider.getByText('Your measurements will appear here.')).toBeVisible();
+    await expect(outsider.getByRole('heading', { name: 'Log your first measurement' })).toBeVisible();
     await expect(outsider.getByText('Synced', { exact: true })).toBeVisible();
     await outsider.getByRole('button', { name: 'Lock' }).click();
     await outsider.getByRole('button', { name: 'Recover account' }).click();
