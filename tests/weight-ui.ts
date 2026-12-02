@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { backdate } from './entry-date-ui';
 
 export const password = 'start-example-98271';
 export const nextPassword = 'second-example-98271';
@@ -26,7 +27,7 @@ export async function signIn(page: Page, name: string, pass = password, navigate
 
 export async function save(page: Page, kg: string, measuredAt = '2026-03-22T12:15') {
   await page.getByLabel('Weight in kg').fill(kg);
-  await page.getByLabel('Date and time').fill(measuredAt);
+  await backdate(page, measuredAt, 'Date and time');
   await page.getByRole('button', { name: 'Save measurement', exact: true }).click();
   await expect(page.getByLabel('Weight in kg')).toBeEmpty();
 }

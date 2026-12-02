@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { completedExercises, createDay, dayExercisePicker, dayHistory, enterSets, goToDays } from './day-ui';
+import { backdate } from './entry-date-ui';
 import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { pull, register, signIn } from './weight-ui';
 
@@ -19,7 +20,7 @@ test('a browser logs a whole training day offline and reuses the template after 
 
   await page.context().setOffline(true);
   await createDay(page, 'Legday', ['Squat', 'Calf raise', 'Lunge']);
-  await page.getByLabel('Workout date and time').fill('2026-03-19T10:00');
+  await backdate(page, '2026-03-19T10:00');
   await enterSets(page, 'Squat', [['60', '8'], ['65', '5']]);
   await enterSets(page, 'Calf raise', [['25', '']]);
   await dayExercisePicker(page).selectOption({ label: 'Lunge' });
@@ -67,7 +68,7 @@ test('a browser logs a whole training day offline and reuses the template after 
     await peer.getByLabel('Select training day').selectOption({ label: 'Short day' });
     await expect(dayExercisePicker(peer).locator('option')).toHaveText('Squat');
     await peer.getByLabel('Select training day').selectOption({ label: 'Legday' });
-    await peer.getByLabel('Workout date and time').fill('2026-03-27T12:15');
+    await backdate(peer, '2026-03-27T12:15');
     await enterSets(peer, 'Squat', [['70', '6']]);
     await expect(peer.getByText('Autosaved for 1 exercise.')).toBeVisible();
     await expect(peer.getByText('Synced', { exact: true })).toBeVisible();
@@ -98,6 +99,7 @@ test('a browser logs a whole training day offline and reuses the template after 
     await peer.getByRole('button', { name: 'Edit day' }).click();
     await peer.getByLabel('Training day name').fill('Legs');
     await peer.getByRole('button', { name: 'Save training day' }).click();
+    await expect(peer.getByLabel('Select training day').locator('option:checked')).toHaveText('Legs');
     await expect(peer.getByText('Synced', { exact: true })).toBeVisible();
     await page.context().setOffline(false);
     await expect(page.getByText('Training day conflict')).toBeVisible({ timeout: 15_000 });
@@ -135,7 +137,7 @@ test('day history preserves input, sorts workout dates and updates counts after 
   await expect(completedExercises(page).getByRole('heading', { name: 'Bench press' })).toHaveCount(0);
 
   // A backdated workout counts once, and saving leaves history closed and input ready.
-  await page.getByLabel('Workout date and time').fill('2026-03-19T10:00');
+  await backdate(page, '2026-03-19T10:00');
   await enterSets(page, 'Squat', [['60', '8']]);
   await expect(page.getByText('Autosaved for 1 exercise.')).toBeVisible();
   await page.getByRole('button', { name: 'New workout' }).click();
@@ -149,7 +151,7 @@ test('day history preserves input, sorts workout dates and updates counts after 
   await page.screenshot({ path: testInfo.outputPath('day-entry-mobile.png'), fullPage: true });
 
   // Reviewing history must leave a workout that is still being typed intact.
-  await page.getByLabel('Workout date and time').fill('2026-03-28T15:00');
+  await backdate(page, '2026-03-28T15:00');
   await enterSets(page, 'Squat', [['80', '']]);
   const toggle = page.getByRole('button', { name: 'History for Squat' });
   await toggle.press('Enter');

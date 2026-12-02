@@ -4,9 +4,10 @@ import { api, ApiError } from './api';
 import { credential, login, type Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { claimVault, Vault, type ViewRow } from './vault';
-import { dateTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
+import { dateTime, entryTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
 import { savingTheme, theme, themeSaveFailed, toggleTheme } from './theme';
 import ConfirmDelete from './ConfirmDelete.vue';
+import EntryDate from './EntryDate.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import { weeklyWeightAverage, type ChartSeries } from './progress';
@@ -37,7 +38,7 @@ const section = ref<'weight' | 'training' | 'days'>('weight');
 const trainingDaysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('trainingDaysPanel');
 const accountName = ref('');
 const weight = ref('');
-const date = ref('');
+const date = ref<string | null>(null);
 const editing = ref<ViewRow>();
 const changePassword = ref(false);
 const oldPassword = ref('');
@@ -83,7 +84,7 @@ function formatDate(value: Weight) { return dateTime.format(new Date(value.measu
 function resetForm() {
   editing.value = undefined;
   weight.value = '';
-  date.value = toDateInput(new Date().toISOString());
+  date.value = null;
 }
 function selectMode(value: Mode) {
   mode.value = value;
@@ -300,7 +301,8 @@ function edit(row: ViewRow) {
 function saveWeight() {
   void action(async () => {
     const grams = parseGrams(weight.value);
-    const measured = new Date(date.value);
+    const original = editing.value?.local ?? editing.value?.remote;
+    const measured = entryTime(date.value, original?.measuredAt);
     if (!Number.isInteger(grams) || grams < 100 || grams > 500_000 ||
         !Number.isFinite(measured.valueOf())) throw new Error('Enter a weight from 0.1 to 500 kg and a valid date and time.');
     await vault.value!.save(editing.value?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, editing.value?.stamp);
@@ -391,7 +393,6 @@ function saveWorkoutOnHide() {
 }
 let interval: number;
 onMounted(() => {
-  resetForm();
   window.addEventListener('online', online);
   window.addEventListener('offline', offline);
   window.addEventListener('openfit-offline-unavailable', offlineUnavailable);
@@ -496,8 +497,7 @@ onUnmounted(() => {
             <form @submit.prevent="saveWeight">
               <label for="weight">Weight in kg</label>
               <input id="weight" v-model="weight" inputmode="decimal" placeholder="e.g. 72.5" maxlength="7" :disabled="busy" required>
-              <label for="date">Date and time</label>
-              <input id="date" v-model="date" type="datetime-local" :disabled="busy" required>
+              <EntryDate v-model="date" id="date" label="Date and time" :busy="busy" :editing="!!editing" />
               <button :disabled="busy">{{ editing?.conflict ? 'Save as new version' : 'Save measurement' }}</button>
               <button v-if="editing" type="button" class="quiet" @click="resetForm">Cancel</button>
             </form>

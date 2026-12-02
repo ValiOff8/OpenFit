@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
+import EntryDate from './EntryDate.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import SetHistory from './SetHistory.vue';
 import SetFields from './SetFields.vue';
-import { dateTime, displayLocale, kgNumber, toDateInput } from './format';
+import { dateTime, displayLocale, entryTime, kgNumber, toDateInput } from './format';
 import type { ChartSeries } from './progress';
 import { blankSet, highestWeight, maxExerciseName, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
 import type { ViewRow } from './vault';
@@ -22,7 +23,7 @@ const exerciseForm = ref<'new' | 'rename'>();
 const exerciseName = ref('');
 const exerciseRevision = ref<{ id: string; stamp: string }>();
 const editing = ref<TrainingRow>();
-const trainingDate = ref(toDateInput(new Date().toISOString()));
+const trainingDate = ref<string | null>(null);
 const sets = ref<SetDraft[]>([]);
 const error = ref('');
 
@@ -60,7 +61,7 @@ const trainingSeries = computed<ChartSeries[]>(() => trainingMetrics.map(({ meas
 
 function resetEntry() {
   editing.value = undefined;
-  trainingDate.value = toDateInput(new Date().toISOString());
+  trainingDate.value = null;
   sets.value = [blankSet()];
 }
 function resetExercise() {
@@ -99,20 +100,22 @@ async function saveExercise() {
   }
 }
 
-function editEntry(row: TrainingRow) {
+async function editEntry(row: TrainingRow) {
   const session = getSession(source(row));
   if (!session) return;
   error.value = '';
   editing.value = row;
   trainingDate.value = toDateInput(session.measuredAt);
   sets.value = session.sets.map(set => ({ id: crypto.randomUUID(), kg: kgNumber.format(set.grams / 1000), reps: String(set.reps) }));
+  await nextTick();
   document.getElementById('training-date')?.focus();
 }
 
 async function saveEntry() {
   error.value = '';
   const exerciseId = active.value?.row.id;
-  const measured = new Date(trainingDate.value);
+  const original = editing.value ? getSession(source(editing.value)) : null;
+  const measured = entryTime(trainingDate.value, original?.measuredAt);
   const items = parseSets(sets.value);
   if (!exerciseId || !Number.isFinite(measured.valueOf()) || !items) {
     error.value = 'Enter a valid date and time, 0 to 500 kg and 1 to 1,000 reps per set.';
@@ -179,8 +182,7 @@ async function acceptServer(row: TrainingRow) {
       <section class="card editor" aria-labelledby="training-editor-heading">
         <h2 id="training-editor-heading">{{ editing?.conflict ? 'Resolve workout conflict' : editing ? 'Edit workout' : 'Log workout' }}</h2>
         <form @submit.prevent="saveEntry">
-          <label for="training-date">Workout date and time</label>
-          <input id="training-date" v-model="trainingDate" type="datetime-local" :disabled="busy" required>
+          <EntryDate v-model="trainingDate" id="training-date" label="Workout date and time" :busy="busy" :editing="!!editing" />
           <SetFields v-model="sets" :busy="busy" required />
           <button :disabled="busy">{{ editing?.conflict ? 'Save as new workout version' : 'Save workout' }}</button>
           <button v-if="editing" type="button" class="quiet" :disabled="busy" @click="resetEntry">Cancel</button>

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { backdate } from './entry-date-ui';
 
 export async function goToTraining(page: Page) {
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training', exact: true }).click();
@@ -24,7 +25,7 @@ export const history = (page: Page) => page.getByRole('region', { name: 'Set his
 export const trainingChart = (page: Page) => page.getByRole('region', { name: 'Heaviest set' });
 
 export async function addTraining(page: Page, date: string, sets: [string, string][]) {
-  await page.getByLabel('Workout date and time').fill(date);
+  await backdate(page, date);
   for (const [index, [weight, reps]] of sets.entries()) {
     if (index) await page.getByRole('button', { name: 'Add set' }).click();
     const fields = setFields(page, index + 1);

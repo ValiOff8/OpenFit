@@ -107,6 +107,8 @@ input, select { width: 100%; min-width: 0; min-height: 45px; border-radius: 8px;
 :root[data-theme="dark"] input::placeholder { color: var(--muted); }
 input + label { margin-top: 7px; }
 form > button:first-of-type { margin-top: 8px; }
+.entry-date { display: grid; gap: 7px; min-width: 0; }
+.entry-date > button { justify-self: start; }
 .notice { padding: 12px 16px; border-radius: 9px; margin-top: 16px; background: var(--notice-bg); }
 .notice.error { background: var(--error-bg); color: var(--error-text); }
 .code { display: block; overflow-wrap: anywhere; padding: 13px; font: 15px ui-monospace, monospace; background: var(--code-bg); border-radius: 8px; user-select: all; }
@@ -194,7 +196,7 @@ form > button:first-of-type { margin-top: 8px; }
 .day-options label { min-height: 44px; display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
 .day-options input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--button-bg); }
 .day-workout { max-width: 640px; gap: 16px; }
-.day-workout-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.day-workout-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: start; gap: 12px; }
 .day-exercise-picker { display: flex; align-items: center; gap: 4px; }
 .day-exercise-picker button { flex: 0 0 44px; font-size: 22px; padding-block: 0; }
 .day-exercise-picker select { flex: 1 1 0; text-overflow: ellipsis; }

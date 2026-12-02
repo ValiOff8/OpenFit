@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
-import { toDateInput } from './format';
+import EntryDate from './EntryDate.vue';
+import { entryTime } from './format';
 import SetFields from './SetFields.vue';
 import { blankSet, parseSets, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
 import { WorkoutChangedError } from './vault';
@@ -14,7 +15,8 @@ const props = defineProps<{
   busy: boolean;
   save: (changes: WorkoutChange[]) => Promise<Record<string, string | null>>;
 }>();
-const date = ref('');
+const date = ref<string | null>(null);
+const startedAt = ref<string>();
 const entries = ref<ExerciseDraft[]>([]);
 const selected = ref('');
 const activeIndex = computed(() => Math.max(0, entries.value.findIndex(entry => entry.id === selected.value)));
@@ -38,7 +40,8 @@ let writing: Promise<boolean> | undefined;
 const makeDraft = (exercise: Exercise) => ({ ...exercise, workoutId: crypto.randomUUID(), sets: [blankSet()] });
 
 function reset() {
-  date.value = toDateInput(new Date().toISOString());
+  date.value = null;
+  startedAt.value = undefined;
   entries.value = props.exercises.map(makeDraft);
   selected.value = '';
   lastSaved.clear();
@@ -65,7 +68,8 @@ function moveExercise(offset: number) {
 async function persist() {
   error.value = '';
   workoutChanged.value = false;
-  const measured = new Date(date.value);
+  const automaticTime = startedAt.value ?? new Date().toISOString();
+  const measured = entryTime(date.value, automaticTime);
   if (!Number.isFinite(measured.valueOf())) {
     if (hasWorkout.value) error.value = 'Enter a valid workout date and time.';
     return !hasWorkout.value;
@@ -80,6 +84,7 @@ async function persist() {
       const value = set.value ?? previous?.sets.get(set.id);
       if (value) valid.set(set.id, value);
     }
+    if (valid.size) startedAt.value ??= automaticTime;
     const entry: TrainingEntry | null = valid.size ? { kind: 'session', exerciseId: id, measuredAt, sets: [...valid.values()] } : null;
     if (!entry && !previous) continue;
     const stamp = previous?.stamp ?? null;
@@ -140,10 +145,6 @@ defineExpose({ flush });
   <form class="card day-workout" @submit.prevent="flush">
     <div v-if="active" class="day-workout-controls">
       <div class="exercise-control">
-        <label for="day-workout-date">Workout date and time</label>
-        <input id="day-workout-date" v-model="date" type="datetime-local" :disabled="busy" required>
-      </div>
-      <div class="exercise-control">
         <label for="day-workout-exercise">Select exercise</label>
         <div class="day-exercise-picker">
           <button v-if="entries.length > 1" type="button" class="quiet" aria-label="Previous exercise"
@@ -156,6 +157,7 @@ defineExpose({ flush });
             :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">›</button>
         </div>
       </div>
+      <EntryDate v-model="date" id="day-workout-date" label="Workout date and time" :busy="busy" :current-time="startedAt" />
     </div>
     <section v-if="active" class="day-exercise" :aria-label="active.name">
       <SetFields :key="active.id" v-model="active.sets" :busy="busy" compact />

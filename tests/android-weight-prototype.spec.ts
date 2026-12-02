@@ -5,7 +5,8 @@ import { _android, expect, test as base, type Page } from '@playwright/test';
 import { password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
-import { createDay, dayExercisePicker, enterSets, goToDays } from './day-ui';
+import { createDay, dayExercisePicker, dayHistory, enterSets, goToDays } from './day-ui';
+import { backdate } from './entry-date-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
 const baselineApk = process.env.OPENFIT_TEST_BASELINE_APK;
@@ -124,8 +125,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
     const exercises = (await dayExercisePicker(phone).locator('option').allTextContents()).slice(0, 2);
     expect(exercises).toHaveLength(2);
     const sets: [string, string][][] = [[['62.5', '8'], ['67.5', '6']], [['105', '10']]];
-    const workoutTime = await phone.getByLabel('Workout date and time').evaluate(input =>
-      new Date((input as HTMLInputElement).value).toISOString());
+    let workoutTime: string | null;
     const pid = await emulator.shell('pidof ' + packageName);
     expect(pid).toMatch(/^\d+$/);
     async function workoutsFor(page: Page, name: string) {
@@ -161,6 +161,11 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
       await Promise.all([bridgeReply(0), syncNow.click()]);
       for (const [i, name] of exercises.entries()) await enterSets(phone, name, sets[i]);
       await expect(phone.getByText('Autosaved for 2 exercises.')).toBeVisible();
+      const firstExercise = exercises[0]!;
+      await phone.getByRole('button', { name: 'History for ' + firstExercise, exact: true }).click();
+      const saved = dayHistory(phone, firstExercise).getByRole('article').filter({ has: phone.getByText('Pending', { exact: true }) });
+      workoutTime = await saved.locator('time').getAttribute('datetime');
+      expect(workoutTime).toBeTruthy();
       await expect(phone.getByText('2 pending changes')).toBeVisible();
       await pull(web);
       for (const [i, name] of exercises.entries()) {
@@ -212,7 +217,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
   await goToDays(phone);
   await createDay(phone, 'Legday', ['Squat', 'Calf raise']);
-  await phone.getByLabel('Workout date and time').fill('2026-03-19T10:00');
+  await backdate(phone, '2026-03-19T10:00');
   await enterSets(phone, 'Squat', [['60', '8'], ['65', '6']]);
   await enterSets(phone, 'Calf raise', [['25', '12']]);
   await expect(phone.getByText('Autosaved for 2 exercises.')).toBeVisible();
@@ -236,7 +241,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
 
   await goToDays(web);
   await web.context().setOffline(true);
-  await web.getByLabel('Workout date and time').fill('2026-03-26T10:00');
+  await backdate(web, '2026-03-26T10:00');
   await enterSets(web, 'Squat', [['67.5', '7']]);
   await enterSets(web, 'Calf raise', [['27.5', '10']]);
   await expect(web.getByText('Autosaved for 2 exercises.')).toBeVisible();
