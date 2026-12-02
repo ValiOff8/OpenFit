@@ -4,15 +4,15 @@ import EntryDate from './EntryDate.vue';
 import { entryTime, toDateInput } from './format';
 import SetFields from './SetFields.vue';
 import { blankSet, maxSetGrams, parseSets, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
+import { blockTitle, type DayExercise } from './trainingPlans';
 import { weightInput, weightUnit } from './units';
 import { WorkoutChangedError } from './vault';
 
-type Exercise = { id: string; name: string };
-type ExerciseDraft = Exercise & { workoutId: string; sets: SetDraft[] };
+type ExerciseDraft = DayExercise & { workoutId: string; sets: SetDraft[] };
 type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: Map<string, TrainingSet> };
 
 const props = defineProps<{
-  exercises: Exercise[];
+  exercises: DayExercise[];
   trainingDate?: string;
   busy: boolean;
   save: (changes: WorkoutChange[]) => Promise<Record<string, string | null>>;
@@ -23,6 +23,12 @@ const entries = ref<ExerciseDraft[]>([]);
 const selected = ref('');
 const activeIndex = computed(() => Math.max(0, entries.value.findIndex(entry => entry.id === selected.value)));
 const active = computed(() => entries.value[activeIndex.value]);
+const activeTargets = computed(() => {
+  const exercise = props.exercises.find(item => item.id === active.value?.id) ?? active.value;
+  return exercise?.targets.map(({ block, text }) =>
+    [block && block.format !== 'sets' && blockTitle(block), text].filter(Boolean).join(' · ')
+  ) ?? [];
+});
 const error = ref('');
 const workoutChanged = ref(false);
 const savedCount = ref(0);
@@ -39,7 +45,7 @@ const lastSaved = new Map<string, SavedWorkout>();
 let timer: number | undefined;
 let writing: Promise<boolean> | undefined;
 
-const makeDraft = (exercise: Exercise) => ({ ...exercise, workoutId: crypto.randomUUID(), sets: [blankSet()] });
+const makeDraft = (exercise: DayExercise) => ({ ...exercise, workoutId: crypto.randomUUID(), sets: [blankSet()] });
 
 function reset() {
   const now = toDateInput(new Date().toISOString());
@@ -163,6 +169,7 @@ defineExpose({ flush });
       <EntryDate v-model="date" id="day-workout-date" label="Workout date and time" :busy="busy" :current-time="startedAt" />
     </div>
     <section v-if="active" class="day-exercise" :aria-label="active.name">
+      <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">Target · {{ target }}</p>
       <SetFields :key="active.id" v-model="active.sets" :busy="busy" />
       <button v-if="hasWorkout" type="button" :disabled="busy" @click="newWorkout">New workout</button>
     </section>

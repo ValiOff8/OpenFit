@@ -7,9 +7,10 @@ import ExerciseBrowser from './ExerciseBrowser.vue';
 import ExerciseForm from './ExerciseForm.vue';
 import PlanTargets from './PlanTargets.vue';
 import { catalogExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
+import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale } from './format';
-import { maxDayExercises, maxExerciseName, type Exercise, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
-import { localToday, nextTrainingDay, planCatalog, planGroups, sessionExercises, suggestedSession, type PlanPreferences } from './trainingPlans';
+import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
+import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, planGroups, sessionExercises, suggestedSession, type PlanPreferences } from './trainingPlans';
 import type { ViewRow } from './vault';
 
 const props = defineProps<{
@@ -58,9 +59,19 @@ const templateDay = computed<TrainingDay | undefined>(() => plan.value && sessio
 } : undefined);
 const currentDay = computed(() => active.value ? active.value.row.local : templateDay.value);
 const targetSession = computed(() => session.value ?? planCatalog.sessions[currentDay.value?.template?.sessionId ?? '']);
-const members = computed(() => (currentDay.value?.exerciseIds ?? []).flatMap(id => byId.value.get(id) ?? []));
+const members = computed(() => (currentDay.value?.exerciseIds ?? []).flatMap((id, index) => {
+  const exercise = byId.value.get(id);
+  return exercise ? [dayExercise(exercise, targetSession.value, currentDay.value?.targets?.[index])] : [];
+}));
+const showTargets = computed(() => !!targetSession.value || members.value.some(exercise => exercise.override));
 const workoutKey = computed(() => plan.value ? [plan.value.id, sessionId.value, date.value].join('/') : active.value?.row.id);
-const form = ref<(TrainingDay & { id: string; stamp?: string })>();
+type DayForm = Pick<TrainingDay, 'name' | 'exerciseIds' | 'template'> & { id: string; stamp?: string; fields: Record<string, TargetDraft> };
+const form = ref<DayForm>();
+const targetId = ref('');
+const editingTargets = computed(() => form.value?.fields[targetId.value]);
+function baseTargets(id: string, template?: TrainingDay['template']) {
+  return exerciseItems(template && planCatalog.sessions[template.sessionId], id)[0]?.item;
+}
 const creatingExercise = ref(false);
 const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const error = ref('');
@@ -117,11 +128,14 @@ function openForm(edit = false) {
   creatingExercise.value = false;
   const item = edit ? active.value : undefined;
   const day = edit ? item?.day ?? templateDay.value : undefined;
+  const fields: Record<string, TargetDraft> = {};
+  day?.exerciseIds.forEach((id, index) => { fields[id] = editTargets(baseTargets(id, day.template), day.targets?.[index]); });
   form.value = {
     id: item?.row.id ?? crypto.randomUUID(), stamp: item?.row.stamp,
     name: day?.name ?? '', exerciseIds: day?.exerciseIds.filter(id => byId.value.has(id)) ?? [],
-    template: day?.template,
+    template: day?.template, fields,
   };
+  targetId.value = form.value.exerciseIds[0] ?? '';
   if (day?.template) void nextTick(() => browser.value?.reviewSelection());
   error.value = '';
 }
@@ -137,15 +151,23 @@ function moveExercise(id: string, offset: number) {
 function toggleExercise(id: string) {
   const draft = form.value;
   if (!draft) return;
-  if (draft.exerciseIds.includes(id)) draft.exerciseIds = draft.exerciseIds.filter(selectedId => selectedId !== id);
-  else if (draft.exerciseIds.length < maxDayExercises) draft.exerciseIds.push(id);
+  if (draft.exerciseIds.includes(id)) {
+    draft.exerciseIds = draft.exerciseIds.filter(selectedId => selectedId !== id);
+    if (targetId.value === id) targetId.value = draft.exerciseIds[0] ?? '';
+  } else if (draft.exerciseIds.length < maxDayExercises) {
+    draft.fields[id] ??= editTargets(baseTargets(id, draft.template));
+    draft.exerciseIds.push(id);
+    targetId.value = id;
+  }
 }
 async function addCustomExercise(exercise: Exercise) {
   const draft = form.value;
   if (!draft || draft.exerciseIds.length >= maxDayExercises) return;
   const id = crypto.randomUUID();
   if (await props.saveExercise(id, exercise)) {
+    draft.fields[id] = editTargets();
     draft.exerciseIds.push(id);
+    targetId.value = id;
     creatingExercise.value = false;
     browser.value?.reviewSelection();
   }
@@ -158,13 +180,28 @@ async function save() {
     error.value = 'Enter a name and select between 1 and ' + maxDayExercises + ' exercises.';
     return;
   }
-  if (await props.saveDay(draft.id, { name, exerciseIds: [...draft.exerciseIds], template: draft.template }, draft.stamp)) {
+  const targets: (ExerciseTargets | null)[] = [];
+  for (const id of draft.exerciseIds) {
+    try { targets.push(parseTargets(draft.fields[id], baseTargets(id, draft.template))); }
+    catch (reason) {
+      targetId.value = id;
+      error.value = byId.value.get(id)?.name + ' · ' + (reason instanceof Error ? reason.message : 'Check the exercise targets.');
+      return;
+    }
+  }
+  const day: TrainingDay = { name, exerciseIds: [...draft.exerciseIds], template: draft.template };
+  if (targets.some(Boolean)) day.targets = targets;
+  if (await props.saveDay(draft.id, day, draft.stamp)) {
     selected.value = draft.id;
     form.value = undefined;
   }
 }
 function describe(day: TrainingDay | null) {
-  return day ? day.name + ' · ' + day.exerciseIds.map(id => byId.value.get(id)?.name ?? 'Unavailable exercise').join(', ') : 'Deleted';
+  return day ? day.name + ' · ' + day.exerciseIds.map((id, index) => {
+    const name = byId.value.get(id)?.name ?? 'Unavailable exercise';
+    const target = day.targets?.[index];
+    return target ? name + ' (' + itemTarget({ exerciseId: id }, target) + ')' : name;
+  }).join(', ') : 'Deleted';
 }
 async function remove() {
   const draft = form.value;
@@ -221,7 +258,7 @@ async function remove() {
             <button v-if="!plan && !active" type="button" class="quiet" :disabled="busy" @click="emit('exercises')">Manage exercises</button>
           </div>
         </div>
-        <PlanTargets v-if="targetSession && currentDay" :key="targetSession.name" :session="targetSession" :exercises="members" />
+        <PlanTargets v-if="currentDay && showTargets" :key="targetSession?.name ?? active?.row.id" :session="targetSession" :exercises="members" />
       </template>
       <form v-else v-show="!creatingExercise" class="day-form" @submit.prevent="save">
         <h2>{{ form.stamp ? 'Edit training day' : form.template ? 'Customize training day' : 'New training day' }}</h2>
@@ -233,6 +270,19 @@ async function remove() {
             @click="creatingExercise = true">New exercise</button>
         </div>
         <ExerciseBrowser ref="browser" multiple :exercises="exercises" :selected-ids="form.exerciseIds" :busy="busy" @choose="toggleExercise" @move="moveExercise" />
+        <fieldset v-if="editingTargets" class="target-editor" :disabled="busy">
+          <legend>Exercise targets</legend>
+          <label for="target-exercise">Targets for</label>
+          <select id="target-exercise" v-model="targetId">
+            <option v-for="id in form.exerciseIds" :key="id" :value="id">{{ byId.get(id)?.name }}</option>
+          </select>
+          <div class="target-fields">
+            <label>Sets<input v-model="editingTargets.sets" inputmode="numeric" placeholder="e.g. 3"></label>
+            <label>Reps<input v-model="editingTargets.reps" placeholder="8 or 8–12"></label>
+            <label>Rest (s)<input v-model="editingTargets.restSeconds" inputmode="numeric" placeholder="e.g. 90"></label>
+          </div>
+          <small v-if="form.template" class="muted">Clear a field to use the plan value.</small>
+        </fieldset>
         <p v-if="error" class="notice error" role="alert">{{ error }}</p>
         <div class="exercise-actions">
           <button :disabled="busy">Save training day</button>

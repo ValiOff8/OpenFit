@@ -180,6 +180,11 @@ form > button:first-of-type { margin-top: 8px; }
 .plan-targets li { padding-block: 4px; }
 .plan-targets small { display: block; color: var(--muted); }
 .plan-targets a { color: var(--accent); }
+.target-editor { display: grid; gap: 7px; min-width: 0; margin: 14px 0 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.target-editor legend { padding-inline: 5px; font-weight: 650; }
+.target-fields { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
+.target-fields label { display: grid; gap: 5px; min-width: 0; }
+.workout-target { margin: 6px 0 10px; color: var(--muted); font-size: 14px; }
 .ordered-exercise { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; }
 .exercise-control { display: grid; flex: 1 1 260px; max-width: 430px; gap: 7px; min-width: 0; }
 .exercise-actions { display: flex; flex-wrap: wrap; gap: 5px 10px; }

@@ -22,18 +22,35 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await page.getByRole('button', { name: 'Customize day' }).click();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(5);
   await page.getByLabel('Training day name').fill('My Thursday');
+  const editor = page.getByRole('group', { name: 'Exercise targets' });
+  await expect(editor.getByLabel('Sets', { exact: true })).toHaveValue('3');
+  await expect(editor.getByLabel('Reps', { exact: true })).toHaveValue('8–12');
+  await expect(editor.getByLabel('Rest (s)')).toHaveValue('120');
+  await editor.getByLabel('Sets', { exact: true }).fill('4');
+  await editor.getByLabel('Reps', { exact: true }).fill('6-10');
+  await editor.getByLabel('Rest (s)').fill('90');
   await page.getByRole('checkbox', { name: original[4], exact: true }).click();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(4);
   await page.getByRole('button', { name: 'Move ' + original[1] + ' up', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search exercises' }).fill('Rudern an Ringen');
   await page.getByRole('checkbox', { name: 'Ring Row', exact: true }).check();
+  await editor.getByLabel('Targets for').selectOption({ label: 'Ring Row' });
+  await expect(editor.getByLabel('Reps', { exact: true })).toBeEmpty();
+  await editor.getByLabel('Reps', { exact: true }).fill('14');
+  await editor.getByLabel('Rest (s)').fill('0');
   await page.getByRole('button', { name: 'Save training day' }).click();
   const expected = [original[1], original[0], original[2], original[3], 'Ring Row'];
   await expect(dayExercisePicker(page).locator('option')).toHaveText(expected);
   const targets = page.locator('.plan-targets li');
   await expect(targets).toHaveCount(expected.length);
   await expect(targets.first()).toContainText(original[1]);
-  await expect(targets.last()).toHaveText('Ring Row');
+  await expect(targets.nth(1)).toContainText('4 × 6–10 reps · 90 s rest');
+  await expect(targets.last()).toContainText('14 reps · 0 s rest');
+  await dayExercisePicker(page).selectOption({ label: 'Ring Row' });
+  const workout = page.getByRole('region', { name: 'Ring Row', exact: true });
+  await expect(workout.getByText('Target · 14 reps · 0 s rest')).toBeVisible();
+  await expect(workout.getByLabel('Reps', { exact: true })).toBeEmpty();
+  await expect(page.getByText('Your completed exercises will appear here after saving a workout.')).toBeVisible();
   await expect(day.locator('option:checked')).toHaveText('My Thursday');
   await expect(page.getByText('Training day pending')).toBeVisible();
 
@@ -43,6 +60,7 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await expect(plan).toHaveValue('bb-upper-lower');
   await date.fill('2026-03-26');
   await expect(dayExercisePicker(page).locator('option')).toHaveText(expected);
+  await expect(targets.nth(1)).toContainText('4 × 6–10 reps · 90 s rest');
   await date.fill('2026-03-25');
   await expect(day.locator('option:checked')).toHaveText('Rest day');
   await expect(dayExercisePicker(page)).toHaveCount(0);
@@ -58,12 +76,54 @@ test('a scheduled day can be customized offline and reused after sync', async ({
     await goToDays(other);
     await expect(other.getByLabel('Select training day').locator('option:checked')).toHaveText('My Thursday');
     await expect(dayExercisePicker(other).locator('option')).toHaveText(expected);
+    await expect(other.locator('.plan-targets li').last()).toContainText('14 reps · 0 s rest');
     await other.getByLabel('Training plan', { exact: true }).selectOption('bb-upper-lower');
     await other.getByLabel('Training date', { exact: true }).fill('2026-04-02');
     await expect(other.getByLabel('Select training day').locator('option:checked')).toHaveText('My Thursday');
     await other.getByRole('button', { name: 'Edit day' }).click();
+    const synced = other.getByRole('group', { name: 'Exercise targets' });
+    await synced.getByLabel('Targets for').selectOption({ label: original[0] });
+    await expect(synced.getByLabel('Sets', { exact: true })).toHaveValue('4');
+    await expect(synced.getByLabel('Reps', { exact: true })).toHaveValue('6–10');
+    await expect(synced.getByLabel('Rest (s)')).toHaveValue('90');
     await other.getByRole('button', { name: 'Delete day' }).click();
     await other.getByRole('button', { name: 'Confirm deletion' }).click();
     await expect(dayExercisePicker(other).locator('option')).toHaveText(original);
   } finally { await peer.close(); }
+});
+
+test('a full training day with targets on all 100 exercises fits encrypted sync', async ({ page }) => {
+  const account = 'fit-' + randomUUID().slice(0, 12);
+  await register(page, account);
+  await goToDays(page);
+  await page.getByRole('button', { name: 'New training day' }).click();
+  await page.getByLabel('Training day name').fill('Full exercise day');
+  const groups = page.getByLabel('Muscle group');
+  const values = await groups.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).filter(Boolean));
+  let selected = 0;
+  for (const value of values) {
+    await groups.selectOption(value);
+    for (const checkbox of await page.locator('.exercise-browser').getByRole('checkbox').all()) {
+      await checkbox.check();
+      if (++selected === 100) break;
+    }
+    if (selected === 100) break;
+  }
+  const editor = page.getByRole('group', { name: 'Exercise targets' });
+  const exercises = editor.getByLabel('Targets for');
+  await expect(exercises.locator('option')).toHaveCount(100);
+  for (let index = 0; index < selected; index++) {
+    await exercises.selectOption({ index });
+    await editor.getByLabel('Sets', { exact: true }).fill('30');
+    await editor.getByLabel('Reps', { exact: true }).fill('900–1000');
+    await editor.getByLabel('Rest (s)').fill('120');
+  }
+  const upload = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/training-days/changes'));
+  await page.getByRole('button', { name: 'Save training day' }).click();
+  expect((await upload).postDataJSON().cipher.length).toBeGreaterThan(8192);
+  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
+  await page.reload();
+  await signIn(page, account);
+  await goToDays(page);
+  await expect(page.locator('.plan-targets li').filter({ hasText: '30 × 900–1000 reps · 2 min rest' })).toHaveCount(100);
 });

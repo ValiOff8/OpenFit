@@ -1,4 +1,6 @@
 import { toDateInput } from './format';
+import { repetitionText } from './exerciseTargets';
+import type { ExerciseTargets } from './training';
 
 export interface PlanPreferences {
   activeId: string;
@@ -13,16 +15,11 @@ export interface PlanTemplate {
   schedule?: { kind: 'calendar' | 'rolling'; days: (string | null)[] };
 }
 
-export interface PlanItem {
+export interface PlanItem extends ExerciseTargets {
   exerciseId: string;
-  sets?: number;
-  reps?: number;
-  repRange?: number[];
-  repsByRound?: number[];
   durationSeconds?: number;
   durationSecondsRange?: number[];
   distanceMeters?: number;
-  restSeconds?: number;
   perSide?: boolean;
   alternating?: boolean;
   loadLbByDivision?: { women: number; men: number };
@@ -45,6 +42,13 @@ export interface PlanBlock {
 export interface PlanSession {
   name: string;
   blocks: PlanBlock[];
+}
+
+export interface DayExercise {
+  id: string;
+  name: string;
+  override?: ExerciseTargets | null;
+  targets: { text: string; block?: PlanBlock }[];
 }
 
 export interface PlanCatalog {
@@ -104,6 +108,18 @@ export function sessionExercises(session: PlanSession) {
   return [...new Set(session.blocks.flatMap(block => block.items.map(item => item.exerciseId)))];
 }
 
+export function exerciseItems(session: PlanSession | undefined, id: string) {
+  return session?.blocks.flatMap(block => block.items.filter(item => item.exerciseId === id).map(item => ({ block, item }))) ?? [];
+}
+
+export function dayExercise(exercise: { id: string; name: string }, session?: PlanSession, override?: ExerciseTargets | null): DayExercise {
+  const targets: DayExercise['targets'] = exerciseItems(session, exercise.id).map(({ block, item }) => ({
+    block, text: itemTarget(item, override),
+  }));
+  if (!targets.length && override) targets.push({ text: itemTarget({ exerciseId: exercise.id }, override) });
+  return { ...exercise, override, targets };
+}
+
 function duration(seconds: number) {
   return seconds >= 60 && seconds % 60 === 0 ? seconds / 60 + ' min' : seconds + ' s';
 }
@@ -121,18 +137,22 @@ export function blockTitle(block: PlanBlock) {
   }
 }
 
-export function itemTarget(item: PlanItem) {
+export function itemTarget(item: PlanItem, override?: ExerciseTargets | null) {
   const details: string[] = [];
-  const reps = item.reps ?? item.repRange?.join('–') ?? item.repsByRound?.join(' / ');
-  let target = reps ? reps + ' reps' : '';
-  if (item.durationSeconds) target = duration(item.durationSeconds);
-  if (item.durationSecondsRange) target = item.durationSecondsRange.join('–') + ' s';
-  if (item.distanceMeters) target = item.distanceMeters + ' m';
-  if (item.sets) target = item.sets + ' × ' + target;
-  if (item.perSide) target += ' per side';
-  if (target) details.push(target);
+  const reps = repetitionText(override) || repetitionText(item);
+  if (reps) details.push(reps + (reps === '1' ? ' rep' : ' reps'));
+  if (item.durationSeconds) details.push(duration(item.durationSeconds));
+  if (item.durationSecondsRange) details.push(item.durationSecondsRange.join('–') + ' s');
+  if (item.distanceMeters) details.push(item.distanceMeters + ' m');
+  const sets = override?.sets ?? item.sets;
+  if (sets) {
+    if (details.length) details[0] = sets + ' × ' + details[0];
+    else details.push(sets === 1 ? '1 set' : sets + ' sets');
+  }
+  if (item.perSide && details.length) details[0] += ' per side';
   if (item.alternating) details.push('alternating sides');
-  if (item.restSeconds) details.push(duration(item.restSeconds) + ' rest');
+  const rest = override?.restSeconds ?? item.restSeconds;
+  if (rest !== undefined) details.push(duration(rest) + ' rest');
   if (item.loadLbByDivision) details.push('Women ' + item.loadLbByDivision.women + ' lb / Men ' + item.loadLbByDivision.men + ' lb');
   return details.join(' · ');
 }
