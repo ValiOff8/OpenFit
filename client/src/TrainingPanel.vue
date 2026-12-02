@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
+import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import SetHistory from './SetHistory.vue';
 import SetFields from './SetFields.vue';
@@ -191,36 +192,40 @@ async function acceptServer(row: TrainingRow) {
         singular="workout" plural="workouts" />
 
       <section class="card history training-history" aria-labelledby="training-history-heading">
-        <h2 id="training-history-heading">Set history</h2>
-        <p v-if="!history.length" class="muted">There are no sets for this exercise yet.</p>
-        <article v-for="{ row, session } in history" :key="row.id" class="training-history-entry"
-          :class="{ 'training-conflict': row.conflict }">
-          <div class="training-entry-header">
-            <div>
-              <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
-              <p v-if="!row.local" class="muted">Deleted</p>
-              <p v-if="row.conflict" class="entry-status pending">Conflict</p>
-              <p v-else-if="row.pending" class="entry-status pending">Pending</p>
-              <p v-else class="entry-status">Up to date</p>
-            </div>
-            <div class="row-actions">
-              <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy"
-                @click="editEntry(row)">{{ row.conflict ? 'Edit workout version' : 'Edit workout' }}</button>
-              <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete workout"
-                question="Delete this workout?" :disabled="busy" @confirm="remove(row)" />
-            </div>
-          </div>
-          <SetHistory v-if="getSession(row.local)" :sets="getSession(row.local)!.sets" label="Local sets" />
-          <div v-if="row.conflict" class="server-training">
-            <template v-if="getSession(row.remote)">
-              <strong>Server version</strong>
-              <p>{{ dateTime.format(new Date(getSession(row.remote)!.measuredAt)) }}</p>
-              <SetHistory :sets="getSession(row.remote)!.sets" label="Server sets" />
-            </template>
-            <p v-else>Server version deleted</p>
-            <button type="button" class="quiet" :disabled="busy" @click="acceptServer(row)">Use server version</button>
-          </div>
-        </article>
+        <HistoryList :key="active.row.id" :items="history" label="Workouts">
+          <template #heading><h2 id="training-history-heading">Set history</h2></template>
+          <template #empty><p class="muted">There are no sets for this exercise yet.</p></template>
+          <template #default="{ items }">
+            <article v-for="{ row, session } in items" :key="row.id" class="training-history-entry"
+              :class="{ 'training-conflict': row.conflict }">
+              <div class="training-entry-header">
+                <div>
+                  <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
+                  <p v-if="!row.local" class="muted">Deleted</p>
+                  <p v-if="row.conflict" class="entry-status pending">Conflict</p>
+                  <p v-else-if="row.pending" class="entry-status pending">Pending</p>
+                  <p v-else class="entry-status">Up to date</p>
+                </div>
+                <div class="row-actions">
+                  <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy"
+                    @click="editEntry(row)">{{ row.conflict ? 'Edit workout version' : 'Edit workout' }}</button>
+                  <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete workout"
+                    question="Delete this workout?" :disabled="busy" @confirm="remove(row)" />
+                </div>
+              </div>
+              <SetHistory v-if="getSession(row.local)" :sets="getSession(row.local)!.sets" label="Local sets" />
+              <div v-if="row.conflict" class="server-training">
+                <template v-if="getSession(row.remote)">
+                  <strong>Server version</strong>
+                  <p>{{ dateTime.format(new Date(getSession(row.remote)!.measuredAt)) }}</p>
+                  <SetHistory :sets="getSession(row.remote)!.sets" label="Server sets" />
+                </template>
+                <p v-else>Server version deleted</p>
+                <button type="button" class="quiet" :disabled="busy" @click="acceptServer(row)">Use server version</button>
+              </div>
+            </article>
+          </template>
+        </HistoryList>
       </section>
     </div>
   </section>

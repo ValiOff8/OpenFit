@@ -128,13 +128,19 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
       new Date((input as HTMLInputElement).value).toISOString());
     const pid = await emulator.shell('pidof ' + packageName);
     expect(pid).toMatch(/^\d+$/);
-    const selection = (page: Page, name: string) => page.getByLabel('Select exercise').selectOption({ label: name });
+    async function workoutsFor(page: Page, name: string) {
+      await page.getByLabel('Select exercise').selectOption({ label: name });
+      const entries = history(page);
+      const showMore = entries.getByRole('button', { name: 'Show more', exact: true });
+      if (await showMore.isVisible()) await showMore.click();
+      return entries.getByRole('article');
+    }
     await signIn(web, username!, pass!);
     await goToTraining(web);
     const before: number[] = [];
     for (const name of exercises) {
-      await selection(web, name);
-      before.push(await history(web).getByRole('article').count());
+      const workouts = await workoutsFor(web, name);
+      before.push(await workouts.count());
     }
 
     // The WebView also emits an offline event. Wait for the native HTTP result to prove the request completed.
@@ -158,8 +164,8 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
       await expect(phone.getByText('2 pending changes')).toBeVisible();
       await pull(web);
       for (const [i, name] of exercises.entries()) {
-        await selection(web, name);
-        await expect(history(web).getByRole('article')).toHaveCount(before[i]);
+        const workouts = await workoutsFor(web, name);
+        await expect(workouts).toHaveCount(before[i]);
       }
     } finally {
       await emulator.shell('cmd connectivity airplane-mode disable');
@@ -175,8 +181,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
       await signIn(peer, username!, pass!);
       await goToTraining(peer);
       for (const [i, name] of exercises.entries()) {
-        await selection(peer, name);
-        const workouts = history(peer).getByRole('article');
+        const workouts = await workoutsFor(peer, name);
         await expect(workouts).toHaveCount(before[i] + 1);
         const saved = workouts.filter({ has: peer.locator(`time[datetime="${workoutTime}"]`) })
           .filter({ has: peer.getByText(sets[i][0][0] + ' kg', { exact: true }) }).first();

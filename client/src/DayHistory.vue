@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { dateTime } from './format';
+import HistoryList from './HistoryList.vue';
 import SetHistory from './SetHistory.vue';
 import type { TrainingEntry, TrainingRecord } from './training';
 import type { ViewRow } from './vault';
@@ -48,16 +49,18 @@ watch(completed, list => {
               @click="expanded = expanded === exercise.id ? '' : exercise.id">History</button>
           </div>
           <section v-if="expanded === exercise.id" :id="'day-history-' + exercise.id" :aria-label="'History for ' + exercise.name">
-            <article v-for="{ row, session } in exercise.history" :key="row.id" class="training-history-entry"
-              :class="{ 'training-conflict': row.conflict }">
-              <div class="training-entry-header">
-                <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
-                <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Training.</p>
-                <p v-else-if="row.pending" class="entry-status pending">Pending</p>
-                <p v-else class="entry-status">Up to date</p>
-              </div>
-              <SetHistory :sets="session.sets" label="Saved sets" />
-            </article>
+            <HistoryList :items="exercise.history" label="Workouts" v-slot="{ items }">
+              <article v-for="{ row, session } in items" :key="row.id" class="training-history-entry"
+                :class="{ 'training-conflict': row.conflict }">
+                <div class="training-entry-header">
+                  <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
+                  <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Training.</p>
+                  <p v-else-if="row.pending" class="entry-status pending">Pending</p>
+                  <p v-else class="entry-status">Up to date</p>
+                </div>
+                <SetHistory :sets="session.sets" label="Saved sets" />
+              </article>
+            </HistoryList>
           </section>
         </li>
       </ul>

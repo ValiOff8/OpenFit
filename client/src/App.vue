@@ -7,6 +7,7 @@ import { claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
 import { savingTheme, theme, themeSaveFailed, toggleTheme } from './theme';
 import ConfirmDelete from './ConfirmDelete.vue';
+import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import { weeklyWeightAverage, type ChartSeries } from './progress';
 import type { TrainingDay, TrainingEntry, TrainingRecord } from './training';
@@ -480,25 +481,29 @@ onUnmounted(() => {
           <ProgressChart title="Weight chart" :series="weightSeries" />
 
           <section class="card history" aria-labelledby="history-heading">
-            <h2 id="history-heading">History</h2>
-            <p v-if="!sorted.length" class="muted">Your measurements will appear here.</p>
-            <ul v-else class="entries">
-              <li v-for="row in sorted" :key="row.id" :class="{ conflict: row.conflict }">
-                <div>
-                  <strong>{{ row.local ? formatWeight(row.local) : 'Deleted' }}</strong>
-                  <small v-if="row.local"><time :datetime="row.local.measuredAt">{{ formatDate(row.local) }}</time></small>
-                  <small v-if="row.conflict">Conflict · Server: {{ row.remote ? formatWeight(row.remote) + ' · ' + formatDate(row.remote) : 'deleted' }}</small>
-                  <small v-else-if="row.pending" class="entry-status pending">Pending</small>
-                  <small v-else class="entry-status">Up to date</small>
-                </div>
-                <div class="row-actions">
-                  <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Review or edit versions' : 'Edit' }}</button>
-                  <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete"
-                    question="Delete this measurement?" :disabled="busy" @confirm="remove(row)" />
-                  <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Use server version</button>
-                </div>
-              </li>
-            </ul>
+            <HistoryList :items="sorted" label="Weight measurements">
+              <template #heading><h2 id="history-heading">History</h2></template>
+              <template #empty><p class="muted">Your measurements will appear here.</p></template>
+              <template #default="{ items }">
+                <ul class="entries">
+                  <li v-for="row in items" :key="row.id" :class="{ conflict: row.conflict }">
+                    <div>
+                      <strong>{{ row.local ? formatWeight(row.local) : 'Deleted' }}</strong>
+                      <small v-if="row.local"><time :datetime="row.local.measuredAt">{{ formatDate(row.local) }}</time></small>
+                      <small v-if="row.conflict">Conflict · Server: {{ row.remote ? formatWeight(row.remote) + ' · ' + formatDate(row.remote) : 'deleted' }}</small>
+                      <small v-else-if="row.pending" class="entry-status pending">Pending</small>
+                      <small v-else class="entry-status">Up to date</small>
+                    </div>
+                    <div class="row-actions">
+                      <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Review or edit versions' : 'Edit' }}</button>
+                      <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete"
+                        question="Delete this measurement?" :disabled="busy" @confirm="remove(row)" />
+                      <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Use server version</button>
+                    </div>
+                  </li>
+                </ul>
+              </template>
+            </HistoryList>
           </section>
         </div>
 

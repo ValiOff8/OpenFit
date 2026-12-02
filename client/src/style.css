@@ -78,7 +78,7 @@ body { margin: 0; }
 button, input, select { font: inherit; }
 button { min-height: 44px; cursor: pointer; border: 0; border-radius: 9px; background: var(--button-bg); color: var(--button-text); padding: 10px 15px; font-weight: 650; }
 button:disabled { opacity: .6; cursor: default; }
-button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible, .history-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 button.quiet { color: var(--accent); background: transparent; padding-inline: 8px; }
 button.quiet:hover:not(:disabled) { background: var(--hover); }
 button.danger { color: var(--danger); }
@@ -142,6 +142,10 @@ form > button:first-of-type { margin-top: 8px; }
 .chart-legend { display: inline-flex; align-items: center; gap: 6px; }
 .chart-legend::before { content: ''; border: 1.5px solid var(--chart-line); border-radius: 50%; width: 7px; height: 7px; }
 .history { grid-column: 1 / -1; }
+.history-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.history-toolbar h2 { margin: 0; }
+.history-toolbar button { margin-inline-start: auto; }
+.history-scroll { max-block-size: min(36rem, 60vh); overflow-y: auto; padding-inline: 5px; margin-inline: -5px; }
 .entries { list-style: none; margin: 0; padding: 0; }
 .entries li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
 .entries li.conflict { padding-inline: 10px; background: var(--conflict-bg); }
@@ -194,7 +198,7 @@ form > button:first-of-type { margin-top: 8px; }
 .completed-exercise-header h3 { margin: 0 0 4px; font-size: 16px; }
 .completed-exercise-header p { font-size: 14px; }
 .completed-exercise-header > button { flex: none; }
-.completed-exercises .training-history-entry:first-child { margin-top: 12px; }
+.completed-exercises > li > section { margin-top: 12px; }
 
 @media (max-width: 640px) {
   .shell { padding-inline: 14px; }
