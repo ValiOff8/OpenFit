@@ -3,8 +3,11 @@ import { computed, ref, useTemplateRef, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import DayHistory from './DayHistory.vue';
 import DayWorkout from './DayWorkout.vue';
+import ExerciseBrowser from './ExerciseBrowser.vue';
+import ExerciseForm from './ExerciseForm.vue';
+import { catalogExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { displayLocale } from './format';
-import { maxDayExercises, maxExerciseName, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
+import { maxDayExercises, maxExerciseName, type Exercise, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
 import type { ViewRow } from './vault';
 
 const props = defineProps<{
@@ -12,14 +15,16 @@ const props = defineProps<{
   training: ViewRow<TrainingRecord>[];
   busy: boolean;
   saveDay: (id: string, value: TrainingDay | null, stamp?: string) => Promise<boolean>;
+  saveExercise: (id: string, value: Exercise) => Promise<boolean>;
   saveWorkout: (changes: WorkoutChange[]) => Promise<Record<string, string | null>>;
   useServer: (row: ViewRow<TrainingDay>) => Promise<boolean>;
 }>();
 const emit = defineEmits<{ exercises: [] }>();
-const exercises = computed(() => props.training.flatMap(({ id, local }) =>
-  local?.kind === 'exercise' ? [{ id, name: local.name }] : []
-).sort((a, b) => a.name.localeCompare(b.name, displayLocale)));
-const byId = computed(() => new Map(exercises.value.map(exercise => [exercise.id, exercise])));
+const personal = computed<ExerciseChoice[]>(() => props.training.flatMap(({ id, local }) =>
+  local?.kind === 'exercise' ? [{ id, name: local.name, muscleGroup: local.muscleGroup }] : []
+));
+const exercises = computed(() => [...personal.value, ...catalogExercises]);
+const byId = computed(() => new Map(exercises.value.map(exercise => [exercise.id, { id: exercise.id, name: exerciseOptionLabel(exercise) }])));
 const days = computed(() => props.days.flatMap(row => {
   const day = row.local ?? (row.conflict ? row.remote ?? row.previous : null);
   return day ? [{ row, day }] : [];
@@ -31,6 +36,8 @@ watch(days, list => {
 const active = computed(() => days.value.find(({ row }) => row.id === selected.value));
 const members = computed(() => (active.value?.day.exerciseIds ?? []).flatMap(id => byId.value.get(id) ?? []));
 const form = ref<{ id: string; stamp?: string; name: string; exerciseIds: string[] }>();
+const creatingExercise = ref(false);
+const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const error = ref('');
 const workout = useTemplateRef<InstanceType<typeof DayWorkout>>('workout');
 
@@ -43,12 +50,29 @@ async function selectDay(id: string) {
 }
 
 function openForm(edit = false) {
+  creatingExercise.value = false;
   const item = edit ? active.value : undefined;
   form.value = {
     id: item?.row.id ?? crypto.randomUUID(), stamp: item?.row.stamp,
     name: item?.day.name ?? '', exerciseIds: item?.day.exerciseIds.filter(id => byId.value.has(id)) ?? [],
   };
   error.value = '';
+}
+function toggleExercise(id: string) {
+  const draft = form.value;
+  if (!draft) return;
+  if (draft.exerciseIds.includes(id)) draft.exerciseIds = draft.exerciseIds.filter(selectedId => selectedId !== id);
+  else if (draft.exerciseIds.length < maxDayExercises) draft.exerciseIds.push(id);
+}
+async function addCustomExercise(exercise: Exercise) {
+  const draft = form.value;
+  if (!draft || draft.exerciseIds.length >= maxDayExercises) return;
+  const id = crypto.randomUUID();
+  if (await props.saveExercise(id, exercise)) {
+    draft.exerciseIds.push(id);
+    creatingExercise.value = false;
+    browser.value?.reviewSelection();
+  }
 }
 async function save() {
   const draft = form.value;
@@ -82,23 +106,23 @@ async function remove() {
             <option v-for="{ row, day } in days" :key="row.id" :value="row.id">{{ day.name }}{{ row.conflict ? ' · Conflict' : '' }}</option>
           </select>
         </div>
-        <p v-else class="muted">{{ exercises.length ? 'Group your exercises into a reusable training day.' : 'Create an exercise before setting up your first training day.' }}</p>
+        <p v-else class="muted">Group your exercises into a reusable training day.</p>
         <div class="exercise-actions">
           <button v-if="active" type="button" class="quiet" :disabled="busy" @click="openForm(true)">Edit day</button>
-          <button v-if="exercises.length" type="button" :disabled="busy" @click="openForm()">New training day</button>
-          <button v-else type="button" :disabled="busy" @click="emit('exercises')">Manage exercises</button>
+          <button type="button" :disabled="busy" @click="openForm()">New training day</button>
+          <button v-if="!active" type="button" class="quiet" :disabled="busy" @click="emit('exercises')">Manage exercises</button>
         </div>
       </div>
-      <form v-else class="day-form" @submit.prevent="save">
+      <form v-else v-show="!creatingExercise" class="day-form" @submit.prevent="save">
         <h2>{{ form.stamp ? 'Edit training day' : 'New training day' }}</h2>
         <label for="day-name">Training day name</label>
         <input id="day-name" v-model="form.name" placeholder="e.g. Legday" :maxlength="maxExerciseName" :disabled="busy" required>
-        <fieldset class="day-options" :disabled="busy">
-          <legend>Exercises</legend>
-          <label v-for="exercise in exercises" :key="exercise.id">
-            <input v-model="form.exerciseIds" type="checkbox" :value="exercise.id">{{ exercise.name }}
-          </label>
-        </fieldset>
+        <div class="exercise-heading day-exercise-heading">
+          <h3>Exercises</h3>
+          <button class="quiet" type="button" :disabled="busy || form.exerciseIds.length >= maxDayExercises"
+            @click="creatingExercise = true">New exercise</button>
+        </div>
+        <ExerciseBrowser ref="browser" multiple :exercises="exercises" :selected-ids="form.exerciseIds" :busy="busy" @choose="toggleExercise" />
         <p v-if="error" class="notice error" role="alert">{{ error }}</p>
         <div class="exercise-actions">
           <button :disabled="busy">Save training day</button>
@@ -107,6 +131,10 @@ async function remove() {
             :disabled="busy" @confirm="remove" />
         </div>
       </form>
+      <template v-if="creatingExercise && form">
+        <h2>New exercise</h2>
+        <ExerciseForm :busy="busy" @save="addCustomExercise" @cancel="creatingExercise = false" />
+      </template>
       <div v-if="active?.row.conflict && !form" class="exercise-conflict">
         <strong>Training day conflict</strong>
         <p>Local: {{ describe(active.row.local) }}</p>

@@ -3,6 +3,7 @@ import { parseWeightGrams, weightInput, type UnitSystem } from './units';
 export interface Exercise {
   kind: 'exercise';
   name: string;
+  muscleGroup?: string;
 }
 
 export interface TrainingSet {
@@ -70,7 +71,8 @@ export function isTrainingRecord(value: unknown): value is TrainingRecord {
   const record = value as TrainingRecord;
   if (record.kind === 'exercise') {
     return typeof record.name === 'string' && record.name.length > 0 &&
-      record.name.length <= maxExerciseName && record.name.trim() === record.name;
+      record.name.length <= maxExerciseName && record.name.trim() === record.name &&
+      (record.muscleGroup === undefined || typeof record.muscleGroup === 'string' && record.muscleGroup.length <= maxExerciseName);
   }
   return record.kind === 'session' && typeof record.exerciseId === 'string' && uuid.test(record.exerciseId) &&
     typeof record.measuredAt === 'string' && Number.isFinite(Date.parse(record.measuredAt)) &&

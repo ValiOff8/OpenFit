@@ -3,6 +3,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json vite.config.ts ./
+COPY docs/exercise-catalog.json ./docs/
 COPY client/index.html ./client/
 COPY client/public ./client/public
 COPY client/src ./client/src

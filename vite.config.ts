@@ -2,6 +2,22 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import exerciseCatalog from './docs/exercise-catalog.json';
+
+// Keep catalog references stable inside encrypted workouts and training days.
+// UUIDv5 uses the URL namespace and the permanent catalog key, never the display name or rank.
+function catalogUuid(key: string) {
+  const namespace = Buffer.from('6ba7b8119dad11d180b400c04fd430c8', 'hex');
+  const bytes = createHash('sha1').update(namespace).update('urn:openfit:exercise:' + key).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex', 0, 16);
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+const exerciseChoices = exerciseCatalog.exercises.map(({ key, name, muscleGroup }) => ({
+  id: catalogUuid(key), name: name.en, germanName: name.de, muscleGroup,
+}));
 
 const shellWorker = `
 const name = 'openfit-shell-__REVISION__';
@@ -61,7 +77,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: 'client',
     base: './',
-    define: { __OPENFIT_OFFLINE__: localOnly },
+    define: { __OPENFIT_OFFLINE__: localOnly, __OPENFIT_EXERCISES__: exerciseChoices },
     plugins: [vue(), offlineShell(android, localOnly)],
     build: {
       outDir: localOnly ? 'offline/dist' : android ? 'dist-android' : 'dist',

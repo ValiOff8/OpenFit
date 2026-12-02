@@ -53,7 +53,7 @@ test('encrypted training survives browser offline restart and syncs exercise and
     await local.evaluate(async () => { await navigator.serviceWorker.ready; });
     await expect.poll(() => local.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     await goToTraining(local);
-    await expect(local.getByText('Add your first exercise', { exact: false })).toBeVisible();
+    await expect(local.getByRole('searchbox', { name: 'Search exercises' })).toBeVisible();
     await addExercise(local, 'Dumbbell row');
     await addTraining(local, '2026-03-19T10:00', [['18', '12'], ['24', '8'], ['20', '9']]);
     await expect(local.getByText('Synced', { exact: true })).toBeVisible();

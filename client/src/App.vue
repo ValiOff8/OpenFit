@@ -564,7 +564,7 @@ onUnmounted(() => {
           v-show="section === 'training'" :rows="trainingRows" :busy="busy" :save-record="saveTraining" :use-server="useTrainingServer" />
         <KeepAlive>
           <TrainingDays v-if="section === 'days'" ref="trainingDaysPanel" :days="dayRows" :training="trainingRows" :busy="busy"
-            :save-day="saveDay" :save-workout="saveWorkout" :use-server="useDayServer" @exercises="selectSection('training')" />
+            :save-day="saveDay" :save-exercise="saveTraining" :save-workout="saveWorkout" :use-server="useDayServer" @exercises="selectSection('training')" />
         </KeepAlive>
 
         <div v-if="section === 'weight'" class="dashboard">

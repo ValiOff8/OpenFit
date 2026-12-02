@@ -3,6 +3,9 @@
 !package-lock.json
 !tsconfig.json
 !vite.config.ts
+!docs/
+docs/*
+!docs/exercise-catalog.json
 !client/
 client/*
 !client/index.html

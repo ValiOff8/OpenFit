@@ -24,6 +24,8 @@ async function recordEntries(page: Page) {
   await expect(row(page, '72.156 kg').getByText(/pending|up to date/i)).toHaveCount(0);
 
   await goToTraining(page);
+  await page.getByRole('searchbox', { name: 'Search exercises' }).fill('liegestuetz');
+  await expect(page.getByRole('button', { name: /^Push-Up\b/ })).toBeVisible();
   await addExercise(page, 'Front squat');
   await goToDays(page);
   await createDay(page, 'Lower body', ['Front squat']);
@@ -50,6 +52,37 @@ async function expectEntries(page: Page, theme: string) {
   await goToDays(page);
   await expect(page.getByLabel('Select training day').locator('option:checked')).toHaveText('Lower body');
 }
+
+test('offline bundle keeps a custom exercise separate from a catalog exercise with the same name', async ({ page }) => {
+  await page.goto('/');
+  await goToTraining(page);
+  const search = page.getByRole('searchbox', { name: 'Search exercises' });
+  const selected = page.getByLabel('Select exercise', { exact: true });
+  await search.fill('pushup');
+  await page.getByRole('button', { name: /^Push-Up\b/ }).click();
+  const catalogId = await selected.inputValue();
+  await addTraining(page, '2026-03-19T10:00', [['0', '10']]);
+
+  await page.getByRole('button', { name: 'New exercise' }).click();
+  await page.getByLabel('Exercise name').fill('Push-Up');
+  await page.getByRole('button', { name: 'Save exercise' }).click();
+  await expect(selected.locator('option:checked')).toHaveText('Push-Up · Custom');
+  const customId = await selected.inputValue();
+  expect(customId).not.toBe(catalogId);
+  await expect(history(page).getByRole('article')).toHaveCount(0);
+  await goToDays(page);
+  await createDay(page, 'Push-up variations', ['Push-Up · Custom']);
+  await page.getByRole('button', { name: 'Edit day' }).click();
+  await search.fill('pushup');
+  await page.getByRole('checkbox', { name: 'Push-Up', exact: true }).check();
+  await page.getByRole('button', { name: 'Save training day' }).click();
+  await expect(selected.locator('option')).toHaveText(['Push-Up · Custom', 'Push-Up']);
+  await expect(selected).toHaveValue(customId);
+  await selected.selectOption(catalogId);
+  await goToTraining(page);
+  await selected.selectOption(catalogId);
+  await expect(history(page).getByText('10 reps', { exact: true })).toBeVisible();
+});
 
 test('offline bundle records and reopens entries without an API', async ({ context, page, baseURL }) => {
   const pageOrigin = new URL(baseURL!).origin;

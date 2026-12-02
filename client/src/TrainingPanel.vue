@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import EntryDate from './EntryDate.vue';
+import ExerciseBrowser from './ExerciseBrowser.vue';
+import ExerciseForm from './ExerciseForm.vue';
+import { catalogExercises, compareExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import SetHistory from './SetHistory.vue';
 import SetFields from './SetFields.vue';
-import { dateTime, displayLocale, entryTime, toDateInput } from './format';
+import { dateTime, entryTime, toDateInput } from './format';
 import type { ChartSeries } from './progress';
-import { blankSet, editSet, highestWeight, maxExerciseName, maxSetGrams, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
+import { blankSet, editSet, highestWeight, maxSetGrams, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
 import { toDisplayWeight, weightInput, weightUnit } from './units';
 import type { ViewRow } from './vault';
 
@@ -21,28 +24,40 @@ const props = defineProps<{
   useServer: (row: TrainingRow) => Promise<boolean>;
 }>();
 const selected = ref('');
+const browsing = ref(false);
+const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
+const activeSelect = useTemplateRef<HTMLSelectElement>('activeSelect');
 const exerciseForm = ref<'new' | 'rename'>();
-const exerciseName = ref('');
-const exerciseRevision = ref<{ id: string; stamp: string }>();
+const exerciseRevision = ref<{ id: string; stamp: string; initial: Exercise }>();
 const editing = ref<TrainingRow>();
 const trainingDate = ref<string | null>(null);
 const sets = ref<SetDraft[]>([]);
-const error = ref<'exercise' | 'workout' | ''>('');
+const error = ref(false);
 
 const source = (row: TrainingRow) => row.local ?? row.remote ?? row.previous;
 const getExercise = (value: TrainingRecord | null) => value?.kind === 'exercise' ? value : null;
 const getSession = (value: TrainingRecord | null) => value?.kind === 'session' ? value : null;
-const exercises = computed(() => props.rows.flatMap(row => {
+const personal = computed(() => props.rows.flatMap(row => {
   const exercise = getExercise(source(row));
   return exercise ? [{ row, exercise }] : [];
-}).sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, displayLocale) || a.row.id.localeCompare(b.row.id)));
-const active = computed(() => exercises.value.find(item => item.row.id === selected.value) ?? exercises.value[0]);
+}));
+const personalChoices = computed<ExerciseChoice[]>(() => personal.value.map(({ row, exercise }) => ({
+  id: row.id, name: exercise.name, muscleGroup: exercise.muscleGroup,
+})));
+const exercises = computed(() => [...personalChoices.value, ...catalogExercises]);
+const quickChoices = computed(() => {
+  const used = new Set(props.rows.map(row => getSession(source(row))?.exerciseId));
+  const catalog = catalogExercises.filter(item => used.has(item.id) || item.id === selected.value);
+  return [...personalChoices.value, ...catalog].sort(compareExercises);
+});
+const active = computed(() => quickChoices.value.find(item => item.id === selected.value) ?? quickChoices.value[0]);
+const activePersonal = computed(() => personal.value.find(item => item.row.id === active.value?.id));
 const conflictExercises = computed(() => new Set(props.rows
   .filter(row => row.conflict)
   .map(row => getSession(source(row))?.exerciseId ?? row.id)));
 const history = computed(() => props.rows.flatMap(row => {
   const session = getSession(source(row));
-  return session?.exerciseId === active.value?.row.id && session ? [{ row, session }] : [];
+  return session && session.exerciseId === active.value?.id ? [{ row, session }] : [];
 }).sort((a, b) => Number(b.row.conflict) - Number(a.row.conflict) ||
   Date.parse(b.session.measuredAt) - Date.parse(a.session.measuredAt)));
 const workouts = computed(() => history.value.flatMap(({ row }) => {
@@ -70,34 +85,45 @@ function resetEntry() {
 }
 function resetExercise() {
   exerciseForm.value = undefined;
-  exerciseName.value = '';
   exerciseRevision.value = undefined;
 }
-watch(() => active.value?.row.id, () => {
+watch(() => active.value?.id, id => {
+  if (id) selected.value = id;
   resetEntry();
-  resetExercise();
-  error.value = '';
+  if (exerciseForm.value === 'rename') resetExercise();
+  error.value = false;
 }, { immediate: true });
 
+async function toggleBrowser() {
+  resetExercise();
+  browsing.value = !browsing.value;
+  if (browsing.value) {
+    await nextTick();
+    browser.value?.focusSearch();
+  }
+}
+
+async function chooseExercise(id: string) {
+  resetExercise();
+  selected.value = id;
+  browsing.value = false;
+  await nextTick();
+  activeSelect.value?.focus();
+}
+
 function openExercise(form: 'new' | 'rename') {
-  error.value = '';
+  error.value = false;
+  browsing.value = false;
   exerciseForm.value = form;
-  exerciseName.value = form === 'rename' ? active.value?.exercise.name ?? '' : '';
-  exerciseRevision.value = form === 'rename' && active.value ? {
-    id: active.value.row.id, stamp: active.value.row.stamp,
+  const item = activePersonal.value;
+  exerciseRevision.value = form === 'rename' && item ? {
+    id: item.row.id, stamp: item.row.stamp, initial: item.exercise,
   } : undefined;
 }
 
-async function saveExercise() {
-  error.value = '';
-  const name = exerciseName.value.trim();
-  if (!name || name.length > maxExerciseName) {
-    error.value = 'exercise';
-    return;
-  }
+async function saveExercise(exercise: Exercise) {
   const revision = exerciseRevision.value;
   const id = revision?.id ?? crypto.randomUUID();
-  const exercise: Exercise = { kind: 'exercise', name };
   if (await props.saveRecord(id, exercise, revision?.stamp)) {
     selected.value = id;
     resetExercise();
@@ -107,7 +133,7 @@ async function saveExercise() {
 async function editEntry(row: TrainingRow) {
   const session = getSession(source(row));
   if (!session) return;
-  error.value = '';
+  error.value = false;
   editing.value = row;
   trainingDate.value = toDateInput(session.measuredAt);
   sets.value = session.sets.map(editSet);
@@ -116,14 +142,14 @@ async function editEntry(row: TrainingRow) {
 }
 
 async function saveEntry() {
-  error.value = '';
-  const exerciseId = active.value?.row.id;
+  error.value = false;
+  const exerciseId = active.value?.id;
   const original = editing.value ? getSession(source(editing.value)) : null;
   const measured = entryTime(trainingDate.value, original?.measuredAt);
   const last = sets.value.at(-1);
   const items = parseSets(last && !last.weight && !last.reps ? sets.value.slice(0, -1) : sets.value);
   if (!exerciseId || !Number.isFinite(measured.valueOf()) || !items) {
-    error.value = 'workout';
+    error.value = true;
     return;
   }
   const session: TrainingEntry = { kind: 'session', exerciseId, measuredAt: measured.toISOString(), sets: items };
@@ -144,46 +170,43 @@ async function acceptServer(row: TrainingRow) {
 <template>
   <section class="training">
     <p v-if="error" class="notice error training-error" role="alert">
-      <template v-if="error === 'exercise'">Enter an exercise name of up to 64 characters.</template>
-      <template v-else>Enter a valid date and time, 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps per set.</template>
+      Enter a valid date and time, 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps per set.
     </p>
 
     <section class="card exercise-card" aria-labelledby="exercises-heading">
-      <h2 id="exercises-heading">Exercises</h2>
+      <div class="exercise-heading">
+        <h2 id="exercises-heading">Exercises</h2>
+        <button type="button" class="quiet" :disabled="busy" @click="openExercise('new')">New exercise</button>
+      </div>
       <div class="exercise-toolbar">
         <div v-if="active" class="exercise-control">
           <label for="active-exercise">Select exercise</label>
-          <select id="active-exercise" :value="active.row.id" :disabled="busy"
-            @change="selected = ($event.target as HTMLSelectElement).value">
-            <option v-for="item in exercises" :key="item.row.id" :value="item.row.id">
-              {{ item.exercise.name }}{{ conflictExercises.has(item.row.id) ? ' · Conflict' : '' }}
+          <select id="active-exercise" ref="activeSelect" :value="active.id" :disabled="busy"
+            @change="chooseExercise(($event.target as HTMLSelectElement).value)">
+            <option v-for="item in quickChoices" :key="item.id" :value="item.id">
+              {{ exerciseOptionLabel(item) }}{{ conflictExercises.has(item.id) ? ' · Conflict' : '' }}
             </option>
           </select>
         </div>
-        <p v-else-if="!exerciseForm" class="muted">Add your first exercise to log sets.</p>
-        <div class="exercise-actions">
-          <button v-if="active && !active.row.conflict" type="button" class="quiet" :disabled="busy"
+        <div v-if="active" class="exercise-actions">
+          <button type="button" :disabled="busy" :aria-expanded="browsing" @click="toggleBrowser">Browse exercises</button>
+          <button v-if="activePersonal && !activePersonal.row.conflict" type="button" class="quiet" :disabled="busy"
             @click="openExercise('rename')">Rename exercise</button>
-          <button type="button" :disabled="busy" @click="openExercise('new')">New exercise</button>
         </div>
       </div>
 
-      <p v-if="active?.row.pending && !active.row.conflict" class="exercise-pending entry-status pending">Exercise pending</p>
-      <div v-if="active?.row.conflict" class="exercise-conflict">
-        <p><strong>Exercise conflict</strong> · Server: {{ getExercise(active.row.remote)?.name ?? 'deleted' }}</p>
+      <ExerciseBrowser v-if="!exerciseForm && (browsing || !active)" ref="browser" :exercises="exercises"
+        :selected-ids="active ? [active.id] : []" :busy="busy" @choose="chooseExercise" />
+      <p v-if="activePersonal?.row.pending && !activePersonal.row.conflict" class="exercise-pending entry-status pending">Exercise pending</p>
+      <div v-if="activePersonal?.row.conflict" class="exercise-conflict">
+        <p><strong>Exercise conflict</strong> · Server: {{ getExercise(activePersonal.row.remote)?.name ?? 'deleted' }}</p>
         <div class="exercise-actions">
           <button type="button" class="quiet" :disabled="busy" @click="openExercise('rename')">Edit name</button>
-          <button type="button" class="quiet" :disabled="busy" @click="acceptServer(active.row)">Use server version</button>
+          <button type="button" class="quiet" :disabled="busy" @click="acceptServer(activePersonal.row)">Use server version</button>
         </div>
       </div>
-      <form v-if="exerciseForm" class="exercise-form" @submit.prevent="saveExercise">
-        <label for="exercise-name">Exercise name</label>
-        <input id="exercise-name" v-model="exerciseName" :maxlength="maxExerciseName" :disabled="busy" required>
-        <div class="exercise-actions">
-          <button :disabled="busy">{{ exerciseForm === 'new' ? 'Save exercise' : 'Save name' }}</button>
-          <button type="button" class="quiet" :disabled="busy" @click="resetExercise">Cancel</button>
-        </div>
-      </form>
+      <ExerciseForm v-if="exerciseForm" :key="exerciseForm" :initial="exerciseRevision?.initial" :busy="busy"
+        @save="saveExercise" @cancel="resetExercise" />
     </section>
 
     <div v-if="active" class="dashboard training-dashboard">
@@ -197,12 +220,12 @@ async function acceptServer(row: TrainingRow) {
         </form>
       </section>
 
-      <ProgressChart :key="active.row.id" :subject="active.exercise.name" :series="trainingSeries"
+      <ProgressChart :key="active.id" :subject="active.name" :series="trainingSeries"
         empty-message="Log a workout to see your progress over time."
         singular="workout" plural="workouts" />
 
       <section class="card history training-history" aria-labelledby="training-history-heading">
-        <HistoryList :key="active.row.id" :items="history" label="Workouts">
+        <HistoryList :key="active.id" :items="history" label="Workouts">
           <template #heading><h2 id="training-history-heading">Set history</h2></template>
           <template #empty><p class="muted">There are no sets for this exercise yet.</p></template>
           <template #default="{ items }">
