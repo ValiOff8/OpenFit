@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
+export const completedExercises = (page: Page) => page.getByRole('region', { name: 'Completed exercises' });
+export const dayHistory = (page: Page, exercise: string) => page.getByRole('region', { name: 'History for ' + exercise });
+
 export async function goToDays(page: Page) {
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training days' }).click();
 }

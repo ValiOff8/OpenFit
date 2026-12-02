@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { createDay, enterSets, goToDays } from './day-ui';
+import { completedExercises, createDay, dayHistory, enterSets, goToDays } from './day-ui';
 import { addExercise, goToTraining, history, trainingChart } from './training-ui';
 import { pull, register, signIn } from './weight-ui';
 
@@ -13,6 +13,7 @@ test('a browser logs a whole training day offline and reuses the template after 
   for (const name of ['Squat', 'Calf raise', 'Lunge']) await addExercise(page, name);
   await goToDays(page);
   await createDay(page, 'Short day', ['Squat']);
+  await expect(completedExercises(page).getByText('Your completed exercises will appear here after saving a workout.')).toBeVisible();
   await expect(page.getByText('Synced', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
@@ -28,6 +29,14 @@ test('a browser logs a whole training day offline and reuses the template after 
   await page.getByRole('button', { name: 'Save workout' }).click();
   await expect(page.getByText('Workout saved for 2 exercises.')).toBeVisible();
   await expect(page.getByText('3 pending changes')).toBeVisible();
+  await expect(completedExercises(page).getByText('Trained 1 time', { exact: true })).toHaveCount(2);
+  await expect(completedExercises(page).getByRole('heading', { name: 'Lunge' })).toHaveCount(0);
+  await expect(dayHistory(page, 'Squat')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Squat', exact: true }).getByLabel('Weight in kg')).toBeEmpty();
+  await page.getByRole('button', { name: 'History for Squat' }).click();
+  await expect(dayHistory(page, 'Squat').getByRole('article')).toHaveCount(1);
+  await expect(dayHistory(page, 'Squat').getByRole('listitem')).toHaveText([/60 kg.*8 reps/, /65 kg.*5 reps/]);
+  await expect(dayHistory(page, 'Squat').getByText('Pending', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.reload();
@@ -36,6 +45,8 @@ test('a browser logs a whole training day offline and reuses the template after 
   await expect(page.getByLabel('Select training day').locator('option:checked')).toHaveText('Legday');
   await expect(page.getByRole('region', { name: 'Squat' }).getByLabel('Weight in kg')).toBeEmpty();
   await expect(page.getByText('3 pending changes')).toBeVisible();
+  await expect(completedExercises(page).getByText('Trained 1 time', { exact: true })).toHaveCount(2);
+  await expect(dayHistory(page, 'Squat')).toHaveCount(0);
   const id = await page.getByLabel('Select training day').inputValue();
   const upload = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/training-days/changes'));
   await page.context().setOffline(false);
@@ -75,6 +86,9 @@ test('a browser logs a whole training day offline and reuses the template after 
     await expect(history(page).getByText('12 reps')).toBeVisible();
 
     await goToDays(page);
+    await expect(completedExercises(page).getByText('Trained 2 times', { exact: true })).toBeVisible();
+    await expect(completedExercises(page).getByText('Trained 1 time', { exact: true })).toBeVisible();
+    await expect(dayHistory(page, 'Squat')).toHaveCount(0);
     await page.context().setOffline(true);
     await page.getByRole('button', { name: 'Edit day' }).click();
     await page.getByRole('checkbox', { name: 'Lunge' }).uncheck();

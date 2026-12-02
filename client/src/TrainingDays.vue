@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
+import DayHistory from './DayHistory.vue';
 import DayWorkout from './DayWorkout.vue';
 import { displayLocale } from './format';
 import { maxDayExercises, maxExerciseName, type TrainingDay, type TrainingEntry, type TrainingRecord } from './training';
@@ -107,5 +108,6 @@ async function remove() {
       <p v-else-if="active?.row.pending && !form" class="exercise-pending entry-status pending">Training day pending</p>
     </div>
     <DayWorkout v-if="active?.row.local" v-show="!form" :key="active.row.id" :exercises="members" :busy="busy" :save="logDay" />
+    <DayHistory v-if="active?.row.local" v-show="!form" :key="active.row.id" :exercises="members" :rows="training" />
   </section>
 </template>
