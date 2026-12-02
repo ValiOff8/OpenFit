@@ -24,7 +24,6 @@ public sealed class OpenFitApp : Application
     {
         var web = new HybridWebView();
         var page = new ContentPage { Content = web, SafeAreaEdges = SafeAreaEdges.All };
-        var bridge = new ApiBridge();
         web.RawMessageReceived += async (_, args) =>
         {
             var message = args.Message;
@@ -47,7 +46,7 @@ public sealed class OpenFitApp : Application
                 return;
             }
 
-            var response = await bridge.Request(message);
+            var response = await AppBridge.Request(message);
             if (response is not null) web.Dispatcher.Dispatch(() => web.SendRawMessage(response));
         };
         return new Window(page) { Title = "OpenFit" };

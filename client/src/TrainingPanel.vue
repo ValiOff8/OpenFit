@@ -12,6 +12,7 @@ import { blankSet, highestWeight, maxExerciseName, parseSets, type Exercise, typ
 import type { ViewRow } from './vault';
 
 type TrainingRow = ViewRow<TrainingRecord>;
+const localOnly = __OPENFIT_OFFLINE__;
 const props = defineProps<{
   rows: TrainingRow[];
   busy: boolean;
@@ -207,7 +208,7 @@ async function acceptServer(row: TrainingRow) {
                   <p v-if="!row.local" class="muted">Deleted</p>
                   <p v-if="row.conflict" class="entry-status pending">Conflict</p>
                   <p v-else-if="row.pending" class="entry-status pending">Pending</p>
-                  <p v-else class="entry-status">Up to date</p>
+                  <p v-else-if="!localOnly" class="entry-status">Up to date</p>
                 </div>
                 <div class="row-actions">
                   <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy"

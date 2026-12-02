@@ -1,10 +1,4 @@
-declare global {
-  interface Window {
-    HybridWebView?: {
-      SendRawMessage(message: string): void;
-    };
-  }
-}
+import { bridgeRequest } from './bridge';
 
 export class ApiError extends Error {
   constructor(public status: number, public data?: unknown) {
@@ -15,37 +9,6 @@ export class ApiError extends Error {
       429: 'Too many requests. Try again in a minute.',
     } as Record<number, string>)[status] ?? 'The server could not process the request.');
   }
-}
-
-interface BridgeResponse { id: string; status: number; content: string }
-const pending = new Map<string, (response: BridgeResponse) => void>();
-window.addEventListener('HybridWebViewMessageReceived', event => {
-  const response = JSON.parse((event as CustomEvent<{message: string}>).detail.message) as BridgeResponse;
-  pending.get(response.id)?.(response);
-});
-
-function bridgeRequest(method: string, path: string, body: unknown, token: string): Promise<BridgeResponse> {
-  const id = crypto.randomUUID();
-  return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      pending.delete(id);
-      reject(new ApiError(0));
-    }, 7500);
-    pending.set(id, response => {
-      window.clearTimeout(timer);
-      pending.delete(id);
-      resolve(response);
-    });
-    try {
-      window.HybridWebView!.SendRawMessage(JSON.stringify({
-        id, method, path, body: body === undefined ? '' : JSON.stringify(body), token,
-      }));
-    } catch (error) {
-      window.clearTimeout(timer);
-      pending.delete(id);
-      reject(error);
-    }
-  });
 }
 
 export async function api<T>(path: string, body?: unknown, token = ''): Promise<T> {

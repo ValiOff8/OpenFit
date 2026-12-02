@@ -1,10 +1,16 @@
 import { readonly, ref } from 'vue';
-import { api } from './api';
+import { bridgeRequest } from './bridge';
 
 const store = 'settings';
 const androidPreference = '/preferences/dark-mode';
 type Theme = 'light' | 'dark';
 let database: Promise<IDBDatabase> | undefined;
+
+async function nativeTheme(dark?: boolean): Promise<unknown> {
+  const { status, content } = await bridgeRequest(dark === undefined ? 'GET' : 'POST', androidPreference, dark);
+  if (status !== 200) throw new Error('Could not access Android theme preferences.');
+  return content ? JSON.parse(content) : undefined;
+}
 
 function openPreferences() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -46,7 +52,7 @@ export async function initializeTheme() {
   let saved: unknown;
   try {
     if (window.HybridWebView) {
-      const dark = await api<boolean | null>(androidPreference);
+      const dark = await nativeTheme();
       if (typeof dark === 'boolean') {
         applyTheme(dark ? 'dark' : 'light');
         return;
@@ -59,7 +65,7 @@ export async function initializeTheme() {
       request.onerror = () => reject(request.error);
     });
     if (window.HybridWebView && (saved === 'dark' || saved === 'light')) {
-      await api(androidPreference, saved === 'dark');
+      await nativeTheme(saved === 'dark');
     }
   } catch {
     // Keep a readable legacy choice if migration fails and retry it on the next launch.
@@ -74,7 +80,7 @@ export async function toggleTheme() {
   const next = currentTheme.value === 'dark' ? 'light' : 'dark';
   try {
     if (window.HybridWebView) {
-      await api(androidPreference, next === 'dark');
+      await nativeTheme(next === 'dark');
     } else {
       const db = await openPreferences();
       await new Promise<void>((resolve, reject) => {

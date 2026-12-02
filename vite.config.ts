@@ -24,7 +24,7 @@ self.addEventListener('fetch', event => {
     .then(cached => cached || fetch(event.request)));
 });`;
 
-function offlineShell(android: boolean): Plugin {
+function offlineShell(android: boolean, localOnly: boolean): Plugin {
   return {
     name: 'openfit-offline-shell',
     apply: 'build',
@@ -33,7 +33,8 @@ function offlineShell(android: boolean): Plugin {
       handler: () => [
         { tag: 'meta', attrs: {
           'http-equiv': 'Content-Security-Policy',
-          content: "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
+          content: "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; " +
+            (localOnly ? "script-src 'self'; connect-src 'self'" : "script-src 'self' 'wasm-unsafe-eval'"),
         }, injectTo: 'head-prepend' },
         { tag: 'script', attrs: { src: './_framework/hybridwebview.js' }, injectTo: 'head-prepend' },
       ],
@@ -54,12 +55,17 @@ function offlineShell(android: boolean): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
-  root: 'client',
-  base: './',
-  plugins: [vue(), offlineShell(mode === 'android')],
-  build: {
-    outDir: mode === 'android' ? 'dist-android' : 'dist',
-    rollupOptions: { output: { manualChunks: { opaque: ['@serenity-kit/opaque'] } } },
-  },
-}));
+export default defineConfig(({ mode }) => {
+  const localOnly = mode === 'android-offline';
+  const android = localOnly || mode === 'android';
+  return {
+    root: 'client',
+    base: './',
+    define: { __OPENFIT_OFFLINE__: localOnly },
+    plugins: [vue(), offlineShell(android, localOnly)],
+    build: {
+      outDir: localOnly ? 'offline/dist' : android ? 'dist-android' : 'dist',
+      rollupOptions: localOnly ? undefined : { output: { manualChunks: { opaque: ['@serenity-kit/opaque'] } } },
+    },
+  };
+});

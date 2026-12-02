@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { api, ApiError } from './api';
-import { credential, login, type Session } from './auth';
+import type { Session } from './auth';
 import { base64, random, type Weight } from './crypto';
-import { claimVault, Vault, type ViewRow } from './vault';
+import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
 import { savingTheme, theme, themeSaveFailed, toggleTheme } from './theme';
 import ConfirmDelete from './ConfirmDelete.vue';
@@ -18,6 +18,7 @@ import TrainingDays from './TrainingDays.vue';
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
+const localOnly = __OPENFIT_OFFLINE__;
 const mode = ref<Mode>('login');
 const username = ref('');
 const password = ref('');
@@ -104,13 +105,30 @@ async function action(work: () => Promise<void>, syncAfter = false) {
   try { await work(); finished = true; }
   catch (reason) { error.value = describeError(reason); }
   finally { busy.value = false; }
-  if (finished && syncAfter) syncRequested = true;
-  if (syncRequested && !syncing.value) void sync();
+  if (!__OPENFIT_OFFLINE__) {
+    if (finished && syncAfter) syncRequested = true;
+    if (syncRequested && !syncing.value) void sync();
+  }
   return finished;
 }
 
+function openDeviceVault() {
+  void action(async () => {
+    const device = await Vault.device();
+    release = device.release;
+    vault.value = device.vault;
+    try { await refresh(); }
+    catch (reason) {
+      vault.value = undefined;
+      release();
+      release = undefined;
+      throw reason;
+    }
+  });
+}
+
 async function unlockOnline(user: string, pass: string, session: Session, raw: BufferSource) {
-  vault.value = await Vault.online(user, session.accountId, pass, raw);
+  vault.value = await AccountVault.online(user, session.accountId, pass, raw);
   accountName.value = user;
   token = session.token;
   reconnectPassword = '';
@@ -132,6 +150,7 @@ async function refresh() {
 }
 
 async function submitAuth() {
+  if (__OPENFIT_OFFLINE__) return;
   await action(async () => {
     const user = username.value.trim().toLowerCase();
     const pass = password.value;
@@ -139,6 +158,7 @@ async function submitAuth() {
     if (mode.value !== 'login' && pass.length < 12) throw new Error('Use at least 12 characters for your password.');
     release = await claimVault(user);
     try {
+      const { credential, login } = await import('./auth');
       if (mode.value === 'login') {
         try {
           const session = await login(user, pass, 'password');
@@ -146,7 +166,7 @@ async function submitAuth() {
           finally { new Uint8Array(session.raw).fill(0); }
         } catch (reason) {
           if (!(reason instanceof ApiError) || reason.status !== 0) throw reason;
-          vault.value = await Vault.offline(user, pass);
+          vault.value = await AccountVault.offline(user, pass);
           accountName.value = user;
           reconnectPassword = pass;
           password.value = '';
@@ -211,7 +231,9 @@ function cancelAccount() {
 }
 
 async function sync(manual = false) {
-  if (!vault.value || busy.value || syncing.value) return;
+  if (__OPENFIT_OFFLINE__) return;
+  const current = vault.value;
+  if (!(current instanceof AccountVault) || busy.value || syncing.value) return;
   syncRequested = false;
   if (!token && !reconnectPassword) {
     phase.value = 'reauth';
@@ -223,13 +245,14 @@ async function sync(manual = false) {
   syncError.value = '';
   try {
     if (!token) {
+      const { login } = await import('./auth');
       const session = await login(accountName.value, reconnectPassword, 'password');
       new Uint8Array(session.raw).fill(0);
-      if (session.accountId !== vault.value.accountId) throw new ApiError(401);
+      if (session.accountId !== current.accountId) throw new ApiError(401);
       token = session.token;
       reconnectPassword = '';
     }
-    await vault.value.sync(token);
+    await current.sync(token);
     lastSync.value = new Date().toISOString();
     phase.value = window.HybridWebView || navigator.onLine ? 'synced' : 'offline';
   } catch (reason) {
@@ -260,6 +283,7 @@ async function selectSection(next: typeof section.value) {
 }
 
 async function lock() {
+  if (__OPENFIT_OFFLINE__) return;
   if (busy.value || syncing.value) return;
   if (trainingDaysPanel.value) {
     busy.value = true;
@@ -320,8 +344,11 @@ function remove(row: ViewRow) {
 }
 
 function useServer(row: ViewRow) {
+  if (__OPENFIT_OFFLINE__) return;
+  const current = vault.value;
+  if (!(current instanceof AccountVault)) return;
   void action(async () => {
-    await vault.value!.useServer(row.id, row.stamp);
+    await current.useServer(row.id, row.stamp);
     if (editing.value?.id === row.id) resetForm();
     await refresh();
   }, true);
@@ -334,9 +361,12 @@ function saveTraining(id: string, value: TrainingRecord | null, stamp?: string) 
   }, true);
 }
 
-function useTrainingServer(row: ViewRow<TrainingRecord>) {
+async function useTrainingServer(row: ViewRow<TrainingRecord>) {
+  if (__OPENFIT_OFFLINE__) return false;
+  const current = vault.value;
+  if (!(current instanceof AccountVault)) return false;
   return action(async () => {
-    await vault.value!.useServer(row.id, row.stamp, 'trainingRows');
+    await current.useServer(row.id, row.stamp, 'trainingRows');
     await refresh();
   }, true);
 }
@@ -350,28 +380,35 @@ function saveDay(id: string, value: TrainingDay | null, stamp?: string) {
 
 async function saveWorkout(changes: WorkoutChange[]) {
   const current = vault.value;
-  if (!current) throw new Error('Unlock your account to save this workout.');
+  if (!current) throw new Error(__OPENFIT_OFFLINE__ ? 'Open local storage to save this workout.' : 'Unlock your account to save this workout.');
   const stamps = await current.saveWorkout(changes);
   try { await refresh(); }
   catch (reason) { error.value = describeError(reason); }
-  syncRequested = true;
-  if (!syncing.value && !busy.value) void sync();
+  if (!__OPENFIT_OFFLINE__) {
+    syncRequested = true;
+    if (!syncing.value && !busy.value) void sync();
+  }
   return stamps;
 }
 
-function useDayServer(row: ViewRow<TrainingDay>) {
+async function useDayServer(row: ViewRow<TrainingDay>) {
+  if (__OPENFIT_OFFLINE__) return false;
+  const current = vault.value;
+  if (!(current instanceof AccountVault)) return false;
   return action(async () => {
-    await vault.value!.useServer(row.id, row.stamp, 'dayRows');
+    await current.useServer(row.id, row.stamp, 'dayRows');
     await refresh();
   }, true);
 }
 
 function submitPasswordChange() {
+  if (__OPENFIT_OFFLINE__) return;
   if (syncing.value) return;
   void action(async () => {
     if ((await trainingDaysPanel.value?.flushWorkout()) === false) return;
     const pass = newPassword.value;
     if (pass.length < 12) throw new Error('Use at least 12 characters for your new password.');
+    const { credential, login } = await import('./auth');
     const current = await login(accountName.value, oldPassword.value, 'password');
     try {
       if (current.accountId !== vault.value!.accountId) throw new ApiError(401);
@@ -391,21 +428,27 @@ function offlineUnavailable() { offlineWarning.value = true; }
 function saveWorkoutOnHide() {
   if (document.visibilityState === 'hidden') void trainingDaysPanel.value?.flushWorkout();
 }
-let interval: number;
+let interval: number | undefined;
 onMounted(() => {
+  document.addEventListener('visibilitychange', saveWorkoutOnHide);
+  if (__OPENFIT_OFFLINE__) {
+    openDeviceVault();
+    return;
+  }
   window.addEventListener('online', online);
   window.addEventListener('offline', offline);
   window.addEventListener('openfit-offline-unavailable', offlineUnavailable);
-  document.addEventListener('visibilitychange', saveWorkoutOnHide);
   interval = window.setInterval(() => {
     if (document.visibilityState === 'visible') void sync();
   }, 5000);
 });
 onUnmounted(() => {
-  clearInterval(interval);
-  window.removeEventListener('online', online);
-  window.removeEventListener('offline', offline);
-  window.removeEventListener('openfit-offline-unavailable', offlineUnavailable);
+  if (!__OPENFIT_OFFLINE__) {
+    clearInterval(interval);
+    window.removeEventListener('online', online);
+    window.removeEventListener('offline', offline);
+    window.removeEventListener('openfit-offline-unavailable', offlineUnavailable);
+  }
   document.removeEventListener('visibilitychange', saveWorkoutOnHide);
   release?.();
 });
@@ -419,7 +462,7 @@ onUnmounted(() => {
         <button class="quiet theme-toggle" type="button" :aria-pressed="theme === 'dark'" :disabled="savingTheme" @click="toggleTheme">
           <span class="theme-switch" aria-hidden="true"></span>Dark mode
         </button>
-        <button v-if="vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
+        <button v-if="!localOnly && vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
       </div>
     </header>
 
@@ -428,7 +471,7 @@ onUnmounted(() => {
       <p v-if="offlineWarning" class="notice" role="status">The browser could not save the app for offline use.</p>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
-      <section v-if="pendingAccount" class="auth card" aria-labelledby="recovery-heading">
+      <section v-if="!localOnly && pendingAccount" class="auth card" aria-labelledby="recovery-heading">
         <h1 id="recovery-heading">Save your recovery code</h1>
         <p>Keep this code somewhere safe. Use it to recover your history on a new device.</p>
         <output class="code" data-testid="recovery-code">{{ pendingAccount.code }}</output>
@@ -437,7 +480,7 @@ onUnmounted(() => {
         <button class="quiet" type="button" :disabled="busy" @click="cancelAccount">Cancel</button>
       </section>
 
-      <section v-else-if="!vault" class="auth card" aria-labelledby="auth-heading">
+      <section v-else-if="!localOnly && !vault" class="auth card" aria-labelledby="auth-heading">
         <h1 id="auth-heading">{{ headings[mode] }}</h1>
         <form @submit.prevent="submitAuth">
           <label for="username">Username</label>
@@ -457,6 +500,11 @@ onUnmounted(() => {
         </nav>
       </section>
 
+      <section v-else-if="!vault" class="card">
+        <p v-if="busy || !error" role="status">Opening local storage…</p>
+        <button v-else type="button" @click="openDeviceVault">Retry opening local storage</button>
+      </section>
+
       <template v-else>
         <nav class="sections" aria-label="Sections">
           <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="selectSection('weight')">Body weight</button>
@@ -471,7 +519,7 @@ onUnmounted(() => {
             <p v-else class="muted">Log your first weight measurement.</p>
           </div>
           <h1 v-else>{{ section === 'training' ? 'Training' : 'Training days' }}</h1>
-          <div class="sync" aria-label="Sync">
+          <div v-if="!localOnly" class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
               <span v-if="pendingCount">{{ pendingCount === 1 ? '1 pending change' : pendingCount + ' pending changes' }}</span>
@@ -517,7 +565,7 @@ onUnmounted(() => {
                       <small v-if="row.local"><time :datetime="row.local.measuredAt">{{ formatDate(row.local) }}</time></small>
                       <small v-if="row.conflict">Conflict · Server: {{ row.remote ? formatWeight(row.remote) + ' · ' + formatDate(row.remote) : 'deleted' }}</small>
                       <small v-else-if="row.pending" class="entry-status pending">Pending</small>
-                      <small v-else class="entry-status">Up to date</small>
+                      <small v-else-if="!localOnly" class="entry-status">Up to date</small>
                     </div>
                     <div class="row-actions">
                       <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Review or edit versions' : 'Edit' }}</button>
@@ -532,7 +580,7 @@ onUnmounted(() => {
           </section>
         </div>
 
-        <section class="account">
+        <section v-if="!localOnly" class="account">
           <button type="button" class="quiet" @click="changePassword = !changePassword">{{ changePassword ? 'Close password form' : 'Change password' }}</button>
           <form v-if="changePassword" class="card" @submit.prevent="submitPasswordChange">
             <input type="text" autocomplete="username" hidden :value="accountName">

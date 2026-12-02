@@ -6,6 +6,7 @@ import SetHistory from './SetHistory.vue';
 import type { TrainingEntry, TrainingRecord } from './training';
 import type { ViewRow } from './vault';
 
+const localOnly = __OPENFIT_OFFLINE__;
 const props = defineProps<{
   exercises: { id: string; name: string }[];
   rows: ViewRow<TrainingRecord>[];
@@ -56,7 +57,7 @@ watch(completed, list => {
                   <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
                   <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Training.</p>
                   <p v-else-if="row.pending" class="entry-status pending">Pending</p>
-                  <p v-else class="entry-status">Up to date</p>
+                  <p v-else-if="!localOnly" class="entry-status">Up to date</p>
                 </div>
                 <SetHistory :sets="session.sets" label="Saved sets" />
               </article>

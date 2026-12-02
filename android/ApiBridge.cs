@@ -2,20 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace OpenFit.Mobile;
 
-internal record BridgeRequest(Guid Id, string Method, string Path, string Body, string Token);
-internal record BridgeResponse(Guid Id, int Status, string Content);
-
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(BridgeRequest))]
-[JsonSerializable(typeof(BridgeResponse))]
-internal partial class BridgeJson : JsonSerializerContext;
-
-internal sealed class ApiBridge
+internal static class ApiBridge
 {
     private static readonly HttpClient Client = new(new HttpClientHandler
     {
@@ -43,20 +33,13 @@ internal sealed class ApiBridge
         "/auth/recover", "/auth/password", "/auth/logout", "/entries/changes", "/training/changes", "/training-days/changes"
     };
 
-    internal async Task<string?> Request(string? payload)
+    internal static async Task<BridgeResponse> Request(BridgeRequest message)
     {
-        if (payload is null || payload.Length > 40_000) return null;
-        BridgeRequest? message;
-        try { message = JsonSerializer.Deserialize(payload, BridgeJson.Default.BridgeRequest); }
-        catch (JsonException) { return null; }
-        if (message is null || message.Id == Guid.Empty) return null;
         var (id, method, path, body, token) = message;
-        if (path == "/preferences/dark-mode")
-            return await Task.Run(() => DarkModePreference(message));
         if (!(method == "GET" && (path is "/entries" or "/training" or "/training-days") || method == "POST" && PostPaths.Contains(path)) ||
             body is null || body.Length > 16_384 || token is null ||
             token.Length != 0 && (token.Length != 64 || !token.All(Uri.IsHexDigit)))
-            return Response(id, 400, "");
+            return new(id, 400, "");
 
         using var request = new HttpRequestMessage(new HttpMethod(method), "/api" + path);
         if (method == "POST") request.Content = new StringContent(body, Encoding.UTF8, "application/json");
@@ -64,43 +47,12 @@ internal sealed class ApiBridge
         try
         {
             using var response = await Client.SendAsync(request);
-            return Response(id, (int)response.StatusCode, await response.Content.ReadAsStringAsync());
+            return new(id, (int)response.StatusCode, await response.Content.ReadAsStringAsync());
         }
         // AndroidMessageHandler can surface DNS failures directly as WebException.
         catch (Exception exception) when (exception is HttpRequestException or WebException or TaskCanceledException)
         {
-            return Response(id, 0, "");
+            return new(id, 0, "");
         }
     }
-
-    private static string DarkModePreference(BridgeRequest message)
-    {
-        const string key = "dark-mode";
-        try
-        {
-            var preferences = Android.App.Application.Context.GetSharedPreferences("openfit-appearance", Android.Content.FileCreationMode.Private)!;
-            switch (message)
-            {
-                case { Method: "GET", Body: "", Token: "" }:
-                    if (!preferences.Contains(key)) return Response(message.Id, 200, "null");
-                    return Response(message.Id, 200, preferences.GetBoolean(key, false) ? "true" : "false");
-                case { Method: "POST", Body: "true" or "false", Token: "" }:
-                    using (var editor = preferences.Edit()!)
-                    {
-                        editor.PutBoolean(key, message.Body == "true");
-                        // Acknowledge the toggle only after the value is on disk, even if the app stops immediately.
-                        return Response(message.Id, editor.Commit() ? 200 : 500, "");
-                    }
-                default:
-                    return Response(message.Id, 400, "");
-            }
-        }
-        catch (Java.Lang.RuntimeException)
-        {
-            return Response(message.Id, 500, "");
-        }
-    }
-
-    private static string Response(Guid id, int status, string content) =>
-        JsonSerializer.Serialize(new BridgeResponse(id, status, content), BridgeJson.Default.BridgeResponse);
 }

@@ -5,6 +5,7 @@
   "scripts": {
     "build": "vue-tsc --noEmit && vite build",
     "build:android": "vue-tsc --noEmit && vite build --mode android",
+    "build:android:offline": "vue-tsc --noEmit && vite build --mode android-offline",
     "test": "playwright test",
     "setup:keys": "node server/opaque-worker.mjs --setup"
   },

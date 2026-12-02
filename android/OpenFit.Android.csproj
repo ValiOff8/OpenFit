@@ -12,20 +12,44 @@
     <ApplicationDisplayVersion>0.2.6</ApplicationDisplayVersion>
     <ApplicationVersion>8</ApplicationVersion>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
-    <AndroidPackageFormats>apk</AndroidPackageFormats>
-    <!-- adb install and the emulator test install the APK directly. -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <OpenFitEdition Condition="'$(OpenFitEdition)' == ''">Sync</OpenFitEdition>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OpenFitEdition)' == 'Sync'">
+    <AndroidManifest>Platforms/Android/AndroidManifest.Sync.xml</AndroidManifest>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
     <OpenFitApiOrigin Condition="'$(OpenFitApiOrigin)' == '' and '$(Configuration)' == 'Debug'">http://127.0.0.1:5080</OpenFitApiOrigin>
+    <OpenFitFrontendAssets>../client/dist-android</OpenFitFrontendAssets>
+    <OpenFitFrontendBuild>build:android</OpenFitFrontendBuild>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OpenFitEdition)' == 'Offline'">
+    <ApplicationId>org.openfit.offline</ApplicationId>
+    <AndroidManifest>Platforms/Android/AndroidManifest.Offline.xml</AndroidManifest>
+    <AndroidPackageFormats Condition="'$(Configuration)' == 'Release'">aab</AndroidPackageFormats>
+    <AndroidPackageFormats Condition="'$(Configuration)' != 'Release'">apk</AndroidPackageFormats>
+    <AndroidNeedsInternetPermission>false</AndroidNeedsInternetPermission>
+    <DefineConstants>$(DefineConstants);OPENFIT_OFFLINE</DefineConstants>
+    <OutputPath>bin/Offline/$(Configuration)/</OutputPath>
+    <IntermediateOutputPath>obj/Offline/$(Configuration)/</IntermediateOutputPath>
+    <OpenFitFrontendAssets>../client/offline/dist</OpenFitFrontendAssets>
+    <OpenFitFrontendBuild>build:android:offline</OpenFitFrontendBuild>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
-    <MauiAsset Include="../client/dist-android/**/*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiAsset Condition="'$(OpenFitFrontendAssets)' != ''" Include="$(OpenFitFrontendAssets)/**/*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OpenFitEdition)' == 'Sync'">
     <AssemblyMetadata Include="OpenFitApiOrigin" Value="$(OpenFitApiOrigin)" />
   </ItemGroup>
+  <ItemGroup Condition="'$(OpenFitEdition)' == 'Offline'">
+    <Compile Remove="ApiBridge.cs" />
+    <AndroidResource Remove="Platforms/Android/Resources/xml/openfit_network.xml" />
+  </ItemGroup>
   <Target Name="ValidateOpenFitBuild" BeforeTargets="PrepareForBuild">
-    <Error Condition="!Exists('../client/dist-android/index.html')" Text="Run npm run build:android in the repository root before building the APK." />
-    <Error Condition="'$(OpenFitApiOrigin)' == ''" Text="Set OpenFitApiOrigin to the HTTPS origin of the API." />
-    <Error Condition="'$(Configuration)' == 'Release' and !$([System.String]::Copy('$(OpenFitApiOrigin)').StartsWith('https://'))" Text="A Release APK requires an HTTPS OpenFitApiOrigin." />
-    <Error Condition="'$(Configuration)' == 'Release' and ('$(AndroidKeyStore)' != 'true' or !Exists('$(AndroidSigningKeyStore)') or '$(AndroidSigningKeyAlias)' == '' or '$(AndroidSigningKeyPass)' == '' or '$(AndroidSigningStorePass)' == '')" Text="Set AndroidKeyStore and all AndroidSigning properties to sign a Release APK." />
+    <Error Condition="'$(OpenFitEdition)' != 'Sync' and '$(OpenFitEdition)' != 'Offline'" Text="Set OpenFitEdition to Sync or Offline." />
+    <Error Condition="!Exists('$(OpenFitFrontendAssets)/index.html')" Text="Run npm run $(OpenFitFrontendBuild) in the repository root before building for Android." />
+    <Error Condition="'$(OpenFitEdition)' == 'Sync' and '$(OpenFitApiOrigin)' == ''" Text="Set OpenFitApiOrigin to the HTTPS origin of the API." />
+    <Error Condition="'$(OpenFitEdition)' == 'Sync' and '$(Configuration)' == 'Release' and !$([System.String]::Copy('$(OpenFitApiOrigin)').StartsWith('https://'))" Text="A Sync Release APK requires an HTTPS OpenFitApiOrigin." />
+    <Error Condition="'$(Configuration)' == 'Release' and ('$(AndroidKeyStore)' != 'true' or !Exists('$(AndroidSigningKeyStore)') or '$(AndroidSigningKeyAlias)' == '' or '$(AndroidSigningKeyPass)' == '' or '$(AndroidSigningStorePass)' == '')" Text="Set AndroidKeyStore and all AndroidSigning properties to sign a Release Android package." />
   </Target>
 </Project>

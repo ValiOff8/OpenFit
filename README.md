@@ -8,7 +8,7 @@ OpenFit tracks body weight and strength training on Android and the web.
 - Log weight and reps for each set and chart your progress by exercise.
 - Group exercises into reusable training days that save completed sets automatically.
 - Use the current time or log past measurements and workouts.
-- Log offline, sync encrypted entries across devices, and recover access with a recovery code.
+- Log offline in both editions. The self-hosted edition also syncs encrypted entries across devices and supports account recovery with a recovery code.
 
 ## Screenshots
 
@@ -26,5 +26,6 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 ## Build and deploy
 
-- **Build** the web client with `npm ci` and `npm run build`. For Android, run `npm run build:android` and `dotnet build android/OpenFit.Android.csproj`. [Local setup](docs/operations.md#run-locally)
-- **Deploy** on Linux with Docker Compose. Set `OPENFIT_HOSTNAME`, run `sh deploy/openfit.sh init` once, then `sh deploy/openfit.sh up`. [Deployment and APK signing](docs/operations.md)
+- **Offline for Google Play** opens directly to tracking and keeps entries on the device. [Build the signed Android App Bundle](docs/operations.md#sign-the-google-play-bundle)
+- **Self-hosted web and Android** use your server for accounts and encrypted sync. Build the web client with `npm ci` and `npm run build`. For Android, run `npm run build:android` and `dotnet build android/OpenFit.Android.csproj`. [Local setup](docs/operations.md#run-locally)
+- **Deploy** on Linux with Docker Compose. Set `OPENFIT_HOSTNAME`, run `sh deploy/openfit.sh init` once, then `sh deploy/openfit.sh up`. [Server deployment](docs/operations.md#linux-server) · [Self-hosted APK signing](docs/operations.md#sign-the-android-apk)

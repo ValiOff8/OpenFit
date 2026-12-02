@@ -13,12 +13,12 @@ interface Row {
 interface State {
   version: 1;
   accountId: string;
-  salt: string;
-  wrap: string;
   rows: Record<string, Row>;
   trainingRows?: Record<string, Row>;
   dayRows?: Record<string, Row>;
 }
+interface AccountState extends State { salt: string; wrap: string }
+interface DeviceState extends State { deviceKey: CryptoKey }
 export interface ViewRow<T = Weight> {
   id: string;
   local: T | null;
@@ -32,10 +32,8 @@ export class WorkoutChangedError extends Error {}
 type Collection = 'rows' | 'trainingRows' | 'dayRows';
 type Decode<T> = (key: CryptoKey, accountId: string, id: string, cipher: string) => Promise<T>;
 
-const endpoint = { rows: '/entries', trainingRows: '/training', dayRows: '/training-days' } satisfies Record<Collection, string>;
-
-const storageKey = (username: string) => 'openfit-v1:' + username;
-const offlineLabel = (id: string) => 'openfit-v1:offline:' + id;
+const deviceProfile = '@device';
+const storageKey = (profile: string) => 'openfit-v1:' + profile;
 const hasPending = (row: Row) => !!(row.draft || row.inFlight);
 const localCipher = (row: Row) => (row.draft ?? row.inFlight ?? row.entry)?.cipher;
 // Uploading or acknowledging the same local value does not invalidate an open editor.
@@ -69,27 +67,31 @@ function openDatabase() {
   return database;
 }
 
-async function write(username: string, state: State) {
+async function write(profile: string, state: State) {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(vaultStore, 'readwrite', { durability: 'strict' });
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error ?? new Error('Local save was interrupted.'));
-    transaction.objectStore(vaultStore).put(state, username);
+    transaction.objectStore(vaultStore).put(state, profile);
   });
 }
 
-async function read(username: string): Promise<State | null> {
+async function readSaved<T extends State>(profile: string) {
   const db = await openDatabase();
-  const saved = await new Promise<State | undefined>((resolve, reject) => {
-    const request = db.transaction(vaultStore).objectStore(vaultStore).get(username);
+  return new Promise<T | undefined>((resolve, reject) => {
+    const request = db.transaction(vaultStore).objectStore(vaultStore).get(profile);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+async function readAccount(username: string): Promise<AccountState | null> {
+  const saved = await readSaved<AccountState>(username);
   const key = storageKey(username);
   const legacy = localStorage.getItem(key);
   if (!saved && legacy === null) return null;
-  const state = saved ?? JSON.parse(legacy!) as State;
+  const state = saved ?? JSON.parse(legacy!) as AccountState;
   if (state?.version !== 1) throw new Error('Unknown local storage version.');
   if (!saved) await write(username, state);
   // Keep old data until the migration is durable, including after an interrupted migration.
@@ -97,11 +99,11 @@ async function read(username: string): Promise<State | null> {
   return state;
 }
 
-export async function claimVault(username: string): Promise<() => void> {
+export async function claimVault(profile: string, inUse = 'This account is already open in another tab.'): Promise<() => void> {
   if (!navigator.locks) throw new Error('This browser version lacks support for local storage.');
   return new Promise((resolve, reject) => {
-    void navigator.locks.request(storageKey(username), { ifAvailable: true }, lock => {
-      if (!lock) return reject(new Error('This account is already open in another tab.'));
+    void navigator.locks.request(storageKey(profile), { ifAvailable: true }, lock => {
+      if (!lock) return reject(new Error(inUse));
       return new Promise<void>(release => resolve(release));
     }).catch(reject);
   });
@@ -110,41 +112,34 @@ export async function claimVault(username: string): Promise<() => void> {
 export class Vault {
   private writes = Promise.resolve();
 
-  private constructor(private username: string, private state: State, private key: CryptoKey) {}
+  protected constructor(private profile: string, protected state: State, protected key: CryptoKey) {}
 
   get accountId() { return this.state.accountId; }
 
-  static async online(username: string, id: string, password: string, raw: BufferSource) {
-    const old = await read(username);
-    if (old && old.accountId !== id) {
-      throw new Error('Local storage belongs to another account. Use a separate browser profile for this account.');
-    }
-    const salt = base64(random(16));
-    const wrap = await seal(await offlineKey(password, salt), raw, offlineLabel(id));
-    const state: State = { ...old, version: 1, accountId: id, salt, wrap, rows: old?.rows ?? {} };
-    const vault = new Vault(username, state, await dataKey(raw));
-    await vault.commit(state);
-    return vault;
-  }
-
-  static async offline(username: string, password: string) {
-    const state = await read(username);
-    if (!state) throw new Error('Sign in online on this device first.');
+  static async device() {
+    const release = await claimVault(deviceProfile, 'OpenFit is already open in another window.');
     try {
-      const raw = await open(await offlineKey(password, state.salt), state.wrap, offlineLabel(state.accountId));
-      try { return new Vault(username, state, await dataKey(raw)); }
-      finally { new Uint8Array(raw).fill(0); }
-    } catch {
-      throw new Error('This password cannot unlock your local data.');
+      const saved = await readSaved<DeviceState>(deviceProfile);
+      if (saved && (saved.version !== 1 || !saved.deviceKey)) throw new Error('Unknown local storage version.');
+      const state: DeviceState = saved ?? {
+        version: 1, accountId: crypto.randomUUID(), rows: {},
+        deviceKey: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
+      };
+      const vault = new Vault(deviceProfile, state, state.deviceKey);
+      if (!saved) await vault.commit(state);
+      return { vault, release };
+    } catch (reason) {
+      release();
+      throw reason;
     }
   }
 
-  private async commit(state: State) {
-    await write(this.username, state);
+  protected async commit(state: State) {
+    await write(this.profile, state);
     this.state = state;
   }
 
-  private update<T>(collection: Collection, fn: (rows: State['rows']) => T) {
+  protected update<T>(collection: Collection, fn: (rows: State['rows']) => T) {
     return this.serial(async () => {
       const next = structuredClone(this.state);
       const result = fn(next[collection] ??= {});
@@ -153,27 +148,15 @@ export class Vault {
     });
   }
 
-  private serial<T>(work: () => Promise<T>): Promise<T> {
+  protected serial<T>(work: () => Promise<T>): Promise<T> {
     const operation = this.writes.then(work);
     this.writes = operation.then(() => undefined, () => undefined);
     return operation;
   }
 
-  private prepareChange(collection: Collection, id: string): Promise<Change | undefined> {
-    return this.serial(async () => {
-      const row = this.state[collection]?.[id];
-      if (!row || row.conflict) return;
-      if (row.inFlight || !row.draft) return row.inFlight;
-      const change: Change = {
-        operationId: crypto.randomUUID(), entryId: id, baseVersion: row.entry?.version ?? 0, cipher: row.draft.cipher,
-      };
-      const next = structuredClone(this.state);
-      const nextRow = next[collection]![id];
-      nextRow.inFlight = change;
-      delete nextRow.draft;
-      await this.commit(next);
-      return change;
-    });
+  protected setCipher(rows: Record<string, Row>, id: string, cipher: string | null) {
+    if (cipher === null) delete rows[id];
+    else rows[id] = { entry: { id, version: 1, cipher } };
   }
 
   private async viewCollection<T>(collection: Collection, decrypt: Decode<T>): Promise<ViewRow<T>[]> {
@@ -215,7 +198,7 @@ export class Vault {
         if ((current ? revision(current) : null) !== stamp) {
           throw new WorkoutChangedError('This workout changed. Review it under Training or start a new workout.');
         }
-        setDraft(rows, id, cipher);
+        this.setCipher(rows, id, cipher);
         stamps[id] = rows[id] ? revision(rows[id]) : null;
       }
       return stamps;
@@ -237,7 +220,58 @@ export class Vault {
       if (stamp !== undefined && (!rows[id] || revision(rows[id]) !== stamp)) {
         throw new Error('This entry changed. Open it again.');
       }
-      setDraft(rows, id, cipher);
+      this.setCipher(rows, id, cipher);
+    });
+  }
+}
+
+const endpoint = { rows: '/entries', trainingRows: '/training', dayRows: '/training-days' } satisfies Record<Collection, string>;
+const offlineLabel = (id: string) => 'openfit-v1:offline:' + id;
+
+export class AccountVault extends Vault {
+  static async online(username: string, id: string, password: string, raw: BufferSource) {
+    const old = await readAccount(username);
+    if (old && old.accountId !== id) {
+      throw new Error('Local storage belongs to another account. Use a separate browser profile for this account.');
+    }
+    const salt = base64(random(16));
+    const wrap = await seal(await offlineKey(password, salt), raw, offlineLabel(id));
+    const state: AccountState = { ...old, version: 1, accountId: id, salt, wrap, rows: old?.rows ?? {} };
+    const vault = new AccountVault(username, state, await dataKey(raw));
+    await vault.commit(state);
+    return vault;
+  }
+
+  static async offline(username: string, password: string) {
+    const state = await readAccount(username);
+    if (!state) throw new Error('Sign in online on this device first.');
+    try {
+      const raw = await open(await offlineKey(password, state.salt), state.wrap, offlineLabel(state.accountId));
+      try { return new AccountVault(username, state, await dataKey(raw)); }
+      finally { new Uint8Array(raw).fill(0); }
+    } catch {
+      throw new Error('This password cannot unlock your local data.');
+    }
+  }
+
+  protected override setCipher(rows: Record<string, Row>, id: string, cipher: string | null) {
+    setDraft(rows, id, cipher);
+  }
+
+  private prepareChange(collection: Collection, id: string): Promise<Change | undefined> {
+    return this.serial(async () => {
+      const row = this.state[collection]?.[id];
+      if (!row || row.conflict) return;
+      if (row.inFlight || !row.draft) return row.inFlight;
+      const change: Change = {
+        operationId: crypto.randomUUID(), entryId: id, baseVersion: row.entry?.version ?? 0, cipher: row.draft.cipher,
+      };
+      const next = structuredClone(this.state);
+      const nextRow = next[collection]![id];
+      nextRow.inFlight = change;
+      delete nextRow.draft;
+      await this.commit(next);
+      return change;
     });
   }
 
