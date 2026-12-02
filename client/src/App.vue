@@ -571,6 +571,18 @@ onUnmounted(() => {
               <small :id="'unit-symbol-' + option.value">{{ option.unit }}</small>
             </label>
           </fieldset>
+          <div v-if="!localOnly" class="password-setting">
+            <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
+              @click="changePassword = !changePassword">Change password</button>
+            <form v-if="changePassword" id="change-password-form" @submit.prevent="submitPasswordChange">
+              <input type="text" autocomplete="username" hidden :value="accountName">
+              <label for="old-password">Current password</label>
+              <input id="old-password" v-model="oldPassword" type="password" autocomplete="current-password" maxlength="128" required>
+              <label for="new-password">New password</label>
+              <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" maxlength="128" required>
+              <button :disabled="busy || syncing">Save new password</button>
+            </form>
+          </div>
         </section>
 
         <TrainingPanel v-if="section === 'training' || section === 'settings' && previousSection === 'training'"
@@ -621,18 +633,6 @@ onUnmounted(() => {
             </HistoryList>
           </section>
         </div>
-
-        <section v-if="!localOnly && section !== 'settings'" class="account">
-          <button type="button" class="quiet" @click="changePassword = !changePassword">{{ changePassword ? 'Close password form' : 'Change password' }}</button>
-          <form v-if="changePassword" class="card" @submit.prevent="submitPasswordChange">
-            <input type="text" autocomplete="username" hidden :value="accountName">
-            <label for="old-password">Current password</label>
-            <input id="old-password" v-model="oldPassword" type="password" autocomplete="current-password" maxlength="128" required>
-            <label for="new-password">New password</label>
-            <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" maxlength="128" required>
-            <button :disabled="busy || syncing">Save new password</button>
-          </form>
-        </section>
       </template>
     </main>
   </div>

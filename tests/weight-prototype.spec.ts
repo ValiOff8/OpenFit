@@ -98,11 +98,17 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await row(phone, '75 kg').getByRole('button', { name: 'Use server version' }).click();
     await expect(row(phone, '75 kg')).toHaveCount(0);
 
-    await phone.getByRole('button', { name: 'Change password' }).click();
-    await phone.getByLabel('Current password').fill(password);
-    await phone.getByLabel('New password', { exact: true }).fill(nextPassword);
-    await phone.getByRole('button', { name: 'Save new password' }).click();
-    await expect(phone.getByRole('button', { name: 'Change password' })).toBeVisible();
+    await expect(phone.getByRole('button', { name: 'Change password' })).toHaveCount(0);
+    await phone.getByRole('button', { name: 'Settings' }).click();
+    const settings = phone.getByRole('region', { name: 'Settings' });
+    const changePassword = settings.getByRole('button', { name: 'Change password' });
+    await expect(changePassword).toHaveAttribute('aria-expanded', 'false');
+    await changePassword.click();
+    await settings.getByLabel('Current password').fill(password);
+    await settings.getByLabel('New password', { exact: true }).fill(nextPassword);
+    await settings.getByRole('button', { name: 'Save new password' }).click();
+    await expect(changePassword).toHaveAttribute('aria-expanded', 'false');
+    await phone.getByRole('button', { name: 'Weight', exact: true }).click();
     await expect(row(phone, '70 kg')).toBeVisible();
 
     await restored.goto('/');

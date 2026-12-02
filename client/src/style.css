@@ -120,6 +120,8 @@ form > button:first-of-type { margin-top: 8px; }
 .sections + .summary { margin-top: 22px; }
 .settings { max-width: 440px; }
 .settings .theme-toggle { margin-bottom: 16px; }
+.password-setting { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--border); }
+.password-setting form { margin-top: 8px; }
 .unit-options { border: 0; margin: 0; min-width: 0; padding: 0; }
 .unit-options legend { font-size: 19px; font-weight: 650; margin-bottom: 12px; padding: 0; }
 .unit-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
@@ -176,8 +178,6 @@ form > button:first-of-type { margin-top: 8px; }
 .pending { color: var(--pending); }
 .row-actions { display: flex; flex-wrap: wrap; }
 .delete-confirmation { background: var(--delete-bg); color: var(--delete-text); padding: 8px; border-radius: 9px; font-size: 13px; }
-.account { margin-top: 15px; }
-.account form { max-width: 410px; }
 .exercise-card { margin-bottom: 16px; }
 .exercise-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .exercise-heading h2, .exercise-heading h3 { margin: 0; }
@@ -277,7 +277,7 @@ form > button:first-of-type { margin-top: 8px; }
 .exercise-steps { justify-content: space-between; margin-top: 5px; }
 .next-exercise { border: 1px solid var(--field-border); }
 .workout-options { border-top: 1px solid var(--border); }
-.workout-options .disclosure { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+.workout-options .disclosure, .password-setting .disclosure { width: 100%; display: flex; align-items: center; justify-content: space-between; }
 .workout-option-fields { align-items: end; justify-content: space-between; }
 .day-workout .notice { margin-top: 0; }
 .workout-save-status { font-size: 14px; }

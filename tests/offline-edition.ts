@@ -35,6 +35,7 @@ async function recordEntries(page: Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   const theme = page.getByRole('button', { name: 'Dark mode' });
   await expect(theme).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Change password' })).toHaveCount(0);
   const nextTheme = await theme.getAttribute('aria-pressed') === 'true' ? 'false' : 'true';
   await theme.click();
   await expect(theme).toHaveAttribute('aria-pressed', nextTheme);
