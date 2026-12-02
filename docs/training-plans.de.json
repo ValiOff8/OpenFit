@@ -1,0 +1,920 @@
+{
+  "version": 1,
+  "locale": "de",
+  "researchedOn": "2026-12-02",
+  "notes": {
+    "selection": "Die Auswahl stützt sich auf dokumentierte Trainingspraxis, Anbieterprogramme und Kursbuchungen. Die Häufigkeitsangaben gelten jeweils für die untersuchte Gruppe oder Plattform.",
+    "audience": "Die Vorlagen richten sich an Erwachsene. Frauenfitness ist eine Suchkategorie. Alle Pläne lassen sich nach Ziel, Erfahrung und Ausrüstung auswählen.",
+    "provenance": "Die Quellen belegen die Formate. Tagesfolgen, Übungen und Dosierungen in plans und sessions sind eigene Beispiele. Der geführte NHS-Kurs und die beiden Varianten jedes CrossFit-Benchmarks folgen der jeweils angegebenen Originalquelle.",
+    "schedule": "Jeder Eintrag in schedule.days ist ein Kalendertag mit der Kennung einer Trainingseinheit oder null für einen Ruhetag. calendar startet am Montag und kann mehrere Wochen umfassen. rolling beginnt am ersten Trainingstag und läuft über Wochengrenzen weiter. Nach dem letzten Tag beginnt die Folge erneut.",
+    "targets": "Die Werte sind Trainingsziele. Alle sets sind Arbeitssätze. repRange und durationSecondsRange enthalten Unter- und Obergrenze. perSide zählt die Vorgabe je Seite, alternating verteilt die Gesamtzahl abwechselnd auf beide Seiten. restSeconds ist die Pause zwischen den Sätzen einer Übung.",
+    "timing": "Bei EMOM beginnt pro Minute die nächste Übung in items. Nach der letzten Übung beginnt die Liste erneut. Die verbleibende Zeit der Minute ist Pause. Im Zirkel gilt transitionSeconds zwischen Stationen und restBetweenRoundsSeconds zwischen Runden. Bei for_time werden alle Übungen einer Runde in Listenreihenfolge absolviert. repsByRound gibt die Wiederholungen je Runde an.",
+    "benchmarks": "Die Benchmarks sind einzelne Vergleichseinheiten. rx und beginner bezeichnen die Standard- und die Einstiegsversion der Quelle. loadLbByDivision gibt deren Referenzlasten in Pfund an. Für Vergleiche zählen die gewählte Variante, die tatsächlich verwendete Last und die ausgeführten Bewegungen.",
+    "scoring": "rounds_plus_reps zählt volle Runden und zusätzliche Wiederholungen. elapsed_seconds misst die Gesamtzeit, completed_intervals die vollständig absolvierten Intervalle und distance_meters die zurückgelegte Strecke."
+  },
+  "categories": {
+    "bodybuilding": "Bodybuilding",
+    "crossfit": "CrossFit",
+    "womens-fitness": "Frauenfitness"
+  },
+  "plans": [
+    {
+      "id": "bb-full-body",
+      "category": "bodybuilding",
+      "name": "Ganzkörper A/B",
+      "level": "Einstieg",
+      "goal": "An drei Tagen pro Woche den ganzen Körper trainieren und Grundübungen wiederholen.",
+      "schedule": {
+        "kind": "calendar",
+        "days": [
+          "gym-full-a", null, "gym-full-b", null, "gym-full-a", null, null,
+          "gym-full-b", null, "gym-full-a", null, "gym-full-b", null, null
+        ]
+      },
+      "progression": "Ein Gewicht wählen, mit dem etwa zwei kontrollierte Wiederholungen mehr möglich wären. Gelingt die Obergrenze in allen Sätzen, das Gewicht um die kleinste verfügbare Stufe erhöhen. Beim Liegestütz lässt sich dafür die Handauflage absenken.",
+      "sourceIds": ["nsca-splits", "acsm-strength"]
+    },
+    {
+      "id": "bb-upper-lower",
+      "category": "bodybuilding",
+      "name": "Oberkörper-/Unterkörper-Split",
+      "level": "Mit Trainingserfahrung",
+      "goal": "Muskelaufbau auf zwei Oberkörper- und zwei Unterkörpertage verteilen.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["gym-upper-a", "gym-lower-a", null, "gym-upper-b", "gym-lower-b", null, null]
+      },
+      "progression": "Pro Übung zunächst die Wiederholungen innerhalb der Spanne steigern. Sobald alle Sätze die Obergrenze erreichen, das Gewicht leicht erhöhen und wieder an der Untergrenze beginnen.",
+      "sourceIds": ["nsca-splits", "hackett-2022", "acsm-strength"]
+    },
+    {
+      "id": "bb-push-pull-legs",
+      "category": "bodybuilding",
+      "name": "Push/Pull/Legs (PPL)",
+      "level": "Fortgeschritten",
+      "goal": "Drücken, Ziehen und Beine jeweils zweimal pro Woche trainieren.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["gym-push", "gym-pull", "gym-legs", null, "gym-push", "gym-pull", "gym-legs"]
+      },
+      "progression": "Last und Wiederholungen pro Übung vergleichen. Wenn beide Einheiten einer Woche am oberen Ende der Spanne gelingen und die Erholung ausreicht, die Last leicht erhöhen.",
+      "sourceIds": ["nsca-splits", "hackett-2022", "acsm-strength"]
+    },
+    {
+      "id": "bb-body-part",
+      "category": "bodybuilding",
+      "name": "Klassischer 5er-Split nach Muskelgruppen",
+      "level": "Fortgeschritten",
+      "goal": "Brust, Rücken, Beine, Schultern und Arme an jeweils einem festen Wochentag schwerpunktmäßig trainieren.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["gym-chest", "gym-back", "gym-legs", null, "gym-shoulders", "gym-arms", null]
+      },
+      "progression": "Jede Übung mit ihrem Wert aus der Vorwoche vergleichen. Bei stabiler Ausführung zuerst Wiederholungen, danach das Gewicht erhöhen.",
+      "sourceIds": ["nsca-splits", "hackett-2022", "acsm-strength"]
+    },
+    {
+      "id": "cf-foundations",
+      "category": "crossfit",
+      "name": "CrossFit-Einstieg an drei Tagen",
+      "level": "Einstieg",
+      "goal": "Grundbewegungen mit überschaubarem Umfang üben. Zwischen den Trainingstagen liegen Pausen.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["cf-start-strength", null, "cf-start-emom", null, "cf-start-mixed", null, null]
+      },
+      "progression": "In den ersten Einheiten Last, Hebel und Tempo an die Technik anpassen. Bei gleichmäßiger Ausführung jeweils eine Anforderung steigern. Die Beispielworkouts können von Woche zu Woche wechseln.",
+      "sourceIds": ["crossfit-frequency", "crossfit-programming", "crossfit-terms"]
+    },
+    {
+      "id": "cf-three-on-one-off",
+      "category": "crossfit",
+      "name": "Drei Trainingstage, ein Ruhetag",
+      "level": "Fortgeschritten",
+      "goal": "Kraft, Körpergewichtsübungen und Ausdauer in einem über Wochengrenzen laufenden Rhythmus abwechseln.",
+      "schedule": {
+        "kind": "rolling",
+        "days": [
+          "cf-row-base", "cf-heavy-squat", "cf-mixed-time", null,
+          "cf-gymnastics", "cf-hinge-emom", "cf-mixed-amrap", null
+        ]
+      },
+      "progression": "Das Beispiel umfasst zwei Vier-Tage-Blöcke. Für die folgenden Blöcke Übungen, Zeitvorgaben und Belastungen variieren. Wiederkehrende Einheiten mit derselben Skalierung vergleichen.",
+      "sourceIds": ["crossfit-frequency", "crossfit-programming", "crossfit-terms"]
+    },
+    {
+      "id": "cf-fixed-week",
+      "category": "crossfit",
+      "name": "CrossFit an fünf festen Wochentagen",
+      "level": "Fortgeschritten",
+      "goal": "Drei Einheiten, ein Ruhetag, zwei Einheiten und ein Ruhetag ergeben jede Woche dieselben Trainingstage.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["cf-heavy-squat", "cf-mixed-amrap", "cf-row-base", null, "cf-gymnastics", "cf-hinge-emom", null]
+      },
+      "progression": "Den Wochenrhythmus beibehalten, die Tagesworkouts variieren und passende Vergleichseinheiten gelegentlich wiederholen. Last und Bewegungsvariante zum Ergebnis festhalten.",
+      "sourceIds": ["crossfit-frequency", "crossfit-programming", "crossfit-terms"]
+    },
+    {
+      "id": "fitness-home",
+      "category": "womens-fitness",
+      "name": "Ganzkörper-Krafttraining zu Hause",
+      "level": "Einstieg",
+      "goal": "Mit Körpergewicht und Widerstandsband an zwei Tagen Drücken, Ziehen, Kniebeugen und Hüftstreckung üben.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["home-full-a", null, null, "home-full-b", null, null, null]
+      },
+      "progression": "Zuerst den oberen Wiederholungswert erreichen. Danach ein stärkeres Band wählen oder beim Liegestütz die Hände etwas tiefer aufsetzen.",
+      "sourceIds": ["ggs-home", "acsm-strength"]
+    },
+    {
+      "id": "fitness-strength-cardio",
+      "category": "womens-fitness",
+      "name": "Ganzkörperkraft und Ausdauer",
+      "level": "Mit Grundkondition",
+      "goal": "Zwei Krafttage mit drei Ausdauereinheiten verbinden. Die Beispielwoche enthält 150 Minuten moderate Ausdauer.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["home-full-a", "walk-moderate", null, "home-full-b", "cycle-moderate", null, "walk-moderate"]
+      },
+      "progression": "Beim Einstieg kürzere Ausdauereinheiten einplanen und ihre Dauer schrittweise auf den Zielumfang ausbauen. Im Kraftteil zunächst die Wiederholungen, dann den Widerstand erhöhen.",
+      "sourceIds": ["cdc-combined", "ggs-home", "acsm-strength"]
+    },
+    {
+      "id": "fitness-glute-focus",
+      "category": "womens-fitness",
+      "name": "Ganzkörper mit Gesäßfokus",
+      "level": "Mit Trainingserfahrung",
+      "goal": "Gesäßmuskulatur an drei Tagen mit Hüftstreckung, Kniebeugen und einbeinigen Übungen trainieren. Jede Einheit umfasst auch Übungen für den Oberkörper.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["glute-full-a", null, "glute-full-b", null, "glute-full-c", null, null]
+      },
+      "progression": "Beim Hip Thrust, Kreuzheben und Ausfallschritt die erreichten Wiederholungen pro Satz protokollieren. Bei stabiler Technik an der Obergrenze die Last leicht steigern.",
+      "sourceIds": ["contreras-glutes", "acsm-strength"]
+    },
+    {
+      "id": "fitness-bbp",
+      "category": "womens-fitness",
+      "name": "Bauch-Beine-Po-Zirkel",
+      "level": "Einstieg",
+      "goal": "Beine, Gesäß und Rumpf an zwei Tagen mit kurzen Stationen im Stand und auf dem Boden kräftigen.",
+      "schedule": {
+        "kind": "calendar",
+        "days": [null, "bbp-circuit", null, null, "bbp-circuit", null, null]
+      },
+      "progression": "Zum Einstieg mit zwei Runden beginnen und bei guter Erholung auf die drei Runden der Vorlage verlängern.",
+      "sourceIds": ["rostock-bbp"]
+    },
+    {
+      "id": "fitness-mat-pilates",
+      "category": "womens-fitness",
+      "name": "Mattenpilates für den Einstieg",
+      "level": "Einstieg",
+      "goal": "Rumpfkontrolle, Gleichgewicht und Beweglichkeit mit einer kurzen Mattenfolge und einer geführten Einheit üben.",
+      "schedule": {
+        "kind": "calendar",
+        "days": ["pilates-sequence", null, null, "pilates-guided", null, null, null]
+      },
+      "progression": "Zunächst bei ruhiger Atmung kontrolliert bewegen. Danach die Zahl der sauberen Wiederholungen oder den kontrollierten Bewegungsumfang erhöhen.",
+      "sourceIds": ["nhs-pilates", "classpass-2025", "eversports-pilates"]
+    }
+  ],
+  "benchmarks": {
+    "cindy": {
+      "name": "Cindy",
+      "sourceId": "crossfit-cindy",
+      "variants": {
+        "rx": {
+          "format": "amrap",
+          "durationSeconds": 1200,
+          "score": "rounds_plus_reps",
+          "items": [
+            { "exerciseId": "pull-up", "reps": 5 },
+            { "exerciseId": "push-up", "reps": 10 },
+            { "exerciseId": "air-squat", "reps": 15 }
+          ]
+        },
+        "beginner": {
+          "format": "amrap",
+          "durationSeconds": 720,
+          "score": "rounds_plus_reps",
+          "items": [
+            { "exerciseId": "ring-row", "reps": 3 },
+            { "exerciseId": "assisted-push-up", "reps": 6 },
+            { "exerciseId": "air-squat", "reps": 9 }
+          ]
+        }
+      }
+    },
+    "fran": {
+      "name": "Fran",
+      "sourceId": "crossfit-fran",
+      "variants": {
+        "rx": {
+          "format": "for_time",
+          "rounds": 3,
+          "score": "elapsed_seconds",
+          "items": [
+            { "exerciseId": "barbell-thruster", "repsByRound": [21, 15, 9], "loadLbByDivision": { "women": 65, "men": 95 } },
+            { "exerciseId": "pull-up", "repsByRound": [21, 15, 9] }
+          ]
+        },
+        "beginner": {
+          "format": "for_time",
+          "rounds": 3,
+          "score": "elapsed_seconds",
+          "items": [
+            { "exerciseId": "barbell-thruster", "repsByRound": [21, 15, 9], "loadLbByDivision": { "women": 35, "men": 45 } },
+            { "exerciseId": "ring-row", "repsByRound": [21, 15, 9] }
+          ]
+        }
+      }
+    },
+    "helen": {
+      "name": "Helen",
+      "sourceId": "crossfit-helen",
+      "variants": {
+        "rx": {
+          "format": "for_time",
+          "rounds": 3,
+          "score": "elapsed_seconds",
+          "items": [
+            { "exerciseId": "run", "distanceMeters": 400 },
+            { "exerciseId": "overhead-kb-swing", "reps": 21, "loadLbByDivision": { "women": 35, "men": 53 } },
+            { "exerciseId": "pull-up", "reps": 12 }
+          ]
+        },
+        "beginner": {
+          "format": "for_time",
+          "rounds": 3,
+          "score": "elapsed_seconds",
+          "items": [
+            { "exerciseId": "run", "distanceMeters": 200 },
+            { "exerciseId": "overhead-kb-swing", "reps": 15, "loadLbByDivision": { "women": 18, "men": 26 } },
+            { "exerciseId": "jumping-pull-up", "reps": 9 }
+          ]
+        }
+      }
+    }
+  },
+  "sessions": {
+    "gym-full-a": {
+      "name": "Ganzkörper A",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "goblet-squat", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "db-bench-press", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "cable-row", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "leg-curl", "sets": 2, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "lateral-raise", "sets": 2, "repRange": [12, 15], "restSeconds": 60 }
+          ]
+        }
+      ]
+    },
+    "gym-full-b": {
+      "name": "Ganzkörper B",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "db-romanian-deadlift", "sets": 3, "repRange": [8, 10], "restSeconds": 120 },
+            { "exerciseId": "lat-pulldown", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "leg-press", "sets": 3, "repRange": [10, 12], "restSeconds": 120 },
+            { "exerciseId": "incline-push-up", "sets": 2, "repRange": [8, 12], "restSeconds": 90 },
+            { "exerciseId": "db-shoulder-press", "sets": 2, "repRange": [8, 12], "restSeconds": 90 },
+            { "exerciseId": "dead-bug", "sets": 2, "repRange": [6, 10], "restSeconds": 60, "perSide": true }
+          ]
+        }
+      ]
+    },
+    "gym-upper-a": {
+      "name": "Oberkörper A",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "barbell-bench-press", "sets": 3, "repRange": [6, 10], "restSeconds": 150 },
+            { "exerciseId": "cable-row", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "lat-pulldown", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "lateral-raise", "sets": 3, "repRange": [12, 15], "restSeconds": 60 },
+            { "exerciseId": "db-curl", "sets": 2, "repRange": [10, 15], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "gym-lower-a": {
+      "name": "Unterkörper A",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "back-squat", "sets": 3, "repRange": [6, 10], "restSeconds": 150 },
+            { "exerciseId": "db-romanian-deadlift", "sets": 3, "repRange": [8, 10], "restSeconds": 120 },
+            { "exerciseId": "leg-extension", "sets": 2, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "calf-raise", "sets": 3, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "dead-bug", "sets": 2, "repRange": [8, 10], "restSeconds": 60, "perSide": true }
+          ]
+        }
+      ]
+    },
+    "gym-upper-b": {
+      "name": "Oberkörper B",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "incline-db-press", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "lat-pulldown", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "db-row", "sets": 3, "repRange": [8, 12], "restSeconds": 90, "perSide": true },
+            { "exerciseId": "db-shoulder-press", "sets": 2, "repRange": [8, 12], "restSeconds": 90 },
+            { "exerciseId": "triceps-pushdown", "sets": 2, "repRange": [10, 15], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "gym-lower-b": {
+      "name": "Unterkörper B",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "leg-press", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "barbell-hip-thrust", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "leg-curl", "sets": 3, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "calf-raise", "sets": 3, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "crunch", "sets": 2, "repRange": [10, 15], "restSeconds": 60 }
+          ]
+        }
+      ]
+    },
+    "gym-push": {
+      "name": "Push · Brust, Schulter und Trizeps",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "barbell-bench-press", "sets": 3, "repRange": [6, 10], "restSeconds": 150 },
+            { "exerciseId": "db-shoulder-press", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "chest-fly", "sets": 2, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "lateral-raise", "sets": 2, "repRange": [12, 16], "restSeconds": 60 },
+            { "exerciseId": "triceps-pushdown", "sets": 2, "repRange": [10, 15], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "gym-pull": {
+      "name": "Pull · Rücken und Bizeps",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "lat-pulldown", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "cable-row", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "reverse-fly", "sets": 3, "repRange": [12, 16], "restSeconds": 75 },
+            { "exerciseId": "db-curl", "sets": 3, "repRange": [10, 15], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "gym-legs": {
+      "name": "Beine und Waden",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "back-squat", "sets": 3, "repRange": [6, 10], "restSeconds": 150 },
+            { "exerciseId": "db-romanian-deadlift", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "leg-extension", "sets": 3, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "leg-curl", "sets": 3, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "calf-raise", "sets": 3, "repRange": [10, 15], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "gym-chest": {
+      "name": "Brust",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "barbell-bench-press", "sets": 4, "repRange": [6, 10], "restSeconds": 150 },
+            { "exerciseId": "incline-db-press", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "chest-fly", "sets": 3, "repRange": [10, 15], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "gym-back": {
+      "name": "Rücken",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "lat-pulldown", "sets": 4, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "cable-row", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "db-row", "sets": 3, "repRange": [10, 12], "restSeconds": 90, "perSide": true }
+          ]
+        }
+      ]
+    },
+    "gym-shoulders": {
+      "name": "Schultern",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "db-shoulder-press", "sets": 3, "repRange": [6, 10], "restSeconds": 120 },
+            { "exerciseId": "lateral-raise", "sets": 4, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "reverse-fly", "sets": 3, "repRange": [12, 16], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "gym-arms": {
+      "name": "Arme",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "db-curl", "sets": 3, "repRange": [8, 12], "restSeconds": 90 },
+            { "exerciseId": "triceps-pushdown", "sets": 3, "repRange": [8, 12], "restSeconds": 90 },
+            { "exerciseId": "hammer-curl", "sets": 2, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "db-triceps-extension", "sets": 2, "repRange": [10, 15], "restSeconds": 75 }
+          ]
+        }
+      ]
+    },
+    "cf-start-strength": {
+      "name": "Kniebeugetechnik und kurzer Zirkel",
+      "coaching": "Ein leichtes Gewicht und eine Handauflage wählen, die in jeder Runde gleichmäßige Wiederholungen erlauben.",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "goblet-squat", "sets": 3, "reps": 6, "restSeconds": 90 }
+          ]
+        },
+        {
+          "format": "amrap",
+          "durationSeconds": 480,
+          "score": "rounds_plus_reps",
+          "items": [
+            { "exerciseId": "kb-deadlift", "reps": 6 },
+            { "exerciseId": "incline-push-up", "reps": 6 },
+            { "exerciseId": "box-step-up", "reps": 8, "alternating": true }
+          ]
+        }
+      ]
+    },
+    "cf-start-emom": {
+      "name": "Rudertechnik und Minutenintervalle",
+      "coaching": "In ungeraden Minuten rudern, in geraden Minuten Kniebeugen ausführen. In jeder Minute soll Zeit zum Erholen bleiben.",
+      "blocks": [
+        {
+          "format": "continuous",
+          "intensity": "locker",
+          "items": [
+            { "exerciseId": "row-erg", "durationSeconds": 300 }
+          ]
+        },
+        {
+          "format": "emom",
+          "intervals": 8,
+          "intervalSeconds": 60,
+          "score": "completed_intervals",
+          "items": [
+            { "exerciseId": "row-erg", "durationSeconds": 30 },
+            { "exerciseId": "air-squat", "reps": 6 }
+          ]
+        }
+      ]
+    },
+    "cf-start-mixed": {
+      "name": "Drei kurze Runden mit Ringrudern",
+      "coaching": "Beim Ringrudern macht eine aufrechtere Körperposition die Wiederholung leichter. Ein Tempo wählen, bei dem die dritte Runde noch kontrolliert gelingt.",
+      "blocks": [
+        {
+          "format": "for_time",
+          "rounds": 3,
+          "score": "elapsed_seconds",
+          "items": [
+            { "exerciseId": "row-erg", "distanceMeters": 150 },
+            { "exerciseId": "air-squat", "reps": 8 },
+            { "exerciseId": "ring-row", "reps": 6 }
+          ]
+        }
+      ]
+    },
+    "cf-row-base": {
+      "name": "Ausdauer am Ruderergometer",
+      "coaching": "Ein gleichmäßiges Tempo wählen und nach 20 Minuten die zurückgelegte Strecke festhalten.",
+      "blocks": [
+        {
+          "format": "continuous",
+          "intensity": "moderat",
+          "items": [
+            { "exerciseId": "row-erg", "durationSeconds": 1200 }
+          ],
+          "score": "distance_meters"
+        }
+      ]
+    },
+    "cf-heavy-squat": {
+      "name": "Krafttag mit Kniebeugen",
+      "coaching": "Mit leichtem Gewicht schrittweise aufwärmen. Für die Arbeitssätze eine Last wählen, mit der noch etwa zwei saubere Wiederholungen möglich wären.",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "back-squat", "sets": 5, "reps": 3, "restSeconds": 180 }
+          ]
+        }
+      ]
+    },
+    "cf-mixed-time": {
+      "name": "Laufen, Hüftstreckung und Drücken",
+      "coaching": "Bei Bedarf die Strecke verkürzen oder die Hände beim Liegestütz erhöhen. Die ausgeführte Variante zusammen mit der Zeit festhalten.",
+      "blocks": [
+        {
+          "format": "for_time",
+          "rounds": 3,
+          "score": "elapsed_seconds",
+          "items": [
+            { "exerciseId": "run", "distanceMeters": 200 },
+            { "exerciseId": "kb-deadlift", "reps": 10 },
+            { "exerciseId": "push-up", "reps": 8 }
+          ]
+        }
+      ]
+    },
+    "cf-gymnastics": {
+      "name": "Körpergewicht und Rumpfkontrolle",
+      "coaching": "Bei Bedarf mit Ringrudern beginnen. Jede Wiederholung kontrolliert ausführen.",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "strict-pull-up", "sets": 3, "repRange": [3, 6], "restSeconds": 120 },
+            { "exerciseId": "push-up", "sets": 3, "repRange": [6, 12], "restSeconds": 90 },
+            { "exerciseId": "side-plank", "sets": 2, "durationSecondsRange": [20, 30], "perSide": true, "restSeconds": 60 }
+          ]
+        }
+      ]
+    },
+    "cf-hinge-emom": {
+      "name": "Minutenintervalle mit Kettlebell, Rudern und Ausfallschritten",
+      "coaching": "Die drei Stationen viermal durchlaufen. Kettlebell und Wiederholungszahl so wählen, dass in jeder Minute eine Pause bleibt.",
+      "blocks": [
+        {
+          "format": "emom",
+          "intervals": 12,
+          "intervalSeconds": 60,
+          "score": "completed_intervals",
+          "items": [
+            { "exerciseId": "kb-swing", "reps": 8 },
+            { "exerciseId": "row-erg", "durationSeconds": 35 },
+            { "exerciseId": "reverse-lunge", "reps": 8, "alternating": true }
+          ]
+        }
+      ]
+    },
+    "cf-mixed-amrap": {
+      "name": "Zehn Minuten Drücken, Ziehen und Steigen",
+      "coaching": "Mit einer Last beginnen, mit der die Hanteln auch in späteren Runden gleichmäßig über Kopf kommen.",
+      "blocks": [
+        {
+          "format": "amrap",
+          "durationSeconds": 600,
+          "score": "rounds_plus_reps",
+          "items": [
+            { "exerciseId": "db-push-press", "reps": 6 },
+            { "exerciseId": "ring-row", "reps": 6 },
+            { "exerciseId": "box-step-up", "reps": 8, "alternating": true }
+          ]
+        }
+      ]
+    },
+    "home-full-a": {
+      "name": "Ganzkörper zu Hause A",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "chair-squat", "sets": 2, "repRange": [8, 12], "restSeconds": 75 },
+            { "exerciseId": "band-row", "sets": 2, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "incline-push-up", "sets": 2, "repRange": [6, 12], "restSeconds": 75 },
+            { "exerciseId": "glute-bridge", "sets": 2, "repRange": [10, 15], "restSeconds": 60 },
+            { "exerciseId": "dead-bug", "sets": 2, "repRange": [6, 10], "restSeconds": 60, "perSide": true }
+          ]
+        }
+      ]
+    },
+    "home-full-b": {
+      "name": "Ganzkörper zu Hause B",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "reverse-lunge", "sets": 2, "repRange": [6, 10], "restSeconds": 75, "perSide": true },
+            { "exerciseId": "incline-push-up", "sets": 2, "repRange": [6, 12], "restSeconds": 75 },
+            { "exerciseId": "band-good-morning", "sets": 2, "repRange": [10, 12], "restSeconds": 75 },
+            { "exerciseId": "band-row", "sets": 2, "repRange": [10, 15], "restSeconds": 75 },
+            { "exerciseId": "bird-dog", "sets": 2, "repRange": [6, 8], "restSeconds": 60, "perSide": true }
+          ]
+        }
+      ]
+    },
+    "walk-moderate": {
+      "name": "50 Minuten zügiges Gehen",
+      "coaching": "Das Tempo so wählen, dass Sprechen in Sätzen möglich bleibt.",
+      "blocks": [
+        {
+          "format": "continuous",
+          "intensity": "moderat",
+          "items": [
+            { "exerciseId": "brisk-walk", "durationSeconds": 3000 }
+          ]
+        }
+      ]
+    },
+    "cycle-moderate": {
+      "name": "50 Minuten Radfahren",
+      "coaching": "Gleichmäßig radeln. Die 50 Minuten lassen sich auch auf kürzere Abschnitte am selben Tag verteilen.",
+      "blocks": [
+        {
+          "format": "continuous",
+          "intensity": "moderat",
+          "items": [
+            { "exerciseId": "cycling", "durationSeconds": 3000 }
+          ]
+        }
+      ]
+    },
+    "glute-full-a": {
+      "name": "Gesäßfokus A · Hip Thrust",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "barbell-hip-thrust", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "goblet-squat", "sets": 2, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "db-bench-press", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "cable-row", "sets": 3, "repRange": [8, 12], "restSeconds": 120 }
+          ]
+        }
+      ]
+    },
+    "glute-full-b": {
+      "name": "Gesäßfokus B · Kreuzheben",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "db-romanian-deadlift", "sets": 3, "repRange": [8, 10], "restSeconds": 120 },
+            { "exerciseId": "box-step-up", "sets": 2, "repRange": [8, 10], "restSeconds": 90, "perSide": true },
+            { "exerciseId": "lat-pulldown", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "db-shoulder-press", "sets": 2, "repRange": [8, 12], "restSeconds": 90 }
+          ]
+        }
+      ]
+    },
+    "glute-full-c": {
+      "name": "Gesäßfokus C · Einbeinige Übungen",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "db-reverse-lunge", "sets": 3, "repRange": [8, 10], "restSeconds": 90, "perSide": true },
+            { "exerciseId": "glute-bridge", "sets": 2, "repRange": [12, 15], "restSeconds": 75 },
+            { "exerciseId": "incline-db-press", "sets": 3, "repRange": [8, 12], "restSeconds": 120 },
+            { "exerciseId": "db-row", "sets": 3, "repRange": [8, 12], "restSeconds": 90, "perSide": true }
+          ]
+        }
+      ]
+    },
+    "bbp-circuit": {
+      "name": "Bauch-Beine-Po als Mattenzirkel",
+      "coaching": "Beim Ausfallschritt und beim Fußtippen die Seiten abwechseln. Beim Unterarmstütz können die Knie aufliegen.",
+      "blocks": [
+        {
+          "format": "continuous",
+          "intensity": "locker",
+          "items": [
+            { "exerciseId": "march-in-place", "durationSeconds": 300 }
+          ]
+        },
+        {
+          "format": "circuit",
+          "rounds": 3,
+          "workSeconds": 35,
+          "transitionSeconds": 20,
+          "restBetweenRoundsSeconds": 60,
+          "items": [
+            { "exerciseId": "air-squat" },
+            { "exerciseId": "reverse-lunge", "alternating": true },
+            { "exerciseId": "glute-bridge" },
+            { "exerciseId": "supine-toe-tap", "alternating": true },
+            { "exerciseId": "plank" }
+          ]
+        },
+        {
+          "format": "continuous",
+          "intensity": "locker",
+          "items": [
+            { "exerciseId": "gentle-stretch", "durationSeconds": 180 }
+          ]
+        }
+      ]
+    },
+    "pilates-sequence": {
+      "name": "Kurze Mattenfolge für Rumpf und Hüfte",
+      "coaching": "Ruhig weiteratmen und einen Bewegungsumfang wählen, in dem das Becken kontrolliert bleibt.",
+      "blocks": [
+        {
+          "format": "sets",
+          "items": [
+            { "exerciseId": "pelvic-tilt", "sets": 1, "repRange": [8, 10], "restSeconds": 30 },
+            { "exerciseId": "supine-toe-tap", "sets": 2, "repRange": [6, 8], "restSeconds": 30, "perSide": true },
+            { "exerciseId": "glute-bridge", "sets": 2, "repRange": [8, 10], "restSeconds": 30 },
+            { "exerciseId": "side-leg-lift", "sets": 2, "repRange": [8, 10], "restSeconds": 30, "perSide": true },
+            { "exerciseId": "bird-dog", "sets": 2, "repRange": [6, 8], "restSeconds": 30, "perSide": true }
+          ]
+        }
+      ]
+    },
+    "pilates-guided": {
+      "name": "Geführter Mattenpilates-Kurs",
+      "coaching": "Der Link in der Quelle öffnet die vollständige 45-minütige Einheit.",
+      "blocks": [
+        {
+          "format": "guided",
+          "sourceId": "nhs-pilates",
+          "items": [
+            { "exerciseId": "pilates-nhs-class", "durationSeconds": 2700 }
+          ]
+        }
+      ]
+    }
+  },
+  "exercises": {
+    "goblet-squat": { "name": "Goblet Squat mit Kurzhantel", "equipment": ["Kurzhantel"] },
+    "back-squat": { "name": "Kniebeuge mit Langhantel", "equipment": ["Langhantel und Scheiben", "Kniebeugenständer"] },
+    "air-squat": { "name": "Kniebeuge mit Körpergewicht", "equipment": [] },
+    "chair-squat": { "name": "Kniebeuge zum Stuhl", "equipment": ["Stabiler Stuhl"] },
+    "leg-press": { "name": "Beinpresse", "equipment": ["Beinpresse"] },
+    "leg-extension": { "name": "Beinstrecken am Gerät", "equipment": ["Beinstrecker"] },
+    "leg-curl": { "name": "Beinbeugen am Gerät", "equipment": ["Beinbeuger"] },
+    "db-romanian-deadlift": { "name": "Rumänisches Kreuzheben mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "kb-deadlift": { "name": "Kreuzheben mit Kettlebell", "equipment": ["Kettlebell"] },
+    "band-good-morning": { "name": "Good Morning mit Widerstandsband", "equipment": ["Widerstandsband"] },
+    "barbell-hip-thrust": { "name": "Hip Thrust mit Langhantel", "equipment": ["Langhantel und Scheiben", "Hantelbank"] },
+    "glute-bridge": { "name": "Beckenheben in Rückenlage", "equipment": [] },
+    "reverse-lunge": { "name": "Ausfallschritt rückwärts", "equipment": [] },
+    "db-reverse-lunge": { "name": "Ausfallschritt rückwärts mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "box-step-up": { "name": "Aufsteigen auf eine niedrige Box", "equipment": ["Stabile Box"] },
+    "calf-raise": { "name": "Wadenheben im Stand mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "barbell-bench-press": { "name": "Bankdrücken mit Langhantel", "equipment": ["Langhantel und Scheiben", "Hantelbank", "Langhantelablage"] },
+    "db-bench-press": { "name": "Bankdrücken mit Kurzhanteln", "equipment": ["Kurzhantel", "Hantelbank"] },
+    "incline-db-press": { "name": "Schrägbankdrücken mit Kurzhanteln", "equipment": ["Kurzhantel", "Verstellbare Hantelbank"] },
+    "db-shoulder-press": { "name": "Schulterdrücken im Stand mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "db-push-press": { "name": "Schwungdrücken mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "chest-fly": { "name": "Fliegende am Kabelzug", "equipment": ["Kabelzug"] },
+    "push-up": { "name": "Liegestütz", "equipment": [] },
+    "incline-push-up": { "name": "Liegestütz mit erhöhten Händen", "equipment": ["Stabile erhöhte Auflage"] },
+    "assisted-push-up": { "name": "Liegestütz mit Unterstützung", "equipment": [] },
+    "lat-pulldown": { "name": "Latzug zur Brust", "equipment": ["Latzug"] },
+    "cable-row": { "name": "Sitzendes Rudern am Kabelzug", "equipment": ["Kabelzug"] },
+    "db-row": { "name": "Einarmiges Rudern mit Kurzhantel", "equipment": ["Kurzhantel", "Hantelbank"] },
+    "band-row": { "name": "Vorgebeugtes Rudern auf dem Widerstandsband stehend", "equipment": ["Widerstandsband"] },
+    "ring-row": { "name": "Rudern an Ringen", "equipment": ["Turnringe"] },
+    "pull-up": { "name": "Klimmzug", "equipment": ["Klimmzugstange"] },
+    "strict-pull-up": { "name": "Klimmzug ohne Schwung", "equipment": ["Klimmzugstange"] },
+    "jumping-pull-up": { "name": "Klimmzug mit Absprung", "equipment": ["Klimmzugstange", "Stabile Box"] },
+    "lateral-raise": { "name": "Seitheben mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "reverse-fly": { "name": "Vorgebeugtes Seitheben mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "db-curl": { "name": "Bizepscurl mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "hammer-curl": { "name": "Hammercurl mit Kurzhanteln", "equipment": ["Kurzhantel"] },
+    "triceps-pushdown": { "name": "Trizepsdrücken am Kabelzug", "equipment": ["Kabelzug"] },
+    "db-triceps-extension": { "name": "Trizepsstrecken über Kopf mit Kurzhantel", "equipment": ["Kurzhantel"] },
+    "crunch": { "name": "Bauchpresse in Rückenlage", "equipment": [] },
+    "dead-bug": { "name": "Dead Bug in Rückenlage", "equipment": [] },
+    "bird-dog": { "name": "Diagonales Arm- und Beinstrecken im Vierfüßlerstand", "equipment": [] },
+    "side-plank": { "name": "Seitstütz", "equipment": [] },
+    "plank": { "name": "Unterarmstütz", "equipment": [] },
+    "barbell-thruster": { "name": "Frontkniebeuge mit anschließendem Schwungdrücken", "equipment": ["Langhantel und Scheiben"] },
+    "kb-swing": { "name": "Kettlebell-Swing bis auf Schulterhöhe", "equipment": ["Kettlebell"] },
+    "overhead-kb-swing": { "name": "Kettlebell-Swing bis über Kopf", "equipment": ["Kettlebell"] },
+    "row-erg": { "name": "Rudern am Ergometer", "equipment": ["Ruderergometer"] },
+    "run": { "name": "Laufen", "equipment": [] },
+    "brisk-walk": { "name": "Zügiges Gehen", "equipment": [] },
+    "cycling": { "name": "Radfahren", "equipment": ["Fahrrad oder Ergometer"] },
+    "march-in-place": { "name": "Marschieren am Platz", "equipment": [] },
+    "gentle-stretch": { "name": "Ruhiges Dehnen für Hüfte, Oberschenkel und Rücken", "equipment": [] },
+    "pelvic-tilt": { "name": "Becken kippen in Rückenlage", "equipment": [] },
+    "supine-toe-tap": { "name": "Abwechselndes Fußtippen in Rückenlage", "equipment": [] },
+    "side-leg-lift": { "name": "Beinheben in Seitenlage", "equipment": [] },
+    "pilates-nhs-class": { "name": "Geführter Mattenpilates-Kurs des NHS", "equipment": ["Matte", "Bildschirm mit Videozugang"] }
+  },
+  "sources": {
+    "nsca-splits": {
+      "publisher": "National Strength and Conditioning Association",
+      "title": "Approaching Group Fitness Using a Classroom Framework, Tabelle 3 (2023)",
+      "url": "https://www.nsca.com/contentassets/81db35c5b91a424586f0133024b1da62/nsca-coach-10.1.5-approaching-group-fitness-using-a-classroom-framework.pdf#page=4",
+      "evidence": "Die Autoren zeigen vier verbreitete Wochenaufteilungen mit drei Ganzkörper-, vier Ober-/Unterkörper-, fünf Muskelgruppen- oder sechs Push/Pull/Legs-Einheiten."
+    },
+    "hackett-2022": {
+      "publisher": "Journal of Strength and Conditioning Research",
+      "title": "Training, Supplementation, and Pharmacological Practices of Competitive Male Bodybuilders Across Training Phases (2022)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/33651737/",
+      "evidence": "In dieser Onlinebefragung gaben 85,5 % der 235 männlichen Wettkampfbodybuilder an, mit einem Split zu trainieren. Die Zahl bezieht sich auf Splits insgesamt."
+    },
+    "acsm-strength": {
+      "publisher": "American College of Sports Medicine",
+      "title": "Resistance Training Guidelines (2026)",
+      "url": "https://acsm.org/resistance-training-guidelines-update-2026/",
+      "evidence": "Das ACSM beschreibt, wie Trainingsvolumen, Belastung und die Auswahl von Geräten, Bändern oder Körpergewichtsübungen zum Trainingsziel passen."
+    },
+    "crossfit-frequency": {
+      "publisher": "CrossFit",
+      "title": "How Often Should I Do CrossFit?",
+      "url": "https://www.crossfit.com/essentials/how-often-should-i-do-crossfit",
+      "evidence": "CrossFit nennt zwei bis drei Einheiten für den Einstieg, den Rhythmus aus drei Trainingstagen und einem Ruhetag sowie fünf Trainingstage in einer festen Woche."
+    },
+    "crossfit-programming": {
+      "publisher": "CrossFit",
+      "title": "Programming Basics, Part 1",
+      "url": "https://www.crossfit.com/pro-coach/programming-basics-part-1",
+      "evidence": "Die Programmierung variiert Kraft-, Turn- und Ausdauerbewegungen, Belastungen und Zeitvorgaben. Der beabsichtigte Trainingsreiz leitet die Skalierung."
+    },
+    "crossfit-terms": {
+      "publisher": "CrossFit",
+      "title": "The Basics of CrossFit, Abschnitt CrossFit Speak",
+      "url": "https://www.crossfit.com/essentials/exercise-and-nutrition-the-basics-of-crossfit",
+      "evidence": "Definitionen für Workout of the Day (WOD), AMRAP, EMOM und weitere Trainingsformate."
+    },
+    "crossfit-cindy": {
+      "publisher": "CrossFit",
+      "title": "The Cindy Workout",
+      "url": "https://www.crossfit.com/benchmark/cindy",
+      "evidence": "Offizielle Bewegungen, Zeitfenster und Wertung für die Standardfassung und die Einstiegsvariante."
+    },
+    "crossfit-fran": {
+      "publisher": "CrossFit",
+      "title": "The Fran Workout",
+      "url": "https://www.crossfit.com/benchmark/fran",
+      "evidence": "Offizielle Wiederholungsfolge, Bewegungen, Lasten und Zeitwertung für die Standardfassung und die Einstiegsvariante."
+    },
+    "crossfit-helen": {
+      "publisher": "CrossFit",
+      "title": "The Helen Workout",
+      "url": "https://www.crossfit.com/helen",
+      "evidence": "Offizielle Distanzen, Wiederholungen, Lasten und Zeitwertung für die Standardfassung und die Einstiegsvariante."
+    },
+    "ggs-home": {
+      "publisher": "Girls Gone Strong",
+      "title": "New to Exercise, 6 Week Training Program",
+      "url": "https://www.girlsgonestrong.com/wp-content/uploads/2020/03/GGS_NewToExercise-6WeekTrainingProgram.pdf",
+      "evidence": "Das Einstiegsprogramm zeigt Ganzkörpertraining an zwei oder drei Tagen und Varianten für Körpergewicht und Kurzhanteln."
+    },
+    "cdc-combined": {
+      "publisher": "Centers for Disease Control and Prevention",
+      "title": "Adding Physical Activity as an Adult",
+      "url": "https://www.cdc.gov/physical-activity-basics/adding-adults/index.html",
+      "evidence": "Die Wochenbeispiele verbinden zwei Krafttage mit insgesamt 150 Minuten moderater Ausdauer oder einer entsprechenden Menge intensiver Aktivität."
+    },
+    "contreras-glutes": {
+      "publisher": "Bret Contreras",
+      "title": "How to Design an Optimal Glute Training Program",
+      "url": "https://bretcontreras.com/how-to-design-an-optimal-glute-training-program/",
+      "evidence": "Der Autor zeigt, wie Hüftstreckung, Kniebeugen, einbeinige Übungen sowie Druck- und Zugbewegungen in Ganzkörperpläne mit Gesäßfokus passen."
+    },
+    "rostock-bbp": {
+      "publisher": "Hochschulsport der Universität Rostock",
+      "title": "Bauch-Beine-Po",
+      "url": "https://hochschulsport.uni-rostock.de/angebote/aktueller_zeitraum/_Bauch-Beine-Po.html",
+      "evidence": "Der Hochschulsport beschreibt das Kursformat mit Aufwärmen, einem Hauptteil für Beine, Gesäß und Rumpf sowie Dehnung."
+    },
+    "nhs-pilates": {
+      "publisher": "National Health Service",
+      "title": "Pilates video for beginners",
+      "url": "https://www.nhs.uk/live-well/exercise/pilates-and-yoga/pilates-for-beginners/",
+      "evidence": "Der NHS stellt eine geführte 45-minütige Einheit für den Einstieg bereit. Schwerpunkte sind Haltung, Gleichgewicht, Kraft und Beweglichkeit."
+    },
+    "classpass-2025": {
+      "publisher": "ClassPass",
+      "title": "2025 ClassPass Look Back Report",
+      "url": "https://blog.classpass.com/2025-classpass-look-back-report/",
+      "evidence": "Pilates war vom 1. Januar bis 10. Oktober 2025 die weltweit meistgebuchte Trainingskategorie auf ClassPass. Die Auswertung umfasst die Buchungen dieser Plattform über alle Geschlechter und Pilates-Stile."
+    },
+    "eversports-pilates": {
+      "publisher": "Eversports",
+      "title": "Pilates Branchen Report 2025",
+      "url": "https://www.eversportsmanager.com/de-DE/download/pilates-branchen-bericht-2025",
+      "evidence": "Der Pilates-Bericht ordnet 93 % der ausgewerteten Buchungen Frauen zu. Die Angabe beschreibt die Kundschaft der Plattform."
+    }
+  }
+}
