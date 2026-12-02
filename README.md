@@ -6,7 +6,7 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 - Track body weight with progress charts, a rolling 7-day average, and an editable history.
 - Log weight and reps for each set and chart your progress by exercise.
-- Search 222 exercises and activities by English or German name, browse by group or add your own.
+- Search 222 exercises and activities by name or muscle group, browse the catalog or add your own.
 - Use **Export PNG** on a weight or exercise chart to save the selected metric and date range.
 - Choose from 12 training plans or 3 CrossFit benchmarks. Customize the suggested day or create your own, then save the exercise order, sets, reps and rest for each exercise. Completed sets save automatically.
 - Use the current time or log past measurements and workouts.
@@ -14,11 +14,13 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 ## Screenshots
 
+See the before-and-after workout screens and the weight and search changes in the [illustrated interface review](output/pdf/openfit-designreview.pdf).
+
 ### Android · Training days
 
 | Light mode | Dark mode |
 | --- | --- |
-| <img src="docs/screenshots/android-light.png" width="300" alt="Android light mode showing a Lower Body training day with three Barbell Squat sets"> | <img src="docs/screenshots/android-dark.png" width="300" alt="Android dark mode showing a Lower Body training day with three Barbell Squat sets"> |
+| <img src="docs/screenshots/android-light.png" width="300" alt="Sled Leg Press on Android with two saved sets and the third set ready to enter"> | <img src="docs/screenshots/android-dark.png" width="300" alt="The same training day in dark mode"> |
 
 ### Web · Body weight
 
