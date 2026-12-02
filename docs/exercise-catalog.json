@@ -1,0 +1,2644 @@
+{
+  "title": "OpenFit – 200 gängige Kraftübungen",
+  "source": {
+    "publisher": "Fitbod",
+    "library": "https://fitbod.me/exercises",
+    "methodology": "https://fitbod.me/about-fitbod-exercises/",
+    "retrievedOn": "2026-12-02",
+    "entriesReviewed": 1069,
+    "muscleGroupPages": {
+      "triceps": "https://fitbod.me/exercises/triceps",
+      "chest": "https://fitbod.me/exercises/chest",
+      "biceps": "https://fitbod.me/exercises/biceps",
+      "hamstrings": "https://fitbod.me/exercises/hamstrings",
+      "abs": "https://fitbod.me/exercises/abs",
+      "back": "https://fitbod.me/exercises/back",
+      "quads": "https://fitbod.me/exercises/quads",
+      "glutes": "https://fitbod.me/exercises/glutes",
+      "shoulders": "https://fitbod.me/exercises/shoulders",
+      "trapezius": "https://fitbod.me/exercises/trapezius",
+      "forearms": "https://fitbod.me/exercises/forearms",
+      "adductors": "https://fitbod.me/exercises/adductors",
+      "abductors": "https://fitbod.me/exercises/abductors",
+      "calves": "https://fitbod.me/exercises/calves",
+      "lower-back": "https://fitbod.me/exercises/lower-back"
+    }
+  },
+  "selection": "Die Rangfolge beruht auf den protokollierten Sätzen in den 15 verlinkten Fitbod-Muskelgruppen. Ausgewählt wurden die 200 häufigsten unterschiedlichen Kraftübungen, einschließlich Halteübungen, Sprüngen und dynamischen Eigengewichtsübungen. Reine Aufwärm-, Mobilisations- und Dehnübungen sowie Übungen mit der Faszienrolle wurden herausgefiltert.",
+  "counting": "Beschreiben mehrere Einträge dieselbe Ausführung, zählt der höchste Einzelwert. Das gilt auch für herstellerspezifische Gerätenamen. Eigenständige Varianten bleiben unterscheidbar, etwa beim Bankdrücken mit Langhantel oder Kurzhanteln. fitbodSets gibt die Zahl der für den jeweiligen Eintrag ausgewiesenen Sätze zum Recherchezeitpunkt an.",
+  "fields": {
+    "key": "Stabile Kennung für den Katalog. Übereinstimmende Ausführungen verwenden die Kennung aus training-plans.de.json. Persönliche Übungsdatensätze haben eigene IDs.",
+    "muscleGroup": "Fitbod-Muskelgruppe, aus deren Verzeichnis die Satzanzahl stammt. Eine Übung kann weitere Muskelgruppen beanspruchen.",
+    "equipment": "Wesentliche Ausstattung der benannten Variante. Eine leere Liste kennzeichnet Übungen ohne Geräte.",
+    "tracking": "Vorgeschlagene Standardmessung pro Satz in OpenFit."
+  },
+  "trackingModes": {
+    "weight_reps": "Trainingsgewicht und Wiederholungen.",
+    "reps": "Wiederholungen mit dem eigenen Körpergewicht.",
+    "duration": "Haltedauer in Sekunden.",
+    "weight_duration": "Zusatzgewicht und Haltedauer in Sekunden.",
+    "assistance_reps": "Unterstützungsgewicht und Wiederholungen. Ein größeres Gegengewicht am Gerät entlastet stärker."
+  },
+  "exercises": [
+    {
+      "rank": 1,
+      "key": "db-curl",
+      "name": {
+        "de": "Bizepscurl mit Kurzhanteln",
+        "en": "Dumbbell Biceps Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 11988008,
+      "source": "https://fitbod.me/exercises/dumbbell-bicep-curl"
+    },
+    {
+      "rank": 2,
+      "key": "hammer-curl",
+      "name": {
+        "de": "Hammercurl mit Kurzhanteln",
+        "en": "Dumbbell Hammer Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 10391123,
+      "source": "https://fitbod.me/exercises/hammer-curls"
+    },
+    {
+      "rank": 3,
+      "key": "db-row",
+      "name": {
+        "de": "Einarmiges Kurzhantelrudern auf der Bank",
+        "en": "Bench-Supported Single-Arm Dumbbell Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 10105842,
+      "source": "https://fitbod.me/exercises/dumbbell-row"
+    },
+    {
+      "rank": 4,
+      "key": "db-bench-press",
+      "name": {
+        "de": "Bankdrücken mit Kurzhanteln",
+        "en": "Flat Dumbbell Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 10009222,
+      "source": "https://fitbod.me/exercises/dumbbell-bench-press"
+    },
+    {
+      "rank": 5,
+      "key": "lat-pulldown",
+      "name": {
+        "de": "Latzug im Obergriff",
+        "en": "Overhand Lat Pulldown"
+      },
+      "muscleGroup": "back",
+      "equipment": ["lat-pulldown-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 9684781,
+      "source": "https://fitbod.me/exercises/lat-pulldown"
+    },
+    {
+      "rank": 6,
+      "key": "barbell-bench-press",
+      "name": {
+        "de": "Bankdrücken mit der Langhantel",
+        "en": "Flat Barbell Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["barbell", "flat-bench", "barbell-rack"],
+      "tracking": "weight_reps",
+      "fitbodSets": 8702771,
+      "source": "https://fitbod.me/exercises/barbell-bench-press"
+    },
+    {
+      "rank": 7,
+      "key": "seated-dumbbell-shoulder-press",
+      "name": {
+        "de": "Schulterdrücken mit Kurzhanteln im Sitzen",
+        "en": "Seated Dumbbell Shoulder Press"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 7993508,
+      "source": "https://fitbod.me/exercises/dumbbell-shoulder-press"
+    },
+    {
+      "rank": 8,
+      "key": "flat-dumbbell-fly",
+      "name": {
+        "de": "Fliegende mit Kurzhanteln auf der Flachbank",
+        "en": "Flat Dumbbell Fly"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 7705017,
+      "source": "https://fitbod.me/exercises/dumbbell-fly"
+    },
+    {
+      "rank": 9,
+      "key": "cable-row",
+      "name": {
+        "de": "Rudern am Kabelzug im Sitzen",
+        "en": "Seated Cable Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["cable-row-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 7243267,
+      "source": "https://fitbod.me/exercises/cable-row"
+    },
+    {
+      "rank": 10,
+      "key": "lying-dumbbell-triceps-extension",
+      "name": {
+        "de": "Trizepsstrecken mit Kurzhanteln im Liegen",
+        "en": "Lying Dumbbell Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 6955739,
+      "source": "https://fitbod.me/exercises/dumbbell-skullcrusher"
+    },
+    {
+      "rank": 11,
+      "key": "push-up",
+      "name": {
+        "de": "Liegestütz",
+        "en": "Push-Up"
+      },
+      "muscleGroup": "chest",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 6723750,
+      "source": "https://fitbod.me/exercises/push-up"
+    },
+    {
+      "rank": 12,
+      "key": "dumbbell-front-raise",
+      "name": {
+        "de": "Frontheben mit Kurzhanteln",
+        "en": "Dumbbell Front Raise"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 6658201,
+      "source": "https://fitbod.me/exercises/dumbbell-front-raise"
+    },
+    {
+      "rank": 13,
+      "key": "rope-triceps-pushdown",
+      "name": {
+        "de": "Trizepsdrücken am Kabelzug mit Seil",
+        "en": "Rope Triceps Pushdown"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["cable-machine", "rope-attachment"],
+      "tracking": "weight_reps",
+      "fitbodSets": 6634413,
+      "source": "https://fitbod.me/exercises/cable-rope-tricep-extension"
+    },
+    {
+      "rank": 14,
+      "key": "leg-extension",
+      "name": {
+        "de": "Beinstrecken an der Maschine",
+        "en": "Machine Leg Extension"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["leg-extension-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 6456032,
+      "source": "https://fitbod.me/exercises/leg-extension"
+    },
+    {
+      "rank": 15,
+      "key": "crunch",
+      "name": {
+        "de": "Crunch",
+        "en": "Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 6413700,
+      "source": "https://fitbod.me/exercises/crunches"
+    },
+    {
+      "rank": 16,
+      "key": "barbell-biceps-curl",
+      "name": {
+        "de": "Bizepscurl mit der Langhantel",
+        "en": "Barbell Biceps Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 6392670,
+      "source": "https://fitbod.me/exercises/barbell-curl"
+    },
+    {
+      "rank": 17,
+      "key": "back-squat",
+      "name": {
+        "de": "Kniebeuge mit der Langhantel auf dem Rücken",
+        "en": "Barbell Back Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["barbell", "squat-rack"],
+      "tracking": "weight_reps",
+      "fitbodSets": 6036005,
+      "source": "https://fitbod.me/exercises/back-squat"
+    },
+    {
+      "rank": 18,
+      "key": "prone-superman-raise",
+      "name": {
+        "de": "Superman mit Arm- und Beinheben",
+        "en": "Prone Superman Raise"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 6002124,
+      "source": "https://fitbod.me/exercises/superman"
+    },
+    {
+      "rank": 19,
+      "key": "sled-leg-press",
+      "name": {
+        "de": "Beinpresse am Schlitten",
+        "en": "Sled Leg Press"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["sled-leg-press"],
+      "tracking": "weight_reps",
+      "fitbodSets": 5489749,
+      "source": "https://fitbod.me/exercises/leg-press"
+    },
+    {
+      "rank": 20,
+      "key": "air-squat",
+      "name": {
+        "de": "Kniebeuge mit Körpergewicht",
+        "en": "Bodyweight Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 5414238,
+      "source": "https://fitbod.me/exercises/air-squats"
+    },
+    {
+      "rank": 21,
+      "key": "bicycle-crunch",
+      "name": {
+        "de": "Fahrrad-Crunch",
+        "en": "Bicycle Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 5363865,
+      "source": "https://fitbod.me/exercises/bicycle-crunch"
+    },
+    {
+      "rank": 22,
+      "key": "seated-two-hand-dumbbell-overhead-triceps-extension",
+      "name": {
+        "de": "Trizepsstrecken über Kopf im Sitzen mit Kurzhantel",
+        "en": "Seated Two-Hand Dumbbell Overhead Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 5268021,
+      "source": "https://fitbod.me/exercises/seated-tricep-press"
+    },
+    {
+      "rank": 23,
+      "key": "conventional-barbell-deadlift",
+      "name": {
+        "de": "Klassisches Kreuzheben mit der Langhantel",
+        "en": "Conventional Barbell Deadlift"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 5108578,
+      "source": "https://fitbod.me/exercises/deadlift"
+    },
+    {
+      "rank": 24,
+      "key": "incline-db-press",
+      "name": {
+        "de": "Schrägbankdrücken mit Kurzhanteln",
+        "en": "Incline Dumbbell Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 5092125,
+      "source": "https://fitbod.me/exercises/dumbbell-incline-bench-press"
+    },
+    {
+      "rank": 25,
+      "key": "dumbbell-forward-lunge",
+      "name": {
+        "de": "Ausfallschritt vorwärts mit Kurzhanteln",
+        "en": "Dumbbell Forward Lunge"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 5051344,
+      "source": "https://fitbod.me/exercises/dumbbell-lunge"
+    },
+    {
+      "rank": 26,
+      "key": "reverse-fly",
+      "name": {
+        "de": "Vorgebeugtes Seitheben mit Kurzhanteln (Reverse Fly)",
+        "en": "Bent-Over Dumbbell Reverse Fly"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 5008862,
+      "source": "https://fitbod.me/exercises/dumbbell-rear-delt-raise"
+    },
+    {
+      "rank": 27,
+      "key": "plank",
+      "name": {
+        "de": "Unterarmstütz (Plank)",
+        "en": "Forearm Plank"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "duration",
+      "fitbodSets": 4951454,
+      "source": "https://fitbod.me/exercises/plank"
+    },
+    {
+      "rank": 28,
+      "key": "ez-bar-biceps-curl",
+      "name": {
+        "de": "Bizepscurl mit der SZ-Stange",
+        "en": "EZ-Bar Biceps Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["ez-bar"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4849955,
+      "source": "https://fitbod.me/exercises/ez-bar-curl"
+    },
+    {
+      "rank": 29,
+      "key": "two-arm-bent-over-dumbbell-row",
+      "name": {
+        "de": "Vorgebeugtes Rudern mit zwei Kurzhanteln",
+        "en": "Two-Arm Bent-Over Dumbbell Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4734951,
+      "source": "https://fitbod.me/exercises/dumbbell-bent-over-row"
+    },
+    {
+      "rank": 30,
+      "key": "dumbbell-triceps-kickback",
+      "name": {
+        "de": "Trizeps-Kickback mit Kurzhanteln",
+        "en": "Dumbbell Triceps Kickback"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4662666,
+      "source": "https://fitbod.me/exercises/dumbbell-kickbacks"
+    },
+    {
+      "rank": 31,
+      "key": "db-romanian-deadlift",
+      "name": {
+        "de": "Rumänisches Kreuzheben mit Kurzhanteln",
+        "en": "Dumbbell Romanian Deadlift"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4633512,
+      "source": "https://fitbod.me/exercises/dumbbell-romanian-deadlift"
+    },
+    {
+      "rank": 32,
+      "key": "lateral-raise",
+      "name": {
+        "de": "Seitheben mit Kurzhanteln",
+        "en": "Standing Dumbbell Lateral Raise"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4548625,
+      "source": "https://fitbod.me/exercises/dumbbell-shoulder-raise"
+    },
+    {
+      "rank": 33,
+      "key": "lying-leg-raise",
+      "name": {
+        "de": "Beinheben im Liegen",
+        "en": "Lying Leg Raise"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 4514931,
+      "source": "https://fitbod.me/exercises/leg-raise"
+    },
+    {
+      "rank": 34,
+      "key": "strict-pull-up",
+      "name": {
+        "de": "Klimmzug im Obergriff ohne Schwung",
+        "en": "Strict Overhand Pull-Up"
+      },
+      "muscleGroup": "back",
+      "equipment": ["pull-up-bar"],
+      "tracking": "reps",
+      "fitbodSets": 4343343,
+      "source": "https://fitbod.me/exercises/pull-up"
+    },
+    {
+      "rank": 35,
+      "key": "glute-bridge",
+      "name": {
+        "de": "Beckenheben am Boden (Glute Bridge)",
+        "en": "Bodyweight Glute Bridge"
+      },
+      "muscleGroup": "glutes",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 4324303,
+      "source": "https://fitbod.me/exercises/hip-thrust-ac1b456c-4d43-4cbd-bcdc-a8a519852fdd"
+    },
+    {
+      "rank": 36,
+      "key": "seated-machine-leg-curl",
+      "name": {
+        "de": "Beinbeugen an der Maschine im Sitzen",
+        "en": "Seated Machine Leg Curl"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["leg-curl-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4254937,
+      "source": "https://fitbod.me/exercises/seated-leg-curl"
+    },
+    {
+      "rank": 37,
+      "key": "bench-dip",
+      "name": {
+        "de": "Dips an der Bank",
+        "en": "Bench Dip"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["flat-bench"],
+      "tracking": "reps",
+      "fitbodSets": 4217199,
+      "source": "https://fitbod.me/exercises/bench-dip"
+    },
+    {
+      "rank": 38,
+      "key": "seated-dumbbell-biceps-curl",
+      "name": {
+        "de": "Bizepscurl mit Kurzhanteln im Sitzen",
+        "en": "Seated Dumbbell Biceps Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4169591,
+      "source": "https://fitbod.me/exercises/seated-dumbbell-curl"
+    },
+    {
+      "rank": 39,
+      "key": "bodyweight-russian-twist",
+      "name": {
+        "de": "Russian Twist mit Körpergewicht",
+        "en": "Bodyweight Russian Twist"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 4156136,
+      "source": "https://fitbod.me/exercises/russian-twist"
+    },
+    {
+      "rank": 40,
+      "key": "close-grip-barbell-bench-press",
+      "name": {
+        "de": "Enges Bankdrücken mit der Langhantel",
+        "en": "Close-Grip Barbell Bench Press"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["barbell", "flat-bench", "barbell-rack"],
+      "tracking": "weight_reps",
+      "fitbodSets": 4046080,
+      "source": "https://fitbod.me/exercises/close-grip-bench-press"
+    },
+    {
+      "rank": 41,
+      "key": "horizontal-back-extension",
+      "name": {
+        "de": "Rückenstrecken auf der horizontalen Rückenstreckerbank",
+        "en": "Horizontal Back Extension"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": ["glute-ham-developer"],
+      "tracking": "reps",
+      "fitbodSets": 3999754,
+      "source": "https://fitbod.me/exercises/back-extensions"
+    },
+    {
+      "rank": 42,
+      "key": "incline-barbell-bench-press",
+      "name": {
+        "de": "Schrägbankdrücken mit der Langhantel",
+        "en": "Incline Barbell Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["barbell", "adjustable-bench", "barbell-rack"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3953814,
+      "source": "https://fitbod.me/exercises/barbell-incline-bench-press"
+    },
+    {
+      "rank": 43,
+      "key": "bar-triceps-pushdown",
+      "name": {
+        "de": "Trizepsdrücken am Kabelzug mit Stange",
+        "en": "Bar Triceps Pushdown"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["cable-machine", "bar-attachment"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3797656,
+      "source": "https://fitbod.me/exercises/cable-tricep-pushdown"
+    },
+    {
+      "rank": 44,
+      "key": "standing-barbell-overhead-press",
+      "name": {
+        "de": "Schulterdrücken mit der Langhantel im Stehen",
+        "en": "Standing Barbell Overhead Press"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3789263,
+      "source": "https://fitbod.me/exercises/barbell-shoulder-press"
+    },
+    {
+      "rank": 45,
+      "key": "pec-deck-fly",
+      "name": {
+        "de": "Butterfly an der Maschine (Pec Deck)",
+        "en": "Pec Deck Fly"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["pec-deck"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3744823,
+      "source": "https://fitbod.me/exercises/machine-fly"
+    },
+    {
+      "rank": 46,
+      "key": "double-dumbbell-front-squat",
+      "name": {
+        "de": "Frontkniebeuge mit zwei Kurzhanteln",
+        "en": "Double-Dumbbell Front Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3743936,
+      "source": "https://fitbod.me/exercises/dumbbell-squat"
+    },
+    {
+      "rank": 47,
+      "key": "bodyweight-forward-lunge",
+      "name": {
+        "de": "Ausfallschritt vorwärts mit Körpergewicht",
+        "en": "Bodyweight Forward Lunge"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 3527503,
+      "source": "https://fitbod.me/exercises/lunge"
+    },
+    {
+      "rank": 48,
+      "key": "overhand-bent-over-barbell-row",
+      "name": {
+        "de": "Vorgebeugtes Langhantelrudern im Obergriff",
+        "en": "Overhand Bent-Over Barbell Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3420702,
+      "source": "https://fitbod.me/exercises/bent-over-barbell-row"
+    },
+    {
+      "rank": 49,
+      "key": "barbell-romanian-deadlift",
+      "name": {
+        "de": "Rumänisches Kreuzheben mit der Langhantel",
+        "en": "Barbell Romanian Deadlift"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3386245,
+      "source": "https://fitbod.me/exercises/romanian-deadlift"
+    },
+    {
+      "rank": 50,
+      "key": "parallel-bar-dip",
+      "name": {
+        "de": "Dips am Barren",
+        "en": "Parallel Bar Dip"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["parallel-bars"],
+      "tracking": "reps",
+      "fitbodSets": 3169684,
+      "source": "https://fitbod.me/exercises/dip"
+    },
+    {
+      "rank": 51,
+      "key": "dumbbell-concentration-curl",
+      "name": {
+        "de": "Konzentrationscurl mit Kurzhantel",
+        "en": "Dumbbell Concentration Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3153828,
+      "source": "https://fitbod.me/exercises/concentration-curl"
+    },
+    {
+      "rank": 52,
+      "key": "chest-fly",
+      "name": {
+        "de": "Fliegende am Kabelzug im Stehen",
+        "en": "Standing Cable Chest Fly"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dual-cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3148104,
+      "source": "https://fitbod.me/exercises/cable-crossover-fly"
+    },
+    {
+      "rank": 53,
+      "key": "sit-up",
+      "name": {
+        "de": "Sit-up",
+        "en": "Sit-Up"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 3063812,
+      "source": "https://fitbod.me/exercises/sit-up"
+    },
+    {
+      "rank": 54,
+      "key": "bent-knee-donkey-kick",
+      "name": {
+        "de": "Eselstritt im Vierfüßlerstand (Donkey Kick)",
+        "en": "Bent-Knee Donkey Kick"
+      },
+      "muscleGroup": "glutes",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 3036206,
+      "source": "https://fitbod.me/exercises/single-leg-kickback"
+    },
+    {
+      "rank": 55,
+      "key": "lying-knee-tuck",
+      "name": {
+        "de": "Knieanziehen in Rückenlage",
+        "en": "Lying Knee Tuck"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 3019557,
+      "source": "https://fitbod.me/exercises/leg-pull-in"
+    },
+    {
+      "rank": 56,
+      "key": "feet-elevated-push-up",
+      "name": {
+        "de": "Liegestütz mit erhöhten Füßen",
+        "en": "Feet-Elevated Push-Up"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["flat-bench"],
+      "tracking": "reps",
+      "fitbodSets": 3013135,
+      "source": "https://fitbod.me/exercises/decline-push-up"
+    },
+    {
+      "rank": 57,
+      "key": "dumbbell-shrug",
+      "name": {
+        "de": "Schulterheben mit Kurzhanteln",
+        "en": "Dumbbell Shrug"
+      },
+      "muscleGroup": "trapezius",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3012522,
+      "source": "https://fitbod.me/exercises/dumbbell-shrug"
+    },
+    {
+      "rank": 58,
+      "key": "lying-ez-bar-triceps-extension",
+      "name": {
+        "de": "Trizepsstrecken mit der SZ-Stange im Liegen",
+        "en": "Lying EZ-Bar Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["ez-bar", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 3008701,
+      "source": "https://fitbod.me/exercises/skullcrusher"
+    },
+    {
+      "rank": 59,
+      "key": "supine-vertical-scissor-kick",
+      "name": {
+        "de": "Vertikale Beinschere am Boden",
+        "en": "Supine Vertical Scissor Kick"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2889781,
+      "source": "https://fitbod.me/exercises/scissor-kick"
+    },
+    {
+      "rank": 60,
+      "key": "machine-abdominal-crunch",
+      "name": {
+        "de": "Crunch an der Bauchmaschine",
+        "en": "Machine Abdominal Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["ab-crunch-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2812905,
+      "source": "https://fitbod.me/exercises/ab-crunch-machine"
+    },
+    {
+      "rank": 61,
+      "key": "lying-machine-leg-curl",
+      "name": {
+        "de": "Beinbeugen an der Maschine im Liegen",
+        "en": "Lying Machine Leg Curl"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["leg-curl-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2755579,
+      "source": "https://fitbod.me/exercises/lying-hamstrings-curl"
+    },
+    {
+      "rank": 62,
+      "key": "burpee",
+      "name": {
+        "de": "Burpee",
+        "en": "Burpee"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2644877,
+      "source": "https://fitbod.me/exercises/burpee"
+    },
+    {
+      "rank": 63,
+      "key": "superman-hold",
+      "name": {
+        "de": "Superman halten",
+        "en": "Superman Hold"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": [],
+      "tracking": "duration",
+      "fitbodSets": 2599353,
+      "source": "https://fitbod.me/exercises/superman-hold"
+    },
+    {
+      "rank": 64,
+      "key": "close-grip-push-up",
+      "name": {
+        "de": "Enger Liegestütz",
+        "en": "Close-Grip Push-Up"
+      },
+      "muscleGroup": "chest",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2570088,
+      "source": "https://fitbod.me/exercises/tricep-push-up"
+    },
+    {
+      "rank": 65,
+      "key": "seated-dumbbell-arnold-press",
+      "name": {
+        "de": "Arnold-Press mit Kurzhanteln im Sitzen",
+        "en": "Seated Dumbbell Arnold Press"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2556674,
+      "source": "https://fitbod.me/exercises/arnold-dumbbell-press"
+    },
+    {
+      "rank": 66,
+      "key": "rope-face-pull",
+      "name": {
+        "de": "Face Pull am Kabelzug",
+        "en": "Rope Face Pull"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["cable-machine", "rope-attachment"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2496755,
+      "source": "https://fitbod.me/exercises/cable-face-pull"
+    },
+    {
+      "rank": 67,
+      "key": "bench-flutter-kick",
+      "name": {
+        "de": "Wechselseitige Beinschläge auf der Bank",
+        "en": "Bench Flutter Kick"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["flat-bench"],
+      "tracking": "reps",
+      "fitbodSets": 2494315,
+      "source": "https://fitbod.me/exercises/flutter-kicks"
+    },
+    {
+      "rank": 68,
+      "key": "dumbbell-thruster",
+      "name": {
+        "de": "Kniebeuge mit Kurzhanteln und Schulterdrücken",
+        "en": "Dumbbell Thruster"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2469637,
+      "source": "https://fitbod.me/exercises/dumbbell-squat-to-shoulder-press"
+    },
+    {
+      "rank": 69,
+      "key": "reverse-grip-barbell-curl",
+      "name": {
+        "de": "Langhantelcurl im Obergriff",
+        "en": "Reverse-Grip Barbell Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2450617,
+      "source": "https://fitbod.me/exercises/reverse-barbell-curl"
+    },
+    {
+      "rank": 70,
+      "key": "dead-bug",
+      "name": {
+        "de": "Dead Bug",
+        "en": "Dead Bug"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2435605,
+      "source": "https://fitbod.me/exercises/dead-bug"
+    },
+    {
+      "rank": 71,
+      "key": "single-arm-cable-lateral-raise",
+      "name": {
+        "de": "Einarmiges Seitheben am Kabelzug",
+        "en": "Single-Arm Cable Lateral Raise"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2405679,
+      "source": "https://fitbod.me/exercises/cable-lateral-raise"
+    },
+    {
+      "rank": 72,
+      "key": "seated-machine-back-extension",
+      "name": {
+        "de": "Rückenstrecken an der Maschine im Sitzen",
+        "en": "Seated Machine Back Extension"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": ["back-extension-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2359595,
+      "source": "https://fitbod.me/exercises/seated-back-extension"
+    },
+    {
+      "rank": 73,
+      "key": "barbell-hip-thrust",
+      "name": {
+        "de": "Hip Thrust mit der Langhantel an der Bank",
+        "en": "Barbell Hip Thrust"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["barbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2313022,
+      "source": "https://fitbod.me/exercises/barbell-hip-thrust"
+    },
+    {
+      "rank": 74,
+      "key": "cable-biceps-curl",
+      "name": {
+        "de": "Bizepscurl am Kabelzug",
+        "en": "Cable Biceps Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2297208,
+      "source": "https://fitbod.me/exercises/cable-bicep-curl"
+    },
+    {
+      "rank": 75,
+      "key": "horizontal-scissor-kick",
+      "name": {
+        "de": "Horizontale Beinschere mit Überkreuzen",
+        "en": "Horizontal Scissor Kick"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2235410,
+      "source": "https://fitbod.me/exercises/scissor-crossover-kick"
+    },
+    {
+      "rank": 76,
+      "key": "upright-barbell-row",
+      "name": {
+        "de": "Aufrechtes Rudern mit der Langhantel",
+        "en": "Upright Barbell Row"
+      },
+      "muscleGroup": "trapezius",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2225526,
+      "source": "https://fitbod.me/exercises/upright-row"
+    },
+    {
+      "rank": 77,
+      "key": "kneeling-push-up",
+      "name": {
+        "de": "Liegestütz auf den Knien",
+        "en": "Kneeling Push-Up"
+      },
+      "muscleGroup": "chest",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2217100,
+      "source": "https://fitbod.me/exercises/push-up-on-knees"
+    },
+    {
+      "rank": 78,
+      "key": "seated-machine-leg-press",
+      "name": {
+        "de": "Beinpresse an der Sitzmaschine",
+        "en": "Seated Machine Leg Press"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["seated-leg-press"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2169424,
+      "source": "https://fitbod.me/exercises/machine-leg-press"
+    },
+    {
+      "rank": 79,
+      "key": "chin-up",
+      "name": {
+        "de": "Klimmzug im Untergriff",
+        "en": "Chin-Up"
+      },
+      "muscleGroup": "back",
+      "equipment": ["pull-up-bar"],
+      "tracking": "reps",
+      "fitbodSets": 2164015,
+      "source": "https://fitbod.me/exercises/chin-up"
+    },
+    {
+      "rank": 80,
+      "key": "chest-supported-machine-row",
+      "name": {
+        "de": "Rudern mit Brustpolster an der Maschine",
+        "en": "Chest-Supported Machine Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["row-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2150001,
+      "source": "https://fitbod.me/exercises/machine-row"
+    },
+    {
+      "rank": 81,
+      "key": "mountain-climber",
+      "name": {
+        "de": "Bergsteiger (Mountain Climber)",
+        "en": "Mountain Climber"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2084880,
+      "source": "https://fitbod.me/exercises/mountain-climber"
+    },
+    {
+      "rank": 82,
+      "key": "seated-machine-chest-press",
+      "name": {
+        "de": "Brustpresse an der Maschine",
+        "en": "Seated Machine Chest Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["chest-press-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2083700,
+      "source": "https://fitbod.me/exercises/machine-bench-press"
+    },
+    {
+      "rank": 83,
+      "key": "barbell-good-morning",
+      "name": {
+        "de": "Good Morning mit der Langhantel",
+        "en": "Barbell Good Morning"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": ["barbell", "squat-rack"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2081688,
+      "source": "https://fitbod.me/exercises/stiff-legged-barbell-good-morning"
+    },
+    {
+      "rank": 84,
+      "key": "oblique-crunch",
+      "name": {
+        "de": "Seitlicher Crunch",
+        "en": "Oblique Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 2076245,
+      "source": "https://fitbod.me/exercises/oblique-crunch"
+    },
+    {
+      "rank": 85,
+      "key": "incline-dumbbell-biceps-curl",
+      "name": {
+        "de": "Bizepscurl mit Kurzhanteln auf der Schrägbank",
+        "en": "Incline Dumbbell Biceps Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2022868,
+      "source": "https://fitbod.me/exercises/incline-dumbbell-curl"
+    },
+    {
+      "rank": 86,
+      "key": "barbell-front-squat",
+      "name": {
+        "de": "Frontkniebeuge mit der Langhantel",
+        "en": "Barbell Front Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["barbell", "squat-rack"],
+      "tracking": "weight_reps",
+      "fitbodSets": 2014709,
+      "source": "https://fitbod.me/exercises/front-squat"
+    },
+    {
+      "rank": 87,
+      "key": "superman-hold-with-arm-sweeps",
+      "name": {
+        "de": "Superman halten mit Armbewegung",
+        "en": "Superman Hold with Arm Sweeps"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": [],
+      "tracking": "duration",
+      "fitbodSets": 2002655,
+      "source": "https://fitbod.me/exercises/superman-with-scaption"
+    },
+    {
+      "rank": 88,
+      "key": "single-leg-glute-bridge",
+      "name": {
+        "de": "Einbeiniges Beckenheben am Boden",
+        "en": "Single-Leg Glute Bridge"
+      },
+      "muscleGroup": "glutes",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1950707,
+      "source": "https://fitbod.me/exercises/single-leg-glute-bridge"
+    },
+    {
+      "rank": 89,
+      "key": "single-leg-dumbbell-romanian-deadlift",
+      "name": {
+        "de": "Einbeiniges rumänisches Kreuzheben mit Kurzhanteln",
+        "en": "Single-Leg Dumbbell Romanian Deadlift"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1930158,
+      "source": "https://fitbod.me/exercises/single-leg-romanian-deadlift"
+    },
+    {
+      "rank": 90,
+      "key": "ez-bar-preacher-curl",
+      "name": {
+        "de": "Scottcurl mit der SZ-Stange",
+        "en": "EZ-Bar Preacher Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["ez-bar", "preacher-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1877663,
+      "source": "https://fitbod.me/exercises/preacher-curl"
+    },
+    {
+      "rank": 91,
+      "key": "reverse-crunch",
+      "name": {
+        "de": "Umgekehrter Crunch",
+        "en": "Reverse Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1848668,
+      "source": "https://fitbod.me/exercises/reverse-crunch"
+    },
+    {
+      "rank": 92,
+      "key": "seated-machine-hip-abduction",
+      "name": {
+        "de": "Beinabspreizen an der Abduktorenmaschine",
+        "en": "Seated Machine Hip Abduction"
+      },
+      "muscleGroup": "abductors",
+      "equipment": ["hip-abduction-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1747865,
+      "source": "https://fitbod.me/exercises/machine-hip-abductor"
+    },
+    {
+      "rank": 93,
+      "key": "incline-push-up",
+      "name": {
+        "de": "Liegestütz mit erhöhten Händen",
+        "en": "Hands-Elevated Push-Up"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["flat-bench"],
+      "tracking": "reps",
+      "fitbodSets": 1745857,
+      "source": "https://fitbod.me/exercises/incline-push-up"
+    },
+    {
+      "rank": 94,
+      "key": "upright-dumbbell-row",
+      "name": {
+        "de": "Aufrechtes Rudern mit Kurzhanteln",
+        "en": "Upright Dumbbell Row"
+      },
+      "muscleGroup": "trapezius",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1743442,
+      "source": "https://fitbod.me/exercises/dumbbell-upright-row"
+    },
+    {
+      "rank": 95,
+      "key": "captains-chair-knee-raise",
+      "name": {
+        "de": "Knieheben im Unterarmstütz am Gerät",
+        "en": "Captain's Chair Knee Raise"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["captains-chair"],
+      "tracking": "reps",
+      "fitbodSets": 1742979,
+      "source": "https://fitbod.me/exercises/vertical-knee-raise"
+    },
+    {
+      "rank": 96,
+      "key": "machine-glute-kickback",
+      "name": {
+        "de": "Glute-Kickback an der Maschine",
+        "en": "Machine Glute Kickback"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["glute-kickback-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1727762,
+      "source": "https://fitbod.me/exercises/glute-kickback-machine"
+    },
+    {
+      "rank": 97,
+      "key": "box-step-up",
+      "name": {
+        "de": "Aufsteigen auf eine Box (Step-up)",
+        "en": "Bodyweight Step-Up"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["step-or-box"],
+      "tracking": "reps",
+      "fitbodSets": 1724553,
+      "source": "https://fitbod.me/exercises/step-up"
+    },
+    {
+      "rank": 98,
+      "key": "single-arm-dumbbell-overhead-triceps-extension",
+      "name": {
+        "de": "Einarmiges Trizepsstrecken über Kopf mit Kurzhantel",
+        "en": "Single-Arm Dumbbell Overhead Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1720149,
+      "source": "https://fitbod.me/exercises/single-arm-dumbbell-tricep-extension"
+    },
+    {
+      "rank": 99,
+      "key": "kneeling-cable-crunch",
+      "name": {
+        "de": "Kniender Crunch am Kabelzug",
+        "en": "Kneeling Cable Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["cable-machine", "rope-attachment"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1707669,
+      "source": "https://fitbod.me/exercises/cable-crunch"
+    },
+    {
+      "rank": 100,
+      "key": "bodyweight-lateral-lunge",
+      "name": {
+        "de": "Seitlicher Ausfallschritt mit Körpergewicht",
+        "en": "Bodyweight Lateral Lunge"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1694432,
+      "source": "https://fitbod.me/exercises/side-lunge"
+    },
+    {
+      "rank": 101,
+      "key": "stability-ball-crunch",
+      "name": {
+        "de": "Crunch auf dem Gymnastikball",
+        "en": "Stability Ball Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["stability-ball"],
+      "tracking": "reps",
+      "fitbodSets": 1631423,
+      "source": "https://fitbod.me/exercises/exercise-ball-crunch"
+    },
+    {
+      "rank": 102,
+      "key": "cross-body-dumbbell-hammer-curl",
+      "name": {
+        "de": "Hammercurl über Kreuz mit Kurzhanteln",
+        "en": "Cross-Body Dumbbell Hammer Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1623503,
+      "source": "https://fitbod.me/exercises/cross-body-hammer-curls"
+    },
+    {
+      "rank": 103,
+      "key": "bodyweight-jump-squat",
+      "name": {
+        "de": "Kniebeuge mit Sprung",
+        "en": "Bodyweight Jump Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1595743,
+      "source": "https://fitbod.me/exercises/jump-squat"
+    },
+    {
+      "rank": 104,
+      "key": "machine-high-row",
+      "name": {
+        "de": "Hohes Rudern an der Maschine",
+        "en": "Machine High Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["high-row-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1580411,
+      "source": "https://fitbod.me/exercises/hammerstrength-high-row"
+    },
+    {
+      "rank": 105,
+      "key": "dumbbell-sumo-squat",
+      "name": {
+        "de": "Sumo-Kniebeuge mit Kurzhantel",
+        "en": "Dumbbell Sumo Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1573910,
+      "source": "https://fitbod.me/exercises/dumbbell-sumo-squat"
+    },
+    {
+      "rank": 106,
+      "key": "machine-preacher-curl",
+      "name": {
+        "de": "Bizepscurl an der Maschine mit Armpolster",
+        "en": "Machine Preacher Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["biceps-curl-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1532249,
+      "source": "https://fitbod.me/exercises/machine-bicep-curl"
+    },
+    {
+      "rank": 107,
+      "key": "seated-machine-dip",
+      "name": {
+        "de": "Trizepsdrücken an der Dip-Maschine",
+        "en": "Seated Machine Dip"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["seated-dip-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1522390,
+      "source": "https://fitbod.me/exercises/machine-tricep-dip"
+    },
+    {
+      "rank": 108,
+      "key": "bodyweight-standing-calf-raise",
+      "name": {
+        "de": "Wadenheben im Stehen mit Körpergewicht",
+        "en": "Bodyweight Standing Calf Raise"
+      },
+      "muscleGroup": "calves",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1515400,
+      "source": "https://fitbod.me/exercises/calf-raise"
+    },
+    {
+      "rank": 109,
+      "key": "standing-single-arm-cable-row",
+      "name": {
+        "de": "Einarmiges Rudern am Kabelzug im Stehen",
+        "en": "Standing Single-Arm Cable Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1489730,
+      "source": "https://fitbod.me/exercises/shotgun-row"
+    },
+    {
+      "rank": 110,
+      "key": "kb-swing",
+      "name": {
+        "de": "Beidhändiger Kettlebell-Swing bis auf Schulterhöhe",
+        "en": "Two-Hand Kettlebell Swing to Shoulder Height"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["kettlebell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1472336,
+      "source": "https://fitbod.me/exercises/kettlebell-swing"
+    },
+    {
+      "rank": 111,
+      "key": "leg-press-calf-raise",
+      "name": {
+        "de": "Wadenheben an der Beinpresse",
+        "en": "Leg Press Calf Raise"
+      },
+      "muscleGroup": "calves",
+      "equipment": ["leg-press-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1468648,
+      "source": "https://fitbod.me/exercises/seated-machine-calf-press"
+    },
+    {
+      "rank": 112,
+      "key": "chest-supported-dumbbell-reverse-fly",
+      "name": {
+        "de": "Reverse Fly mit Kurzhanteln und Brustauflage",
+        "en": "Chest-Supported Dumbbell Reverse Fly"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1464147,
+      "source": "https://fitbod.me/exercises/dumbbell-back-fly"
+    },
+    {
+      "rank": 113,
+      "key": "v-up",
+      "name": {
+        "de": "Klappmesser (V-up)",
+        "en": "V-Up"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1462904,
+      "source": "https://fitbod.me/exercises/jackknife-sit-up"
+    },
+    {
+      "rank": 114,
+      "key": "bodyweight-walking-lunge",
+      "name": {
+        "de": "Gehende Ausfallschritte mit Körpergewicht",
+        "en": "Bodyweight Walking Lunge"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1449309,
+      "source": "https://fitbod.me/exercises/walking-lunge"
+    },
+    {
+      "rank": 115,
+      "key": "seated-machine-shoulder-press",
+      "name": {
+        "de": "Schulterdrücken an der Maschine",
+        "en": "Seated Machine Shoulder Press"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["shoulder-press-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1446091,
+      "source": "https://fitbod.me/exercises/machine-shoulder-press"
+    },
+    {
+      "rank": 116,
+      "key": "wide-grip-lat-pulldown",
+      "name": {
+        "de": "Latzug im weiten Obergriff",
+        "en": "Wide-Grip Lat Pulldown"
+      },
+      "muscleGroup": "back",
+      "equipment": ["lat-pulldown-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1438099,
+      "source": "https://fitbod.me/exercises/wide-grip-lat-pulldown"
+    },
+    {
+      "rank": 117,
+      "key": "weight-plate-front-raise",
+      "name": {
+        "de": "Frontheben mit der Hantelscheibe",
+        "en": "Weight Plate Front Raise"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["weight-plate"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1423340,
+      "source": "https://fitbod.me/exercises/front-plate-raise"
+    },
+    {
+      "rank": 118,
+      "key": "seated-machine-hip-adduction",
+      "name": {
+        "de": "Beinschließen an der Adduktorenmaschine",
+        "en": "Seated Machine Hip Adduction"
+      },
+      "muscleGroup": "adductors",
+      "equipment": ["hip-adduction-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1417813,
+      "source": "https://fitbod.me/exercises/machine-hip-adductor"
+    },
+    {
+      "rank": 119,
+      "key": "incline-dumbbell-fly",
+      "name": {
+        "de": "Fliegende mit Kurzhanteln auf der Schrägbank",
+        "en": "Incline Dumbbell Fly"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1416678,
+      "source": "https://fitbod.me/exercises/dumbbell-incline-fly"
+    },
+    {
+      "rank": 120,
+      "key": "dumbbell-curl-to-shoulder-press",
+      "name": {
+        "de": "Bizepscurl mit anschließendem Kurzhantel-Schulterdrücken",
+        "en": "Dumbbell Curl to Shoulder Press"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1406166,
+      "source": "https://fitbod.me/exercises/biceps-curl-to-shoulder-press"
+    },
+    {
+      "rank": 121,
+      "key": "toe-touch-crunch",
+      "name": {
+        "de": "Crunch mit Griff zu den Zehen",
+        "en": "Toe-Touch Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1402800,
+      "source": "https://fitbod.me/exercises/toe-touchers"
+    },
+    {
+      "rank": 122,
+      "key": "close-neutral-grip-lat-pulldown",
+      "name": {
+        "de": "Latzug im engen Parallelgriff",
+        "en": "Close Neutral-Grip Lat Pulldown"
+      },
+      "muscleGroup": "back",
+      "equipment": ["lat-pulldown-machine", "v-handle"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1396897,
+      "source": "https://fitbod.me/exercises/v-bar-pulldown"
+    },
+    {
+      "rank": 123,
+      "key": "flat-dumbbell-squeeze-press",
+      "name": {
+        "de": "Kurzhantel-Bankdrücken mit Hantelkontakt (Squeeze Press)",
+        "en": "Flat Dumbbell Squeeze Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1394107,
+      "source": "https://fitbod.me/exercises/dumbbell-squeeze-press"
+    },
+    {
+      "rank": 124,
+      "key": "decline-bench-crunch",
+      "name": {
+        "de": "Crunch auf der Negativbank",
+        "en": "Decline Bench Crunch"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["decline-bench"],
+      "tracking": "reps",
+      "fitbodSets": 1372699,
+      "source": "https://fitbod.me/exercises/decline-crunch"
+    },
+    {
+      "rank": 125,
+      "key": "incline-machine-chest-press",
+      "name": {
+        "de": "Schrägbank-Brustpresse an der Maschine",
+        "en": "Incline Machine Chest Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["incline-chest-press-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1364827,
+      "source": "https://fitbod.me/exercises/hammerstrength-incline-chest-press"
+    },
+    {
+      "rank": 126,
+      "key": "kettlebell-sumo-squat",
+      "name": {
+        "de": "Sumo-Kniebeuge mit Kettlebell",
+        "en": "Kettlebell Sumo Squat"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["kettlebell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1350991,
+      "source": "https://fitbod.me/exercises/kettlebell-sumo-squat"
+    },
+    {
+      "rank": 127,
+      "key": "straight-arm-cable-pulldown",
+      "name": {
+        "de": "Latzug am Kabel mit gestreckten Armen",
+        "en": "Straight-Arm Cable Pulldown"
+      },
+      "muscleGroup": "back",
+      "equipment": ["cable-machine", "bar-attachment"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1318920,
+      "source": "https://fitbod.me/exercises/straight-arm-pulldown"
+    },
+    {
+      "rank": 128,
+      "key": "standing-cable-glute-kickback",
+      "name": {
+        "de": "Hüftstrecken am Kabelzug (Kickback)",
+        "en": "Standing Cable Glute Kickback"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["cable-machine", "ankle-strap"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1318806,
+      "source": "https://fitbod.me/exercises/cable-hip-extension"
+    },
+    {
+      "rank": 129,
+      "key": "dumbbell-floor-press",
+      "name": {
+        "de": "Bodendrücken mit Kurzhanteln (Floor Press)",
+        "en": "Dumbbell Floor Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1318288,
+      "source": "https://fitbod.me/exercises/dumbbell-floor-press"
+    },
+    {
+      "rank": 130,
+      "key": "bird-dog",
+      "name": {
+        "de": "Diagonales Strecken im Vierfüßlerstand (Bird Dog)",
+        "en": "Bird Dog"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1304207,
+      "source": "https://fitbod.me/exercises/bird-dog"
+    },
+    {
+      "rank": 131,
+      "key": "machine-triceps-extension",
+      "name": {
+        "de": "Trizepsstrecken an der Maschine",
+        "en": "Machine Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["triceps-extension-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1300142,
+      "source": "https://fitbod.me/exercises/machine-tricep-extension"
+    },
+    {
+      "rank": 132,
+      "key": "chest-supported-incline-dumbbell-row",
+      "name": {
+        "de": "Kurzhantelrudern mit Brustauflage auf der Schrägbank",
+        "en": "Chest-Supported Incline Dumbbell Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1268002,
+      "source": "https://fitbod.me/exercises/incline-dumbbell-row"
+    },
+    {
+      "rank": 133,
+      "key": "barbell-shrug",
+      "name": {
+        "de": "Schulterheben mit der Langhantel",
+        "en": "Barbell Shrug"
+      },
+      "muscleGroup": "trapezius",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1260370,
+      "source": "https://fitbod.me/exercises/barbell-shrug"
+    },
+    {
+      "rank": 134,
+      "key": "kneeling-ab-wheel-rollout",
+      "name": {
+        "de": "Kniendes Ausrollen mit dem Bauchroller",
+        "en": "Kneeling Ab Wheel Rollout"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["ab-wheel"],
+      "tracking": "reps",
+      "fitbodSets": 1237222,
+      "source": "https://fitbod.me/exercises/ab-rollout"
+    },
+    {
+      "rank": 135,
+      "key": "side-plank",
+      "name": {
+        "de": "Seitstütz (Side Plank)",
+        "en": "Side Plank"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "duration",
+      "fitbodSets": 1230094,
+      "source": "https://fitbod.me/exercises/side-bridge"
+    },
+    {
+      "rank": 136,
+      "key": "hanging-straight-leg-raise",
+      "name": {
+        "de": "Beinheben im Hang",
+        "en": "Hanging Straight-Leg Raise"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["pull-up-bar"],
+      "tracking": "reps",
+      "fitbodSets": 1228387,
+      "source": "https://fitbod.me/exercises/hanging-leg-raise"
+    },
+    {
+      "rank": 137,
+      "key": "dumbbell-step-up",
+      "name": {
+        "de": "Step-up mit Kurzhanteln",
+        "en": "Dumbbell Step-Up"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["dumbbell", "step-or-box"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1224911,
+      "source": "https://fitbod.me/exercises/dumbbell-step-up"
+    },
+    {
+      "rank": 138,
+      "key": "incline-dumbbell-hammer-curl",
+      "name": {
+        "de": "Hammercurl mit Kurzhanteln auf der Schrägbank",
+        "en": "Incline Dumbbell Hammer Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1220122,
+      "source": "https://fitbod.me/exercises/incline-hammer-curl"
+    },
+    {
+      "rank": 139,
+      "key": "decline-barbell-bench-press",
+      "name": {
+        "de": "Negativbankdrücken mit der Langhantel",
+        "en": "Decline Barbell Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["barbell", "decline-bench", "barbell-rack"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1208914,
+      "source": "https://fitbod.me/exercises/barbell-decline-bench-press"
+    },
+    {
+      "rank": 140,
+      "key": "db-shoulder-press",
+      "name": {
+        "de": "Schulterdrücken mit Kurzhanteln im Stehen",
+        "en": "Standing Dumbbell Shoulder Press"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1187515,
+      "source": "https://fitbod.me/exercises/standing-dumbbell-shoulder-press"
+    },
+    {
+      "rank": 141,
+      "key": "alternating-superman-raise",
+      "name": {
+        "de": "Superman mit diagonalem Arm- und Beinheben",
+        "en": "Alternating Superman Raise"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1156694,
+      "source": "https://fitbod.me/exercises/alternating-superman"
+    },
+    {
+      "rank": 142,
+      "key": "cable-pull-through",
+      "name": {
+        "de": "Pull-through am Kabelzug",
+        "en": "Cable Pull-Through"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["cable-machine", "rope-attachment"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1132962,
+      "source": "https://fitbod.me/exercises/cable-pull-through"
+    },
+    {
+      "rank": 143,
+      "key": "seated-knee-tuck",
+      "name": {
+        "de": "Knieanziehen im Sitzen",
+        "en": "Seated Knee Tuck"
+      },
+      "muscleGroup": "abs",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1117874,
+      "source": "https://fitbod.me/exercises/tuck-crunch"
+    },
+    {
+      "rank": 144,
+      "key": "barbell-push-press",
+      "name": {
+        "de": "Schwungdrücken mit der Langhantel (Push Press)",
+        "en": "Barbell Push Press"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1115984,
+      "source": "https://fitbod.me/exercises/push-press"
+    },
+    {
+      "rank": 145,
+      "key": "barbell-drag-curl",
+      "name": {
+        "de": "Langhantelcurl eng am Körper (Drag Curl)",
+        "en": "Barbell Drag Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1093826,
+      "source": "https://fitbod.me/exercises/barbell-bicep-drag-curl"
+    },
+    {
+      "rank": 146,
+      "key": "dumbbell-side-bend",
+      "name": {
+        "de": "Seitbeugen mit Kurzhantel",
+        "en": "Dumbbell Side Bend"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1093056,
+      "source": "https://fitbod.me/exercises/dumbbell-side-bend"
+    },
+    {
+      "rank": 147,
+      "key": "machine-hack-squat",
+      "name": {
+        "de": "Hackenschmidt-Kniebeuge (Hack Squat)",
+        "en": "Machine Hack Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["hack-squat-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1085651,
+      "source": "https://fitbod.me/exercises/hack-squat"
+    },
+    {
+      "rank": 148,
+      "key": "low-to-high-cable-fly",
+      "name": {
+        "de": "Fliegende am Kabelzug von unten nach oben",
+        "en": "Low-to-High Cable Fly"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dual-cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1083132,
+      "source": "https://fitbod.me/exercises/low-cable-chest-fly"
+    },
+    {
+      "rank": 149,
+      "key": "stiff-leg-dumbbell-deadlift",
+      "name": {
+        "de": "Kreuzheben mit Kurzhanteln und fast gestreckten Beinen",
+        "en": "Stiff-Leg Dumbbell Deadlift"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1081079,
+      "source": "https://fitbod.me/exercises/dumbbell-stiff-legged-deadlift"
+    },
+    {
+      "rank": 150,
+      "key": "hand-release-push-up",
+      "name": {
+        "de": "Liegestütz mit Abheben der Hände am Boden",
+        "en": "Hand-Release Push-Up"
+      },
+      "muscleGroup": "chest",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1072726,
+      "source": "https://fitbod.me/exercises/hand-release-push-up"
+    },
+    {
+      "rank": 151,
+      "key": "smith-machine-flat-bench-press",
+      "name": {
+        "de": "Bankdrücken an der Multipresse",
+        "en": "Smith Machine Flat Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["smith-machine", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1072566,
+      "source": "https://fitbod.me/exercises/smith-machine-bench-press"
+    },
+    {
+      "rank": 152,
+      "key": "double-dumbbell-clean",
+      "name": {
+        "de": "Umsetzen mit zwei Kurzhanteln",
+        "en": "Double-Dumbbell Clean"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1059839,
+      "source": "https://fitbod.me/exercises/dumbbell-clean"
+    },
+    {
+      "rank": 153,
+      "key": "dumbbell-glute-bridge",
+      "name": {
+        "de": "Beckenheben am Boden mit Kurzhantel",
+        "en": "Dumbbell Glute Bridge"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1057468,
+      "source": "https://fitbod.me/exercises/dumbbell-hip-thrust"
+    },
+    {
+      "rank": 154,
+      "key": "dumbbell-bulgarian-split-squat",
+      "name": {
+        "de": "Bulgarische Kniebeuge mit Kurzhanteln",
+        "en": "Dumbbell Bulgarian Split Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1051338,
+      "source": "https://fitbod.me/exercises/dumbbell-bulgarian-split-squat"
+    },
+    {
+      "rank": 155,
+      "key": "goblet-squat",
+      "name": {
+        "de": "Goblet Squat mit Kurzhantel",
+        "en": "Dumbbell Goblet Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1034541,
+      "source": "https://fitbod.me/exercises/dumbbell-goblet-squat"
+    },
+    {
+      "rank": 156,
+      "key": "pike-push-up",
+      "name": {
+        "de": "Pike-Liegestütz",
+        "en": "Pike Push-Up"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 1034395,
+      "source": "https://fitbod.me/exercises/pike-push-up"
+    },
+    {
+      "rank": 157,
+      "key": "dumbbell-glute-bridge-hold",
+      "name": {
+        "de": "Beckenheben mit Kurzhantel halten",
+        "en": "Dumbbell Glute Bridge Hold"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_duration",
+      "fitbodSets": 1033799,
+      "source": "https://fitbod.me/exercises/dumbbell-glute-bridge"
+    },
+    {
+      "rank": 158,
+      "key": "underhand-lat-pulldown",
+      "name": {
+        "de": "Latzug im Untergriff",
+        "en": "Underhand Lat Pulldown"
+      },
+      "muscleGroup": "back",
+      "equipment": ["lat-pulldown-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 1023581,
+      "source": "https://fitbod.me/exercises/reverse-grip-pull-down"
+    },
+    {
+      "rank": 159,
+      "key": "hanging-knee-raise",
+      "name": {
+        "de": "Knieheben im Hang",
+        "en": "Hanging Knee Raise"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["pull-up-bar"],
+      "tracking": "reps",
+      "fitbodSets": 999051,
+      "source": "https://fitbod.me/exercises/hanging-knee-raise"
+    },
+    {
+      "rank": 160,
+      "key": "underhand-bent-over-barbell-row",
+      "name": {
+        "de": "Vorgebeugtes Langhantelrudern im Untergriff",
+        "en": "Underhand Bent-Over Barbell Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 985995,
+      "source": "https://fitbod.me/exercises/reverse-grip-barbell-bent-over-row"
+    },
+    {
+      "rank": 161,
+      "key": "barbell-forward-lunge",
+      "name": {
+        "de": "Ausfallschritt vorwärts mit der Langhantel",
+        "en": "Barbell Forward Lunge"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 982507,
+      "source": "https://fitbod.me/exercises/barbell-lunge"
+    },
+    {
+      "rank": 162,
+      "key": "smith-machine-bent-over-row",
+      "name": {
+        "de": "Vorgebeugtes Rudern an der Multipresse",
+        "en": "Smith Machine Bent-Over Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["smith-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 980800,
+      "source": "https://fitbod.me/exercises/smith-machine-bent-over-row"
+    },
+    {
+      "rank": 163,
+      "key": "smith-machine-squat",
+      "name": {
+        "de": "Kniebeuge an der Multipresse",
+        "en": "Smith Machine Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["smith-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 973303,
+      "source": "https://fitbod.me/exercises/smith-machine-squat"
+    },
+    {
+      "rank": 164,
+      "key": "feet-elevated-glute-bridge",
+      "name": {
+        "de": "Beckenheben mit erhöhten Füßen",
+        "en": "Feet-Elevated Glute Bridge"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["step-or-box"],
+      "tracking": "reps",
+      "fitbodSets": 966678,
+      "source": "https://fitbod.me/exercises/elevated-hip-bridge"
+    },
+    {
+      "rank": 165,
+      "key": "wide-dumbbell-curl",
+      "name": {
+        "de": "Kurzhantelcurl mit nach außen geführten Unterarmen",
+        "en": "Wide Dumbbell Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 963253,
+      "source": "https://fitbod.me/exercises/dumbbell-wide-curls"
+    },
+    {
+      "rank": 166,
+      "key": "neutral-grip-pull-up",
+      "name": {
+        "de": "Klimmzug im Parallelgriff",
+        "en": "Neutral-Grip Pull-Up"
+      },
+      "muscleGroup": "back",
+      "equipment": ["pull-up-bar"],
+      "tracking": "reps",
+      "fitbodSets": 959795,
+      "source": "https://fitbod.me/exercises/neutral-grip-pull-up"
+    },
+    {
+      "rank": 167,
+      "key": "alternating-jump-lunge",
+      "name": {
+        "de": "Ausfallschritt mit Wechselsprung",
+        "en": "Alternating Jump Lunge"
+      },
+      "muscleGroup": "quads",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 945599,
+      "source": "https://fitbod.me/exercises/lunge-jump"
+    },
+    {
+      "rank": 168,
+      "key": "seated-barbell-overhead-press",
+      "name": {
+        "de": "Schulterdrücken mit der Langhantel im Sitzen",
+        "en": "Seated Barbell Overhead Press"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["barbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 940459,
+      "source": "https://fitbod.me/exercises/seated-barbell-shoulder-press"
+    },
+    {
+      "rank": 169,
+      "key": "overhead-rope-triceps-extension",
+      "name": {
+        "de": "Trizepsstrecken über Kopf am Kabelzug mit Seil",
+        "en": "Overhead Rope Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["cable-machine", "rope-attachment"],
+      "tracking": "weight_reps",
+      "fitbodSets": 934398,
+      "source": "https://fitbod.me/exercises/tricep-overhead-extension-with-rope"
+    },
+    {
+      "rank": 170,
+      "key": "barbell-bulgarian-split-squat",
+      "name": {
+        "de": "Bulgarische Kniebeuge mit der Langhantel",
+        "en": "Barbell Bulgarian Split Squat"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["barbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 917815,
+      "source": "https://fitbod.me/exercises/bulgarian-split-squat"
+    },
+    {
+      "rank": 171,
+      "key": "single-arm-lat-pulldown",
+      "name": {
+        "de": "Einarmiger Latzug",
+        "en": "Single-Arm Lat Pulldown"
+      },
+      "muscleGroup": "back",
+      "equipment": ["lat-pulldown-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 913028,
+      "source": "https://fitbod.me/exercises/single-arm-lat-pulldown"
+    },
+    {
+      "rank": 172,
+      "key": "dumbbell-lateral-to-front-raise",
+      "name": {
+        "de": "Seitheben mit Übergang ins Frontheben",
+        "en": "Dumbbell Lateral-to-Front Raise"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 910015,
+      "source": "https://fitbod.me/exercises/side-laterals-to-front-raise"
+    },
+    {
+      "rank": 173,
+      "key": "smith-machine-incline-bench-press",
+      "name": {
+        "de": "Schrägbankdrücken an der Multipresse",
+        "en": "Smith Machine Incline Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["smith-machine", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 890923,
+      "source": "https://fitbod.me/exercises/smith-machine-incline-bench-press"
+    },
+    {
+      "rank": 174,
+      "key": "standing-barbell-calf-raise",
+      "name": {
+        "de": "Wadenheben im Stehen mit der Langhantel",
+        "en": "Standing Barbell Calf Raise"
+      },
+      "muscleGroup": "calves",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 890124,
+      "source": "https://fitbod.me/exercises/standing-barbell-calf-raise"
+    },
+    {
+      "rank": 175,
+      "key": "dead-hang",
+      "name": {
+        "de": "Hängen an der Klimmzugstange (Dead Hang)",
+        "en": "Dead Hang"
+      },
+      "muscleGroup": "back",
+      "equipment": ["pull-up-bar"],
+      "tracking": "duration",
+      "fitbodSets": 889746,
+      "source": "https://fitbod.me/exercises/dead-hang"
+    },
+    {
+      "rank": 176,
+      "key": "inchworm-to-push-up",
+      "name": {
+        "de": "Inchworm mit Liegestütz",
+        "en": "Inchworm to Push-Up"
+      },
+      "muscleGroup": "chest",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 887315,
+      "source": "https://fitbod.me/exercises/walkout-to-push-up"
+    },
+    {
+      "rank": 177,
+      "key": "overhead-ez-bar-triceps-extension",
+      "name": {
+        "de": "Trizepsstrecken über Kopf mit der SZ-Stange",
+        "en": "Overhead EZ-Bar Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["ez-bar"],
+      "tracking": "weight_reps",
+      "fitbodSets": 887233,
+      "source": "https://fitbod.me/exercises/ez-bar-overhead-tricep-extension"
+    },
+    {
+      "rank": 178,
+      "key": "t-bar-row",
+      "name": {
+        "de": "T-Bar-Rudern",
+        "en": "T-Bar Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["t-bar"],
+      "tracking": "weight_reps",
+      "fitbodSets": 879374,
+      "source": "https://fitbod.me/exercises/t-bar-row"
+    },
+    {
+      "rank": 179,
+      "key": "decline-machine-chest-press",
+      "name": {
+        "de": "Negativ-Brustpresse an der Maschine",
+        "en": "Decline Machine Chest Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["decline-chest-press-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 866321,
+      "source": "https://fitbod.me/exercises/hammerstrength-decline-chest-press"
+    },
+    {
+      "rank": 180,
+      "key": "single-arm-kettlebell-row",
+      "name": {
+        "de": "Einarmiges Rudern mit Kettlebell",
+        "en": "Single-Arm Kettlebell Row"
+      },
+      "muscleGroup": "back",
+      "equipment": ["kettlebell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 859991,
+      "source": "https://fitbod.me/exercises/kettlebell-row"
+    },
+    {
+      "rank": 181,
+      "key": "alternating-dumbbell-bench-press",
+      "name": {
+        "de": "Abwechselndes Bankdrücken mit Kurzhanteln",
+        "en": "Alternating Dumbbell Bench Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 858587,
+      "source": "https://fitbod.me/exercises/alternating-dumbbell-bench-press"
+    },
+    {
+      "rank": 182,
+      "key": "dumbbell-zottman-curl",
+      "name": {
+        "de": "Zottman-Curl mit Kurzhanteln",
+        "en": "Dumbbell Zottman Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 852362,
+      "source": "https://fitbod.me/exercises/zottman-curl"
+    },
+    {
+      "rank": 183,
+      "key": "stability-ball-hip-thrust",
+      "name": {
+        "de": "Hüftheben mit dem Rücken auf dem Gymnastikball",
+        "en": "Stability Ball Hip Thrust"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["stability-ball"],
+      "tracking": "reps",
+      "fitbodSets": 849899,
+      "source": "https://fitbod.me/exercises/stability-ball-hip-bridge"
+    },
+    {
+      "rank": 184,
+      "key": "machine-assisted-pull-up",
+      "name": {
+        "de": "Klimmzug an der Unterstützungsmaschine",
+        "en": "Machine-Assisted Pull-Up"
+      },
+      "muscleGroup": "back",
+      "equipment": ["assisted-pull-up-machine"],
+      "tracking": "assistance_reps",
+      "fitbodSets": 841659,
+      "source": "https://fitbod.me/exercises/assisted-pull-up"
+    },
+    {
+      "rank": 185,
+      "key": "upright-kettlebell-row",
+      "name": {
+        "de": "Aufrechtes Rudern mit Kettlebell",
+        "en": "Upright Kettlebell Row"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["kettlebell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 838077,
+      "source": "https://fitbod.me/exercises/kettlebell-upright-row"
+    },
+    {
+      "rank": 186,
+      "key": "seated-bent-over-dumbbell-reverse-fly",
+      "name": {
+        "de": "Vorgebeugtes Seitheben mit Kurzhanteln im Sitzen",
+        "en": "Seated Bent-Over Dumbbell Reverse Fly"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 827249,
+      "source": "https://fitbod.me/exercises/seated-dumbbell-rear-delt-raise"
+    },
+    {
+      "rank": 187,
+      "key": "barbell-glute-bridge-hold",
+      "name": {
+        "de": "Beckenheben mit Langhantel halten",
+        "en": "Barbell Glute Bridge Hold"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["barbell"],
+      "tracking": "weight_duration",
+      "fitbodSets": 823076,
+      "source": "https://fitbod.me/exercises/barbell-glute-bridge-10af9c2c-1374-4259-b103-932cb7cab6b9"
+    },
+    {
+      "rank": 188,
+      "key": "high-to-low-cable-wood-chop",
+      "name": {
+        "de": "Holzhacker am Kabelzug von oben nach unten",
+        "en": "High-to-Low Cable Wood Chop"
+      },
+      "muscleGroup": "abs",
+      "equipment": ["cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 806937,
+      "source": "https://fitbod.me/exercises/cable-wood-chop"
+    },
+    {
+      "rank": 189,
+      "key": "tuck-jump",
+      "name": {
+        "de": "Hocksprung mit angezogenen Knien",
+        "en": "Tuck Jump"
+      },
+      "muscleGroup": "hamstrings",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 805965,
+      "source": "https://fitbod.me/exercises/tuck-jump"
+    },
+    {
+      "rank": 190,
+      "key": "incline-dumbbell-squeeze-press",
+      "name": {
+        "de": "Kurzhantel-Schrägbankdrücken mit Hantelkontakt",
+        "en": "Incline Dumbbell Squeeze Press"
+      },
+      "muscleGroup": "chest",
+      "equipment": ["dumbbell", "adjustable-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 801110,
+      "source": "https://fitbod.me/exercises/incline-dumbbell-squeeze-press"
+    },
+    {
+      "rank": 191,
+      "key": "wide-grip-pull-up",
+      "name": {
+        "de": "Klimmzug im weiten Obergriff",
+        "en": "Wide-Grip Pull-Up"
+      },
+      "muscleGroup": "back",
+      "equipment": ["pull-up-bar"],
+      "tracking": "reps",
+      "fitbodSets": 797193,
+      "source": "https://fitbod.me/exercises/wide-grip-pull-up"
+    },
+    {
+      "rank": 192,
+      "key": "dumbbell-waiter-curl",
+      "name": {
+        "de": "Kellner-Curl mit einer Kurzhantel",
+        "en": "Dumbbell Waiter Curl"
+      },
+      "muscleGroup": "biceps",
+      "equipment": ["dumbbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 787765,
+      "source": "https://fitbod.me/exercises/waiter-curls"
+    },
+    {
+      "rank": 193,
+      "key": "cross-body-single-arm-cable-triceps-extension",
+      "name": {
+        "de": "Einarmiges Trizepsdrücken über Kreuz am Kabelzug",
+        "en": "Cross-Body Single-Arm Cable Triceps Extension"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 784040,
+      "source": "https://fitbod.me/exercises/cable-one-arm-tricep-side-extension"
+    },
+    {
+      "rank": 194,
+      "key": "reverse-cable-fly",
+      "name": {
+        "de": "Reverse Fly am Kabelzug",
+        "en": "Reverse Cable Fly"
+      },
+      "muscleGroup": "shoulders",
+      "equipment": ["dual-cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 761890,
+      "source": "https://fitbod.me/exercises/cable-rear-delt-fly"
+    },
+    {
+      "rank": 195,
+      "key": "45-degree-back-extension",
+      "name": {
+        "de": "Rückenstrecken auf der 45-Grad-Bank",
+        "en": "45-Degree Back Extension"
+      },
+      "muscleGroup": "lower-back",
+      "equipment": ["back-extension-bench"],
+      "tracking": "reps",
+      "fitbodSets": 761632,
+      "source": "https://fitbod.me/exercises/incline-back-extension"
+    },
+    {
+      "rank": 196,
+      "key": "side-lying-clamshell",
+      "name": {
+        "de": "Muschelübung in Seitenlage (Clamshell)",
+        "en": "Side-Lying Clamshell"
+      },
+      "muscleGroup": "abductors",
+      "equipment": [],
+      "tracking": "reps",
+      "fitbodSets": 751675,
+      "source": "https://fitbod.me/exercises/clam"
+    },
+    {
+      "rank": 197,
+      "key": "single-leg-machine-leg-extension",
+      "name": {
+        "de": "Einbeiniges Beinstrecken an der Maschine",
+        "en": "Single-Leg Machine Leg Extension"
+      },
+      "muscleGroup": "quads",
+      "equipment": ["leg-extension-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 750466,
+      "source": "https://fitbod.me/exercises/single-leg-leg-extension"
+    },
+    {
+      "rank": 198,
+      "key": "kneeling-barbell-squat",
+      "name": {
+        "de": "Kniebeuge im Knien mit der Langhantel",
+        "en": "Kneeling Barbell Squat"
+      },
+      "muscleGroup": "glutes",
+      "equipment": ["barbell"],
+      "tracking": "weight_reps",
+      "fitbodSets": 744635,
+      "source": "https://fitbod.me/exercises/kneeling-squat"
+    },
+    {
+      "rank": 199,
+      "key": "single-arm-underhand-triceps-pushdown",
+      "name": {
+        "de": "Einarmiges Trizepsdrücken im Untergriff am Kabelzug",
+        "en": "Single-Arm Underhand Triceps Pushdown"
+      },
+      "muscleGroup": "triceps",
+      "equipment": ["cable-machine"],
+      "tracking": "weight_reps",
+      "fitbodSets": 739056,
+      "source": "https://fitbod.me/exercises/cable-one-arm-underhand-tricep-extension"
+    },
+    {
+      "rank": 200,
+      "key": "supinated-dumbbell-wrist-curl",
+      "name": {
+        "de": "Handgelenkcurl mit Kurzhanteln im Untergriff",
+        "en": "Supinated Dumbbell Wrist Curl"
+      },
+      "muscleGroup": "forearms",
+      "equipment": ["dumbbell", "flat-bench"],
+      "tracking": "weight_reps",
+      "fitbodSets": 733372,
+      "source": "https://fitbod.me/exercises/palms-up-dumbbell-wrist-curl"
+    }
+  ]
+}
