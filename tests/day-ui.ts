@@ -20,7 +20,6 @@ export async function enterSets(page: Page, exercise: string, sets: [string, str
   await dayExercisePicker(page).selectOption({ label: exercise });
   const editor = page.getByRole('region', { name: exercise, exact: true });
   for (const [index, [weight, reps]] of sets.entries()) {
-    if (index) await editor.getByRole('button', { name: 'Add set' }).click();
     const set = editor.getByRole('group', { name: 'Set ' + (index + 1), exact: true });
     await set.getByLabel('Weight in kg').fill(weight);
     await set.getByLabel('Reps').fill(reps);

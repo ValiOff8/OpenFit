@@ -206,7 +206,7 @@ test('day history preserves input, sorts workout dates and updates counts after 
   await expect(page.getByText('Synced', { exact: true })).toBeVisible();
 });
 
-test('a long set list stays compact and keeps its draft when changing exercises', async ({ page }) => {
+test('complete sets add one empty row without changing focus or losing the draft', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await register(page, 'fit-' + randomUUID().slice(0, 12));
   await goToTraining(page);
@@ -219,11 +219,20 @@ test('a long set list stays compact and keeps its draft when changing exercises'
   await expect(page.getByText('Autosaved for 1 exercise.')).toBeVisible();
   const list = squat.locator('.compact-set-list');
   const initialHeight = await list.evaluate(area => area.clientHeight);
-  await squat.getByRole('button', { name: 'Add set' }).click();
   const lastSet = squat.getByRole('group', { name: 'Set 7', exact: true });
-  await expect(lastSet.getByLabel('Weight in kg')).toBeFocused();
+  const nextSet = squat.getByRole('group', { name: 'Set 8', exact: true });
+  await expect(lastSet.getByLabel('Weight in kg')).toBeEmpty();
+  await expect(lastSet.getByLabel('Reps')).toBeEmpty();
   await lastSet.getByLabel('Weight in kg').fill('72');
-  await lastSet.getByLabel('Reps').fill('5');
+  await expect(nextSet).toHaveCount(0);
+  const reps = lastSet.getByLabel('Reps');
+  await reps.fill('0');
+  await expect(nextSet).toHaveCount(0);
+  await reps.fill('5');
+  await expect(nextSet.getByLabel('Weight in kg')).toBeEmpty();
+  await expect(nextSet.getByLabel('Reps')).toBeEmpty();
+  await expect(reps).toBeFocused();
+  await expect(squat.getByRole('group')).toHaveCount(8);
   expect(await list.evaluate(area => area.clientHeight)).toBe(initialHeight);
   expect(await list.evaluate(area => area.scrollHeight)).toBeGreaterThan(initialHeight);
   expect(await list.evaluate(area => area.scrollTop)).toBeGreaterThan(0);
@@ -238,6 +247,8 @@ test('a long set list stays compact and keeps its draft when changing exercises'
   await expect(lastSet.getByLabel('Reps')).toHaveValue('5');
   await squat.getByRole('button', { name: 'Remove set 2', exact: true }).click();
   await expect(squat.getByRole('group', { name: 'Set 2', exact: true }).getByLabel('Weight in kg')).toHaveValue('64');
+  await expect(lastSet.getByLabel('Weight in kg')).toBeEmpty();
+  await expect(nextSet).toHaveCount(0);
   await expect(page.getByText('Autosaved for 2 exercises.')).toBeVisible();
   await page.getByRole('button', { name: 'History for Squat' }).click();
   await expect(dayHistory(page, 'Squat').getByRole('article')).toHaveCount(1);
@@ -258,7 +269,8 @@ test('autosave updates the same workout and flushes before switching sections or
   await enterSets(page, 'Squat', [['60', '8']]);
   await expect(page.getByText('Autosaved for 1 exercise.')).toBeVisible();
 
-  const weight = page.getByRole('region', { name: 'Squat', exact: true }).getByLabel('Weight in kg');
+  const weight = page.getByRole('region', { name: 'Squat', exact: true })
+    .getByRole('group', { name: 'Set 1', exact: true }).getByLabel('Weight in kg');
   await weight.fill('');
   await goToTraining(page);
   await expect(history(page).getByRole('listitem')).toHaveText([/60 kg.*8 reps/]);
@@ -306,7 +318,8 @@ test('a remote template edit preserves sets already being typed', async ({ brows
     await pull(peer);
     await expect(peer.getByLabel('Select training day').locator('option')).toHaveCount(2);
     await expect(peer.getByLabel('Select training day').locator('option:checked')).toHaveText('Legday');
-    await expect(peer.getByRole('region', { name: 'Lunge' }).getByLabel('Reps')).toHaveValue('8');
+    await expect(peer.getByRole('region', { name: 'Lunge' })
+      .getByRole('group', { name: 'Set 1', exact: true }).getByLabel('Reps')).toHaveValue('8');
     await expect(peer.getByText('Autosaved for 1 exercise.')).toBeVisible();
     await peer.getByRole('button', { name: 'New workout' }).click();
     await expect(dayExercisePicker(peer).locator('option')).toHaveText('Squat');

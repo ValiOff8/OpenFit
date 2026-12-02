@@ -198,9 +198,8 @@ form > button:first-of-type { margin-top: 8px; }
 .day-exercise-picker { display: flex; align-items: center; gap: 4px; }
 .day-exercise-picker button { flex: 0 0 44px; font-size: 22px; padding-block: 0; }
 .day-exercise-picker select { flex: 1 1 0; text-overflow: ellipsis; }
-.day-exercise { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: start; gap: 8px; }
-.day-exercise > .compact-set-list { grid-column: 1 / -1; }
-.day-exercise > button { justify-self: start; }
+.day-exercise { display: grid; gap: 8px; }
+.day-exercise > button { justify-self: end; }
 .day-workout .notice { margin-top: 0; }
 .workout-save-status { font-size: 13px; }
 .day-history { margin-top: 24px; }
