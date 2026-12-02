@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
 import { entryTime } from './format';
 import SetFields from './SetFields.vue';
-import { blankSet, parseSets, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
+import { blankSet, maxSetGrams, parseSets, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
+import { weightInput, weightUnit } from './units';
 import { WorkoutChangedError } from './vault';
 
 type Exercise = { id: string; name: string };
@@ -29,7 +30,7 @@ const saving = ref(false);
 const starting = ref(false);
 const busy = computed(() => props.busy || starting.value);
 const drafts = computed(() => entries.value.map(({ id, workoutId, name, sets }) => ({
-  id, workoutId, name, sets: sets.filter(set => set.kg || set.reps).map(set => ({ id: set.id, value: parseSets([set])?.[0] })),
+  id, workoutId, name, sets: sets.filter(set => set.weight || set.reps).map(set => ({ id: set.id, value: parseSets([set])?.[0] })),
 })));
 const hasWorkout = computed(() => savedCount.value > 0 || drafts.value.some(entry => entry.sets.length > 0));
 const incomplete = computed(() => drafts.value.find(entry => entry.sets.some(set => !set.value)));
@@ -166,7 +167,7 @@ defineExpose({ flush });
     <p v-else class="muted">No exercises are available for this training day.</p>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <p v-if="incomplete && !pending && !saving" class="muted workout-save-status">
-      {{ incomplete.name }} needs 0 to 500 kg and 1 to 1,000 reps in each set.
+      {{ incomplete.name }} needs 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps in each set.
     </p>
     <p v-if="active" class="muted workout-save-status" role="status">
       <template v-if="pending || saving">Saving workout…</template>

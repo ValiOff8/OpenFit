@@ -1,32 +1,14 @@
 import { readonly, ref } from 'vue';
 import { bridgeRequest } from './bridge';
+import { readPreference, writePreference } from './preferences';
 
-const store = 'settings';
 const androidPreference = '/preferences/dark-mode';
 type Theme = 'light' | 'dark';
-let database: Promise<IDBDatabase> | undefined;
 
 async function nativeTheme(dark?: boolean): Promise<unknown> {
   const { status, content } = await bridgeRequest(dark === undefined ? 'GET' : 'POST', androidPreference, dark);
   if (status !== 200) throw new Error('Could not access Android theme preferences.');
   return content ? JSON.parse(content) : undefined;
-}
-
-function openPreferences() {
-  database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('openfit-preferences', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(store);
-    request.onsuccess = () => {
-      const db = request.result;
-      db.onversionchange = () => { db.close(); database = undefined; };
-      resolve(db);
-    };
-    request.onerror = () => reject(request.error);
-  }).catch(error => {
-    database = undefined;
-    throw error;
-  });
-  return database;
 }
 
 const currentTheme = ref<Theme>('light');
@@ -58,12 +40,7 @@ export async function initializeTheme() {
         return;
       }
     }
-    const db = await openPreferences();
-    saved = await new Promise<unknown>((resolve, reject) => {
-      const request = db.transaction(store).objectStore(store).get('theme');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    saved = await readPreference('theme');
     if (window.HybridWebView && (saved === 'dark' || saved === 'light')) {
       await nativeTheme(saved === 'dark');
     }
@@ -82,13 +59,7 @@ export async function toggleTheme() {
     if (window.HybridWebView) {
       await nativeTheme(next === 'dark');
     } else {
-      const db = await openPreferences();
-      await new Promise<void>((resolve, reject) => {
-        const transaction = db.transaction(store, 'readwrite', { durability: 'strict' });
-        transaction.oncomplete = () => resolve();
-        transaction.onabort = () => reject(transaction.error);
-        transaction.objectStore(store).put(next, 'theme');
-      });
+      await writePreference('theme', next);
     }
   } catch {
     themeSaveFailed.value = true;

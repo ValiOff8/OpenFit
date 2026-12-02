@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
-import { dateTime, displayLocale, kgNumber } from './format';
+import { dateTime, decimalNumber, displayLocale } from './format';
 import { millisecondsPerDay, type ChartSeries } from './progress';
 import { theme } from './theme';
 
@@ -18,6 +18,7 @@ const props = withDefaults(defineProps<{
 const headingId = useId();
 const metricIndex = ref(0);
 const metric = computed(() => props.series[metricIndex.value]);
+const countUnit = computed(() => metric.value.unit === 'reps' || metric.value.unit === 'sets');
 const heading = computed(() => props.title ?? metric.value.title ?? metric.value.label);
 const periods = [30, 90, 0] as const;
 const days = ref<(typeof periods)[number]>(0);
@@ -45,7 +46,7 @@ const model = computed(() => {
     max = Math.max(max, point.value);
   }
   const span = Math.max(max - min, 1);
-  const step = niceStep(Math.max(span / 3, metric.value.unit === 'kg' ? 0 : 1));
+  const step = niceStep(Math.max(span / 3, countUnit.value ? 1 : 0));
   const below = Math.max(0, Math.floor((min - span / 8) / step) * step);
   const above = Math.ceil((max + span / 8) / step) * step;
   return { values, from, to, below, above, step };
@@ -63,8 +64,8 @@ const change = computed(() => {
 
 function valueLabel(value: number, signed = false) {
   const unit = metric.value.unit;
-  const label = unit !== 'kg' && Math.abs(value) === 1 ? unit.slice(0, -1) : unit;
-  return (signed ? signedNumber : kgNumber).format(value) + ' ' + label;
+  const label = countUnit.value && Math.abs(value) === 1 ? unit.slice(0, -1) : unit;
+  return (signed ? signedNumber : decimalNumber).format(value) + ' ' + label;
 }
 
 function niceStep(ideal: number) {
@@ -145,7 +146,7 @@ function draw() {
     ctx.moveTo(left, position);
     ctx.lineTo(right, position);
     ctx.stroke();
-    ctx.fillText((value >= 10_000 ? compactNumber : kgNumber).format(value), left - 8, position);
+    ctx.fillText((value >= 10_000 ? compactNumber : decimalNumber).format(value), left - 8, position);
   }
 
   const sameDay = date.format(scale.from) === date.format(scale.to) && scale.to - scale.from < millisecondsPerDay;

@@ -6,9 +6,10 @@ import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import SetHistory from './SetHistory.vue';
 import SetFields from './SetFields.vue';
-import { dateTime, displayLocale, entryTime, kgNumber, toDateInput } from './format';
+import { dateTime, displayLocale, entryTime, toDateInput } from './format';
 import type { ChartSeries } from './progress';
-import { blankSet, highestWeight, maxExerciseName, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
+import { blankSet, editSet, highestWeight, maxExerciseName, maxSetGrams, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
+import { toDisplayWeight, weightInput, weightUnit } from './units';
 import type { ViewRow } from './vault';
 
 type TrainingRow = ViewRow<TrainingRecord>;
@@ -26,7 +27,7 @@ const exerciseRevision = ref<{ id: string; stamp: string }>();
 const editing = ref<TrainingRow>();
 const trainingDate = ref<string | null>(null);
 const sets = ref<SetDraft[]>([]);
-const error = ref('');
+const error = ref<'exercise' | 'workout' | ''>('');
 
 const source = (row: TrainingRow) => row.local ?? row.remote ?? row.previous;
 const getExercise = (value: TrainingRecord | null) => value?.kind === 'exercise' ? value : null;
@@ -48,17 +49,19 @@ const workouts = computed(() => history.value.flatMap(({ row }) => {
   const session = getSession(row.local);
   return session ? [{ session, id: row.id, measuredAt: session.measuredAt, pending: row.pending || row.conflict }] : [];
 }));
-const trainingMetrics: (Omit<ChartSeries, 'points'> & { measure: (session: TrainingEntry) => number })[] = [
-  { label: 'Heaviest set', unit: 'kg', measure: session => highestWeight(session) / 1000 },
-  { label: 'Volume', title: 'Training volume', unit: 'kg',
-    measure: session => session.sets.reduce((sum, set) => sum + set.grams * set.reps, 0) / 1000,
-    description: 'Weight × reps, added up across all sets.' },
-  { label: 'Reps', title: 'Total reps', unit: 'reps', measure: session => session.sets.reduce((sum, set) => sum + set.reps, 0) },
-  { label: 'Sets', title: 'Total sets', unit: 'sets', measure: session => session.sets.length },
-];
-const trainingSeries = computed<ChartSeries[]>(() => trainingMetrics.map(({ measure, ...metric }) => ({
-  ...metric, points: workouts.value.map(({ session, ...point }) => ({ ...point, value: measure(session) })),
-})));
+const trainingSeries = computed<ChartSeries[]>(() => {
+  const metrics: (Omit<ChartSeries, 'points'> & { measure: (session: TrainingEntry) => number })[] = [
+    { label: 'Heaviest set', unit: weightUnit.value, measure: session => toDisplayWeight(highestWeight(session) / 1000) },
+    { label: 'Volume', title: 'Training volume', unit: weightUnit.value,
+      measure: session => toDisplayWeight(session.sets.reduce((sum, set) => sum + set.grams * set.reps, 0) / 1000),
+      description: 'Weight × reps, added up across all sets.' },
+    { label: 'Reps', title: 'Total reps', unit: 'reps', measure: session => session.sets.reduce((sum, set) => sum + set.reps, 0) },
+    { label: 'Sets', title: 'Total sets', unit: 'sets', measure: session => session.sets.length },
+  ];
+  return metrics.map(({ measure, ...metric }) => ({
+    ...metric, points: workouts.value.map(({ session, ...point }) => ({ ...point, value: measure(session) })),
+  }));
+});
 
 function resetEntry() {
   editing.value = undefined;
@@ -89,7 +92,7 @@ async function saveExercise() {
   error.value = '';
   const name = exerciseName.value.trim();
   if (!name || name.length > maxExerciseName) {
-    error.value = 'Enter an exercise name of up to 64 characters.';
+    error.value = 'exercise';
     return;
   }
   const revision = exerciseRevision.value;
@@ -107,7 +110,7 @@ async function editEntry(row: TrainingRow) {
   error.value = '';
   editing.value = row;
   trainingDate.value = toDateInput(session.measuredAt);
-  sets.value = session.sets.map(set => ({ id: crypto.randomUUID(), kg: kgNumber.format(set.grams / 1000), reps: String(set.reps) }));
+  sets.value = session.sets.map(editSet);
   await nextTick();
   document.getElementById('training-date')?.focus();
 }
@@ -118,9 +121,9 @@ async function saveEntry() {
   const original = editing.value ? getSession(source(editing.value)) : null;
   const measured = entryTime(trainingDate.value, original?.measuredAt);
   const last = sets.value.at(-1);
-  const items = parseSets(last && !last.kg && !last.reps ? sets.value.slice(0, -1) : sets.value);
+  const items = parseSets(last && !last.weight && !last.reps ? sets.value.slice(0, -1) : sets.value);
   if (!exerciseId || !Number.isFinite(measured.valueOf()) || !items) {
-    error.value = 'Enter a valid date and time, 0 to 500 kg and 1 to 1,000 reps per set.';
+    error.value = 'workout';
     return;
   }
   const session: TrainingEntry = { kind: 'session', exerciseId, measuredAt: measured.toISOString(), sets: items };
@@ -140,7 +143,10 @@ async function acceptServer(row: TrainingRow) {
 
 <template>
   <section class="training">
-    <p v-if="error" class="notice error training-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="notice error training-error" role="alert">
+      <template v-if="error === 'exercise'">Enter an exercise name of up to 64 characters.</template>
+      <template v-else>Enter a valid date and time, 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps per set.</template>
+    </p>
 
     <section class="card exercise-card" aria-labelledby="exercises-heading">
       <h2 id="exercises-heading">Exercises</h2>

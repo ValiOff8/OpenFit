@@ -113,9 +113,16 @@ form > button:first-of-type { margin-top: 8px; }
 .notice.error { background: var(--error-bg); color: var(--error-text); }
 .code { display: block; overflow-wrap: anywhere; padding: 13px; font: 15px ui-monospace, monospace; background: var(--code-bg); border-radius: 8px; user-select: all; }
 .summary { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 38px 0 23px; }
-.sections { display: flex; gap: 8px; margin-top: 16px; }
+.sections { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .sections button[aria-pressed="true"], .sections button[aria-pressed="true"]:hover { background: var(--selected); }
 .sections + .summary { margin-top: 22px; }
+.settings { max-width: 440px; }
+.unit-options { border: 0; margin: 0; min-width: 0; padding: 0; }
+.unit-options legend { font-size: 19px; font-weight: 650; margin-bottom: 12px; padding: 0; }
+.unit-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.unit-options label + label { border-top: 1px solid var(--border); }
+.unit-options input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--button-bg); }
+.unit-options small { margin-inline-start: auto; font-size: 13px; }
 .latest { font-size: clamp(38px, 8vw, 70px); letter-spacing: -.07em; font-weight: 750; line-height: 1.15; margin-top: 5px; }
 .muted, small, .sync { color: var(--muted); }
 .sync { font-size: 14px; text-align: right; }
@@ -214,6 +221,8 @@ form > button:first-of-type { margin-top: 8px; }
   .top { height: 58px; }
   .auth { margin-top: 30px; }
   .card { padding: 19px; }
+  .sections { gap: 4px; }
+  .sections button { font-size: 14px; padding-inline: 6px; }
   .summary { flex-direction: column; align-items: start; margin-top: 24px; gap: 8px; }
   .sync { text-align: left; }
   .sync-counts { justify-content: flex-start; }

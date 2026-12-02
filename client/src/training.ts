@@ -1,4 +1,4 @@
-import { parseGrams } from './format';
+import { parseWeightGrams, weightInput, type UnitSystem } from './units';
 
 export interface Exercise {
   kind: 'exercise';
@@ -30,10 +30,15 @@ export interface TrainingDay {
   exerciseIds: string[];
 }
 
-export interface SetDraft { id: string; kg: string; reps: string }
-export const blankSet = (): SetDraft => ({ id: crypto.randomUUID(), kg: '', reps: '' });
+export interface SetDraft { id: string; weight: string; weightSystem: UnitSystem; reps: string }
+export const blankSet = (): SetDraft => ({ id: crypto.randomUUID(), weight: '', weightSystem: 'metric', reps: '' });
+
+export function editSet(set: TrainingSet): SetDraft {
+  return { ...blankSet(), weight: weightInput(set.grams, 'metric'), reps: String(set.reps) };
+}
 
 export const maxSets = 30;
+export const maxSetGrams = 500_000;
 export const maxExerciseName = 64;
 export const maxDayExercises = 100;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,13 +46,13 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isSet(set: unknown): set is TrainingSet {
   if (!set || typeof set !== 'object') return false;
   const { grams, reps } = set as TrainingSet;
-  return Number.isInteger(grams) && grams >= 0 && grams <= 500_000 &&
+  return Number.isInteger(grams) && grams >= 0 && grams <= maxSetGrams &&
     Number.isInteger(reps) && reps >= 1 && reps <= 1000;
 }
 
 export function parseSets(drafts: SetDraft[]): TrainingSet[] | null {
   const sets = drafts.map(set => ({
-    grams: parseGrams(set.kg), reps: /^\d{1,4}$/.test(set.reps) ? Number(set.reps) : NaN,
+    grams: parseWeightGrams(set.weight, set.weightSystem), reps: /^\d{1,4}$/.test(set.reps) ? Number(set.reps) : NaN,
   }));
   return sets.length && sets.length <= maxSets && sets.every(isSet) ? sets : null;
 }

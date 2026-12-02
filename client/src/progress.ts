@@ -9,7 +9,7 @@ export interface ChartSeries {
   label: string;
   title?: string;
   description?: string;
-  unit: 'kg' | 'reps' | 'sets';
+  unit: 'kg' | 'lb' | 'reps' | 'sets';
   points: ChartPoint[];
 }
 

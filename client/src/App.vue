@@ -4,8 +4,10 @@ import { api, ApiError } from './api';
 import type { Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
-import { dateTime, entryTime, formatKg, kgNumber, parseGrams, toDateInput } from './format';
+import { dateTime, entryTime, toDateInput } from './format';
 import { savingTheme, theme, themeSaveFailed, toggleTheme } from './theme';
+import { convertWeightInput, formatWeight, parseWeightGrams, savingUnits, setUnitSystem,
+  toDisplayWeight, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
 import ConfirmDelete from './ConfirmDelete.vue';
 import EntryDate from './EntryDate.vue';
 import HistoryList from './HistoryList.vue';
@@ -18,6 +20,11 @@ import TrainingDays from './TrainingDays.vue';
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
+const sections = { weight: 'Body weight', training: 'Training', days: 'Training days', settings: 'Settings' };
+const unitOptions = [
+  { value: 'metric', label: 'Metric', unit: 'kg' },
+  { value: 'imperial', label: 'Imperial', unit: 'lb' },
+] as const;
 const localOnly = __OPENFIT_OFFLINE__;
 const mode = ref<Mode>('login');
 const username = ref('');
@@ -35,10 +42,15 @@ const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
-const section = ref<'weight' | 'training' | 'days'>('weight');
+const section = ref<keyof typeof sections>('weight');
+const previousSection = ref(section.value);
 const trainingDaysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('trainingDaysPanel');
 const accountName = ref('');
-const weight = ref('');
+const weightDraft = ref({ input: '', system: unitSystem.value });
+const weight = computed({
+  get: () => convertWeightInput(weightDraft.value.input, weightDraft.value.system),
+  set: (input: string) => { weightDraft.value = { input, system: unitSystem.value }; },
+});
 const date = ref<string | null>(null);
 const editing = ref<ViewRow>();
 const changePassword = ref(false);
@@ -60,8 +72,10 @@ const measurements = computed(() => rows.value.flatMap(row => row.local ? [{
   ...row.local, id: row.id, pending: row.pending || row.conflict,
 }] : []).sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt)));
 const weightSeries = computed<ChartSeries[]>(() => [
-  { label: 'Measurements', unit: 'kg', points: measurements.value.map(({ grams, ...point }) => ({ ...point, value: grams / 1000 })) },
-  { label: '7-day average', unit: 'kg', points: weeklyWeightAverage(measurements.value),
+  { label: 'Measurements', unit: weightUnit.value,
+    points: measurements.value.map(({ grams, ...point }) => ({ ...point, value: toDisplayWeight(grams / 1000) })) },
+  { label: '7-day average', unit: weightUnit.value,
+    points: weeklyWeightAverage(measurements.value).map(point => ({ ...point, value: toDisplayWeight(point.value) })),
     description: 'Each point averages measurements from the previous seven days, including that reading.' },
 ]);
 const latest = computed(() => measurements.value[0]);
@@ -80,7 +94,6 @@ const syncStatus = computed(() => {
   return labels[phase.value];
 });
 
-function formatWeight(value: Weight) { return formatKg(value.grams); }
 function formatDate(value: Weight) { return dateTime.format(new Date(value.measuredAt)); }
 function resetForm() {
   editing.value = undefined;
@@ -279,6 +292,7 @@ async function sync(manual = false) {
 async function selectSection(next: typeof section.value) {
   if (next === section.value) return;
   await trainingDaysPanel.value?.flushWorkout();
+  previousSection.value = section.value;
   section.value = next;
 }
 
@@ -317,18 +331,19 @@ async function lock() {
 function edit(row: ViewRow) {
   editing.value = row;
   const initial = row.local ?? row.remote;
-  weight.value = initial ? kgNumber.format(initial.grams / 1000) : '';
+  weightDraft.value = { input: initial ? weightInput(initial.grams, 'metric') : '', system: 'metric' };
   date.value = initial ? toDateInput(initial.measuredAt) : toDateInput(new Date().toISOString());
   document.getElementById('weight')?.focus();
 }
 
 function saveWeight() {
   void action(async () => {
-    const grams = parseGrams(weight.value);
+    const grams = parseWeightGrams(weightDraft.value.input, weightDraft.value.system);
     const original = editing.value?.local ?? editing.value?.remote;
     const measured = entryTime(date.value, original?.measuredAt);
-    if (!Number.isInteger(grams) || grams < 100 || grams > 500_000 ||
-        !Number.isFinite(measured.valueOf())) throw new Error('Enter a weight from 0.1 to 500 kg and a valid date and time.');
+    if (!Number.isInteger(grams) || grams < 100 || grams > 500_000 || !Number.isFinite(measured.valueOf())) {
+      throw new Error(`Enter a weight from ${weightInput(100)} to ${weightInput(500_000)} ${weightUnit.value} and a valid date and time.`);
+    }
     await vault.value!.save(editing.value?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, editing.value?.stamp);
     await refresh();
     resetForm();
@@ -468,6 +483,7 @@ onUnmounted(() => {
 
     <main>
       <p v-if="themeSaveFailed" class="notice error" role="alert">Could not save your theme on this device.</p>
+      <p v-if="unitsSaveFailed" class="notice error" role="alert">Could not save your unit preference on this device.</p>
       <p v-if="offlineWarning" class="notice" role="status">The browser could not save the app for offline use.</p>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
@@ -507,19 +523,18 @@ onUnmounted(() => {
 
       <template v-else>
         <nav class="sections" aria-label="Sections">
-          <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="selectSection('weight')">Body weight</button>
-          <button type="button" class="quiet" :aria-pressed="section === 'training'" @click="selectSection('training')">Training</button>
-          <button type="button" class="quiet" :aria-pressed="section === 'days'" @click="selectSection('days')">Training days</button>
+          <button v-for="(label, key) in sections" :key="key" type="button" class="quiet"
+            :aria-pressed="section === key" @click="selectSection(key)">{{ label }}</button>
         </nav>
         <section class="summary">
           <div v-if="section === 'weight'">
             <h1>Body weight</h1>
-            <p v-if="latest" class="latest">{{ formatWeight(latest) }}</p>
+            <p v-if="latest" class="latest">{{ formatWeight(latest.grams) }}</p>
             <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
             <p v-else class="muted">Log your first weight measurement.</p>
           </div>
-          <h1 v-else>{{ section === 'training' ? 'Training' : 'Training days' }}</h1>
-          <div v-if="!localOnly" class="sync" aria-label="Sync">
+          <h1 v-else>{{ sections[section] }}</h1>
+          <div v-if="!localOnly && section !== 'settings'" class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
               <span v-if="pendingCount">{{ pendingCount === 1 ? '1 pending change' : pendingCount + ' pending changes' }}</span>
@@ -532,8 +547,21 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <TrainingPanel v-if="section === 'training'" :rows="trainingRows" :busy="busy" :save-record="saveTraining"
-          :use-server="useTrainingServer" />
+        <section v-if="section === 'settings'" class="card settings" aria-label="Settings">
+          <fieldset class="unit-options" :disabled="savingUnits">
+            <legend>Units</legend>
+            <label v-for="option in unitOptions" :key="option.value">
+              <input type="radio" name="units" :value="option.value" :checked="unitSystem === option.value"
+                :aria-labelledby="'unit-' + option.value" :aria-describedby="'unit-symbol-' + option.value"
+                @change="setUnitSystem(option.value)">
+              <span :id="'unit-' + option.value">{{ option.label }}</span>
+              <small :id="'unit-symbol-' + option.value">{{ option.unit }}</small>
+            </label>
+          </fieldset>
+        </section>
+
+        <TrainingPanel v-if="section === 'training' || section === 'settings' && previousSection === 'training'"
+          v-show="section === 'training'" :rows="trainingRows" :busy="busy" :save-record="saveTraining" :use-server="useTrainingServer" />
         <KeepAlive>
           <TrainingDays v-if="section === 'days'" ref="trainingDaysPanel" :days="dayRows" :training="trainingRows" :busy="busy"
             :save-day="saveDay" :save-workout="saveWorkout" :use-server="useDayServer" @exercises="selectSection('training')" />
@@ -543,8 +571,9 @@ onUnmounted(() => {
           <section class="card editor" aria-labelledby="editor-heading">
             <h2 id="editor-heading">{{ editing?.conflict ? 'Resolve conflict' : editing ? 'Edit measurement' : 'Log weight' }}</h2>
             <form @submit.prevent="saveWeight">
-              <label for="weight">Weight in kg</label>
-              <input id="weight" v-model="weight" inputmode="decimal" placeholder="e.g. 72.5" maxlength="7" :disabled="busy" required>
+              <label for="weight">Weight in {{ weightUnit }}</label>
+              <input id="weight" v-model="weight" inputmode="decimal" :placeholder="unitSystem === 'metric' ? 'e.g. 72.5' : 'e.g. 160'"
+                :maxlength="unitSystem === 'metric' ? 7 : 8" :disabled="busy" required>
               <EntryDate v-model="date" id="date" label="Date and time" :busy="busy" :editing="!!editing" />
               <button :disabled="busy">{{ editing?.conflict ? 'Save as new version' : 'Save measurement' }}</button>
               <button v-if="editing" type="button" class="quiet" @click="resetForm">Cancel</button>
@@ -561,9 +590,9 @@ onUnmounted(() => {
                 <ul class="entries">
                   <li v-for="row in items" :key="row.id" :class="{ conflict: row.conflict }">
                     <div>
-                      <strong>{{ row.local ? formatWeight(row.local) : 'Deleted' }}</strong>
+                      <strong>{{ row.local ? formatWeight(row.local.grams) : 'Deleted' }}</strong>
                       <small v-if="row.local"><time :datetime="row.local.measuredAt">{{ formatDate(row.local) }}</time></small>
-                      <small v-if="row.conflict">Conflict · Server: {{ row.remote ? formatWeight(row.remote) + ' · ' + formatDate(row.remote) : 'deleted' }}</small>
+                      <small v-if="row.conflict">Conflict · Server: {{ row.remote ? formatWeight(row.remote.grams) + ' · ' + formatDate(row.remote) : 'deleted' }}</small>
                       <small v-else-if="row.pending" class="entry-status pending">Pending</small>
                       <small v-else-if="!localOnly" class="entry-status">Up to date</small>
                     </div>
@@ -580,7 +609,7 @@ onUnmounted(() => {
           </section>
         </div>
 
-        <section v-if="!localOnly" class="account">
+        <section v-if="!localOnly && section !== 'settings'" class="account">
           <button type="button" class="quiet" @click="changePassword = !changePassword">{{ changePassword ? 'Close password form' : 'Change password' }}</button>
           <form v-if="changePassword" class="card" @submit.prevent="submitPasswordChange">
             <input type="text" autocomplete="username" hidden :value="accountName">

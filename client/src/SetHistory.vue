@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatKg } from './format';
 import type { TrainingSet } from './training';
+import { formatWeight } from './units';
 
 defineProps<{ sets: TrainingSet[]; label: string }>();
 </script>
@@ -9,7 +9,7 @@ defineProps<{ sets: TrainingSet[]; label: string }>();
   <ol class="set-history" :aria-label="label">
     <li v-for="(set, index) in sets" :key="index">
       <span>Set {{ index + 1 }}</span>
-      <strong>{{ formatKg(set.grams) }}</strong>
+      <strong>{{ formatWeight(set.grams) }}</strong>
       <span>{{ set.reps }} {{ set.reps === 1 ? 'rep' : 'reps' }}</span>
     </li>
   </ol>
