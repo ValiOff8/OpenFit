@@ -16,6 +16,7 @@ import { weeklyWeightAverage, type ChartSeries } from './progress';
 import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
+import type { PlanPreferences } from './trainingPlans';
 
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
@@ -42,6 +43,7 @@ const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
+const planPreferences = ref<PlanPreferences>({ activeId: '', startDates: {} });
 const section = ref<keyof typeof sections>('weight');
 const previousSection = ref(section.value);
 const trainingDaysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('trainingDaysPanel');
@@ -154,11 +156,14 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
 async function refresh() {
   const incoming = ++refreshId;
   const current = vault.value;
-  const [weights, training, days] = current ? await Promise.all([current.view(), current.training(), current.days()]) : [[], [], []];
+  const [weights, training, days, preferences] = current
+    ? await Promise.all([current.view(), current.training(), current.days(), current.planPreferences()])
+    : [[], [], [], { activeId: '', startDates: {} }];
   if (incoming === refreshId && current === vault.value) {
     rows.value = weights;
     trainingRows.value = training;
     dayRows.value = days;
+    planPreferences.value = preferences;
   }
 }
 
@@ -313,6 +318,7 @@ async function lock() {
   rows.value = [];
   trainingRows.value = [];
   dayRows.value = [];
+  planPreferences.value = { activeId: '', startDates: {} };
   section.value = 'weight';
   accountName.value = '';
   phase.value = 'waiting';
@@ -391,6 +397,13 @@ function saveDay(id: string, value: TrainingDay | null, stamp?: string) {
     await vault.value!.saveDay(id, value, stamp);
     await refresh();
   }, true);
+}
+
+function savePlanPreferences(preferences: PlanPreferences) {
+  return action(async () => {
+    await vault.value!.savePlanPreferences(preferences);
+    await refresh();
+  });
 }
 
 async function saveWorkout(changes: WorkoutChange[]) {
@@ -564,6 +577,7 @@ onUnmounted(() => {
           v-show="section === 'training'" :rows="trainingRows" :busy="busy" :save-record="saveTraining" :use-server="useTrainingServer" />
         <KeepAlive>
           <TrainingDays v-if="section === 'days'" ref="trainingDaysPanel" :days="dayRows" :training="trainingRows" :busy="busy"
+            :plan-preferences="planPreferences" :save-plan-preferences="savePlanPreferences"
             :save-day="saveDay" :save-exercise="saveTraining" :save-workout="saveWorkout" :use-server="useDayServer" @exercises="selectSection('training')" />
         </KeepAlive>
 

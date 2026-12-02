@@ -84,6 +84,56 @@ test('offline bundle keeps a custom exercise separate from a catalog exercise wi
   await expect(history(page).getByText('10 reps', { exact: true })).toBeVisible();
 });
 
+test('offline plan selection follows alternating weeks, rolling rest days and benchmark variants', async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date('2026-03-26T12:00:00Z'));
+  await page.goto('/');
+  await goToDays(page);
+  const plan = page.getByLabel('Training plan', { exact: true });
+  const day = page.getByLabel('Select training day', { exact: true });
+  const date = page.getByLabel('Training date', { exact: true });
+  await plan.selectOption('bb-upper-lower');
+  await expect(day).toHaveValue('gym-upper-b');
+  await page.screenshot({ path: testInfo.outputPath('upper-lower-plan.png'), fullPage: true });
+  await plan.selectOption('bb-full-body');
+  await page.getByLabel('Week 1 (week of)').fill('2026-03-24');
+  await date.fill('2026-03-23');
+  await expect(day).toHaveValue('gym-full-a');
+  await date.fill('2026-03-30');
+  await expect(day).toHaveValue('gym-full-b');
+  await plan.selectOption('cf-three-on-one-off');
+  await page.getByLabel('Cycle start date').fill('2026-03-26');
+  await date.fill('2026-03-25');
+  await expect(day.locator('option:checked')).toHaveText('Before plan start');
+  await date.fill('2026-03-29');
+  await expect(day.locator('option:checked')).toHaveText('Rest day');
+  await page.getByRole('button', { name: /Next .*Bodyweight Strength and Core Control/ }).click();
+  await expect(date).toHaveValue('2026-03-30');
+  await expect(day).toHaveValue('cf-gymnastics');
+  await date.fill('2026-04-03');
+  await expect(day).toHaveValue('cf-row-base');
+  await expect(page.getByText('20 min', { exact: true })).toBeVisible();
+  await plan.selectOption('cf-foundations');
+  await day.selectOption('cf-start-emom');
+  await expect(page.getByLabel('Select exercise', { exact: true }).locator('option')).toHaveText(['Rowing Ergometer', 'Bodyweight Squat']);
+  await expect(page.locator('.plan-targets li').filter({ hasText: 'Rowing Ergometer' })).toHaveCount(2);
+  await plan.selectOption('helen');
+  const variant = page.getByLabel('Benchmark version');
+  await expect(variant).toHaveValue('helen-rx');
+  await expect(page.getByText('400 m', { exact: true })).toBeVisible();
+  await variant.selectOption('helen-beginner');
+  await expect(page.getByText('200 m', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Select exercise', { exact: true }).locator('option')).toHaveText(['Running', 'Overhead Kettlebell Swing', 'Jumping Pull-Up']);
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('helen-mobile.png'), fullPage: true });
+  await plan.selectOption('cf-three-on-one-off');
+  await expect(page.getByLabel('Cycle start date')).toHaveValue('2026-03-26');
+  await page.reload();
+  await goToDays(page);
+  await expect(plan).toHaveValue('cf-three-on-one-off');
+  await expect(page.getByLabel('Cycle start date')).toHaveValue('2026-03-26');
+});
+
 test('offline bundle records and reopens entries without an API', async ({ context, page, baseURL }) => {
   const pageOrigin = new URL(baseURL!).origin;
   const unexpectedRequests: string[] = [];

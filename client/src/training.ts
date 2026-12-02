@@ -29,6 +29,7 @@ export type TrainingRecord = Exercise | TrainingEntry;
 export interface TrainingDay {
   name: string;
   exerciseIds: string[];
+  template?: { planId: string; sessionId: string };
 }
 
 export interface SetDraft { id: string; weight: string; weightSystem: UnitSystem; reps: string }
@@ -60,8 +61,10 @@ export function parseSets(drafts: SetDraft[]): TrainingSet[] | null {
 
 export function isTrainingDay(value: unknown): value is TrainingDay {
   if (!value || typeof value !== 'object') return false;
-  const { name, exerciseIds } = value as TrainingDay;
+  const { name, exerciseIds, template } = value as TrainingDay;
   return typeof name === 'string' && name.trim() === name && name.length > 0 && name.length <= maxExerciseName &&
+    (template === undefined || !!template && typeof template.planId === 'string' && /^[a-z0-9-]{1,64}$/.test(template.planId) &&
+      typeof template.sessionId === 'string' && /^[a-z0-9-]{1,64}$/.test(template.sessionId)) &&
     Array.isArray(exerciseIds) && exerciseIds.length > 0 && exerciseIds.length <= maxDayExercises &&
     exerciseIds.every(id => typeof id === 'string' && uuid.test(id)) && new Set(exerciseIds).size === exerciseIds.length;
 }

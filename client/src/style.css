@@ -172,6 +172,15 @@ form > button:first-of-type { margin-top: 8px; }
 .exercise-heading h2, .exercise-heading h3 { margin: 0; }
 .exercise-card > .exercise-heading { margin-bottom: 12px; }
 .exercise-toolbar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; }
+.plan-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; margin-bottom: 16px; }
+.plan-targets { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+.plan-targets summary { cursor: pointer; font-weight: 650; }
+.plan-targets h3 { margin: 14px 0 6px; font-size: 15px; }
+.plan-targets ol { margin: 0; padding-left: 24px; }
+.plan-targets li { padding-block: 4px; }
+.plan-targets small { display: block; color: var(--muted); }
+.plan-targets a { color: var(--accent); }
+.ordered-exercise { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; }
 .exercise-control { display: grid; flex: 1 1 260px; max-width: 430px; gap: 7px; min-width: 0; }
 .exercise-actions { display: flex; flex-wrap: wrap; gap: 5px 10px; }
 .exercise-form { max-width: 430px; margin-top: 17px; }

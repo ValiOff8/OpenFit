@@ -9,7 +9,7 @@ const props = defineProps<{
   busy: boolean;
   multiple?: boolean;
 }>();
-const emit = defineEmits<{ choose: [id: string] }>();
+const emit = defineEmits<{ choose: [id: string]; move: [id: string, offset: number] }>();
 const id = useId();
 const search = useTemplateRef<HTMLInputElement>('search');
 const query = ref('');
@@ -19,6 +19,10 @@ const custom = { key: 'custom', label: 'Unassigned', german: 'Eigene Übungen oh
 const groups = [custom, ...muscleGroups];
 const groupByKey = new Map(groups.map(group => [group.key, group]));
 const selected = computed(() => new Set(props.selectedIds));
+const ordered = computed(() => {
+  const choices = new Map(props.exercises.map(exercise => [exercise.id, exercise]));
+  return props.selectedIds.flatMap(id => choices.get(id) ?? []);
+});
 const hasPersonal = computed(() => props.exercises.some(exercise => !catalogById.has(exercise.id)));
 
 function fold(text: string) {
@@ -35,11 +39,11 @@ const index = computed(() => [...props.exercises].sort(compareExercises).map(exe
   return { exercise, group, text };
 }));
 const results = computed(() => {
+  if (selectedOnly.value) return ordered.value.length ? [{ key: 'selected', label: 'Training order', exercises: ordered.value }] : [];
   const buckets = new Map<string, ExerciseChoice[]>();
   for (const { exercise, group, text } of index.value) {
     if (groupFilter.value === custom.key && catalogById.has(exercise.id)) continue;
     if (groupFilter.value && groupFilter.value !== custom.key && group.key !== groupFilter.value) continue;
-    if (selectedOnly.value && !selected.value.has(exercise.id)) continue;
     if (!terms.value.every(term => text.includes(term))) continue;
     const bucket = buckets.get(group.key);
     if (bucket) bucket.push(exercise);
@@ -74,11 +78,11 @@ defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
       <div>
         <label :for="id + '-search'">Search exercises</label>
         <input :id="id + '-search'" ref="search" v-model="query" type="search" placeholder="English or German name" autocomplete="off"
-          @keydown.enter.prevent>
+          @input="selectedOnly = false" @keydown.enter.prevent>
       </div>
       <div>
         <label :for="id + '-muscle'">Muscle group</label>
-        <select :id="id + '-muscle'" v-model="groupFilter">
+        <select :id="id + '-muscle'" v-model="groupFilter" @change="selectedOnly = false">
           <option value="">All muscle groups</option>
           <option v-if="hasPersonal" :value="custom.key">My exercises</option>
           <option v-for="group in muscleGroups" :key="group.key" :value="group.key">{{ group.label }}</option>
@@ -88,7 +92,7 @@ defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
     <div class="browser-summary">
       <span role="status">{{ count }} {{ count === 1 ? 'exercise' : 'exercises' }}</span>
       <div>
-        <button v-if="filtered && count" type="button" class="quiet" @click="clearFilters">Clear filters</button>
+        <button v-if="filtered && (count || selectedOnly)" type="button" class="quiet" @click="clearFilters">{{ selectedOnly ? 'Browse all exercises' : 'Clear filters' }}</button>
         <button v-if="multiple" type="button" class="quiet" :aria-pressed="selectedOnly" @click="toggleSelected">Selected ({{ selectedIds.length }})</button>
       </div>
     </div>
@@ -102,7 +106,7 @@ defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
           </button>
         </h3>
         <ul v-if="filtered || group.key === custom.key">
-          <li v-for="exercise in group.exercises" :key="exercise.id">
+          <li v-for="(exercise, index) in group.exercises" :key="exercise.id" :class="{ 'ordered-exercise': selectedOnly }">
             <label v-if="multiple" class="browser-option">
               <input type="checkbox" :aria-label="exerciseOptionLabel(exercise)" :checked="selected.has(exercise.id)"
                 :disabled="busy || !selected.has(exercise.id) && selected.size >= maxDayExercises" @change="emit('choose', exercise.id)">
@@ -114,6 +118,10 @@ defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
               <span>{{ exercise.name }}<small v-if="terms.length && exercise.germanName && exercise.germanName !== exercise.name" lang="de">{{ exercise.germanName }}</small></span>
               <small v-if="!catalogById.has(exercise.id)" class="custom-label">Custom</small>
             </button>
+            <template v-if="selectedOnly">
+              <button type="button" class="quiet" :disabled="busy || index === 0" :aria-label="'Move ' + exercise.name + ' up'" @click="emit('move', exercise.id, -1)">↑</button>
+              <button type="button" class="quiet" :disabled="busy || index === group.exercises.length - 1" :aria-label="'Move ' + exercise.name + ' down'" @click="emit('move', exercise.id, 1)">↓</button>
+            </template>
           </li>
         </ul>
       </div>

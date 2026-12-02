@@ -1,6 +1,7 @@
 import { api, ApiError } from './api';
 import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
 import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
+import type { PlanPreferences } from './trainingPlans';
 
 interface Entry { id: string; version: number; cipher: string | null }
 interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
@@ -16,6 +17,7 @@ interface State {
   rows: Record<string, Row>;
   trainingRows?: Record<string, Row>;
   dayRows?: Record<string, Row>;
+  planPreferencesCipher?: string;
 }
 interface AccountState extends State { salt: string; wrap: string }
 interface DeviceState extends State { deviceKey: CryptoKey }
@@ -181,6 +183,21 @@ export class Vault {
   training() { return this.viewCollection('trainingRows', openTraining); }
 
   days() { return this.viewCollection('dayRows', openDay); }
+
+  async planPreferences(): Promise<PlanPreferences> {
+    const cipher = this.state.planPreferencesCipher;
+    if (!cipher) return { activeId: '', startDates: {} };
+    const bytes = await open(this.key, cipher, 'openfit-v1:plan-preferences:' + this.accountId);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  savePlanPreferences(preferences: PlanPreferences) {
+    const bytes = new TextEncoder().encode(JSON.stringify(preferences));
+    return this.serial(async () => {
+      const cipher = await seal(this.key, bytes, 'openfit-v1:plan-preferences:' + this.accountId);
+      await this.commit({ ...this.state, planPreferencesCipher: cipher });
+    });
+  }
 
   async saveDay(id: string, day: TrainingDay | null, stamp?: string) {
     const cipher = day ? await sealDay(this.key, this.accountId, id, day) : null;

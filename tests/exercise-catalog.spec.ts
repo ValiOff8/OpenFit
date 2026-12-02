@@ -12,8 +12,8 @@ test('catalog and custom exercises share search, training days and synced histor
   const custom = 'Bench press with a pause';
   await register(page, account);
   await goToTraining(page);
-  await expect(page.getByText('200 exercises', { exact: true })).toBeVisible();
-  await expect(page.locator('.browser-group')).toHaveCount(15);
+  await expect(page.getByText('222 exercises', { exact: true })).toBeVisible();
+  await expect(page.locator('.browser-group')).toHaveCount(17);
   await page.screenshot({ path: testInfo.outputPath('exercise-groups-desktop.png') });
   await page.getByRole('button', { name: /^Chest \d+/ }).click();
   await expect(page.getByRole('button', { name: bench, exact: true })).toBeVisible();

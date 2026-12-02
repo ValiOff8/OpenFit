@@ -6,9 +6,9 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 - Track body weight with progress charts, a rolling 7-day average, and an editable history.
 - Log weight and reps for each set and chart your progress by exercise.
-- Search 200 exercises by English or German name, browse by muscle group, or add your own exercises to workouts and training days.
+- Search 222 exercises and activities by English or German name, browse by group or add your own.
 - Use **Export PNG** on a weight or exercise chart to save the selected metric and date range.
-- Group exercises into reusable training days that save completed sets automatically.
+- Choose from 12 training plans or 3 CrossFit benchmarks. Open the suggested day, review its targets and save a personal selection of exercises in training order. Completed sets save automatically.
 - Use the current time or log past measurements and workouts.
 - Log offline in both editions. The self-hosted edition also syncs encrypted entries across devices and supports account recovery with a recovery code.
 

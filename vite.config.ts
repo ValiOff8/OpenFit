@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import exerciseCatalog from './docs/exercise-catalog.json';
+import trainingCatalog from './docs/training-plans.de.json';
+import type { PlanBlock, PlanCatalog, PlanItem } from './client/src/trainingPlans';
 
 // Keep catalog references stable inside encrypted workouts and training days.
 // UUIDv5 uses the URL namespace and the permanent catalog key, never the display name or rank.
@@ -15,9 +17,46 @@ function catalogUuid(key: string) {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
 
-const exerciseChoices = exerciseCatalog.exercises.map(({ key, name, muscleGroup }) => ({
-  id: catalogUuid(key), name: name.en, germanName: name.de, muscleGroup,
+const exercises = [...exerciseCatalog.exercises, ...exerciseCatalog.planExercises];
+const exerciseIds = new Map(exercises.map(({ key }) => [key, catalogUuid(key)]));
+const exerciseChoices = exercises.map(({ key, name, muscleGroup }) => ({
+  id: exerciseIds.get(key)!, name: name.en, germanName: name.de, muscleGroup,
 }));
+
+const defaults: Record<string, string> = trainingCatalog.exerciseDefaults;
+const sources: Record<string, { url: string }> = trainingCatalog.sources;
+function compileBlock(block: { format: string; items: PlanItem[]; sourceId?: string }): PlanBlock {
+  const { sourceId, items, ...fields } = block;
+  return {
+    ...fields, format: block.format as PlanBlock['format'],
+    ...(sourceId ? { sourceUrl: sources[sourceId].url } : {}),
+    items: items.map(item => {
+      const id = exerciseIds.get(defaults[item.exerciseId] ?? item.exerciseId);
+      if (!id) throw new Error('Missing catalog exercise for ' + item.exerciseId);
+      return { ...item, exerciseId: id };
+    }),
+  };
+}
+
+const templates: PlanCatalog = {
+  sessions: Object.fromEntries(Object.entries(trainingCatalog.sessions).map(([id, session]) =>
+    [id, { name: session.nameEn, blocks: session.blocks.map(compileBlock) }])),
+  plans: trainingCatalog.plans.map(({ id, nameEn, category, schedule }) => ({
+    id, name: nameEn, category, schedule: { kind: schedule.kind as 'calendar' | 'rolling', days: schedule.days },
+    sessionIds: [...new Set(schedule.days.filter((day): day is string => day !== null))],
+  })),
+};
+for (const [id, benchmark] of Object.entries(trainingCatalog.benchmarks)) {
+  const sessionIds = Object.entries(benchmark.variants).map(([variant, block]) => {
+    const key = id + '-' + variant;
+    templates.sessions[key] = { name: benchmark.name + (variant === 'rx' ? ' · Rx' : ' · Beginner'), blocks: [compileBlock(block)] };
+    return key;
+  });
+  templates.plans.push({ id, name: benchmark.name, category: 'benchmarks', sessionIds });
+}
+for (const plan of templates.plans) {
+  if (plan.sessionIds.some(id => !templates.sessions[id])) throw new Error('Missing session in ' + plan.id);
+}
 
 const shellWorker = `
 const name = 'openfit-shell-__REVISION__';
@@ -77,7 +116,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: 'client',
     base: './',
-    define: { __OPENFIT_OFFLINE__: localOnly, __OPENFIT_EXERCISES__: exerciseChoices },
+    define: { __OPENFIT_OFFLINE__: localOnly, __OPENFIT_EXERCISES__: exerciseChoices, __OPENFIT_TRAINING_PLANS__: templates },
     plugins: [vue(), offlineShell(android, localOnly)],
     build: {
       outDir: localOnly ? 'offline/dist' : android ? 'dist-android' : 'dist',

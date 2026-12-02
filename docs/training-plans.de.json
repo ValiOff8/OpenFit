@@ -22,6 +22,7 @@
       "id": "bb-full-body",
       "category": "bodybuilding",
       "name": "Ganzkörper A/B",
+      "nameEn": "Full Body A/B",
       "level": "Einstieg",
       "goal": "An drei Tagen pro Woche den ganzen Körper trainieren und Grundübungen wiederholen.",
       "schedule": {
@@ -38,6 +39,7 @@
       "id": "bb-upper-lower",
       "category": "bodybuilding",
       "name": "Oberkörper-/Unterkörper-Split",
+      "nameEn": "Upper / Lower Split",
       "level": "Mit Trainingserfahrung",
       "goal": "Muskelaufbau auf zwei Oberkörper- und zwei Unterkörpertage verteilen.",
       "schedule": {
@@ -51,6 +53,7 @@
       "id": "bb-push-pull-legs",
       "category": "bodybuilding",
       "name": "Push/Pull/Legs (PPL)",
+      "nameEn": "Push / Pull / Legs",
       "level": "Fortgeschritten",
       "goal": "Drücken, Ziehen und Beine jeweils zweimal pro Woche trainieren.",
       "schedule": {
@@ -64,6 +67,7 @@
       "id": "bb-body-part",
       "category": "bodybuilding",
       "name": "Klassischer 5er-Split nach Muskelgruppen",
+      "nameEn": "Five-Day Body Part Split",
       "level": "Fortgeschritten",
       "goal": "Brust, Rücken, Beine, Schultern und Arme an jeweils einem festen Wochentag schwerpunktmäßig trainieren.",
       "schedule": {
@@ -77,6 +81,7 @@
       "id": "cf-foundations",
       "category": "crossfit",
       "name": "CrossFit-Einstieg an drei Tagen",
+      "nameEn": "Three-Day CrossFit Foundations",
       "level": "Einstieg",
       "goal": "Grundbewegungen mit überschaubarem Umfang üben. Zwischen den Trainingstagen liegen Pausen.",
       "schedule": {
@@ -90,6 +95,7 @@
       "id": "cf-three-on-one-off",
       "category": "crossfit",
       "name": "Drei Trainingstage, ein Ruhetag",
+      "nameEn": "Three Days On, One Day Off",
       "level": "Fortgeschritten",
       "goal": "Kraft, Körpergewichtsübungen und Ausdauer in einem über Wochengrenzen laufenden Rhythmus abwechseln.",
       "schedule": {
@@ -106,6 +112,7 @@
       "id": "cf-fixed-week",
       "category": "crossfit",
       "name": "CrossFit an fünf festen Wochentagen",
+      "nameEn": "Five-Day CrossFit Week",
       "level": "Fortgeschritten",
       "goal": "Drei Einheiten, ein Ruhetag, zwei Einheiten und ein Ruhetag ergeben jede Woche dieselben Trainingstage.",
       "schedule": {
@@ -119,6 +126,7 @@
       "id": "fitness-home",
       "category": "womens-fitness",
       "name": "Ganzkörper-Krafttraining zu Hause",
+      "nameEn": "Full Body Strength at Home",
       "level": "Einstieg",
       "goal": "Mit Körpergewicht und Widerstandsband an zwei Tagen Drücken, Ziehen, Kniebeugen und Hüftstreckung üben.",
       "schedule": {
@@ -132,6 +140,7 @@
       "id": "fitness-strength-cardio",
       "category": "womens-fitness",
       "name": "Ganzkörperkraft und Ausdauer",
+      "nameEn": "Strength and Cardio",
       "level": "Mit Grundkondition",
       "goal": "Zwei Krafttage mit drei Ausdauereinheiten verbinden. Die Beispielwoche enthält 150 Minuten moderate Ausdauer.",
       "schedule": {
@@ -145,6 +154,7 @@
       "id": "fitness-glute-focus",
       "category": "womens-fitness",
       "name": "Ganzkörper mit Gesäßfokus",
+      "nameEn": "Full Body with a Glute Focus",
       "level": "Mit Trainingserfahrung",
       "goal": "Gesäßmuskulatur an drei Tagen mit Hüftstreckung, Kniebeugen und einbeinigen Übungen trainieren. Jede Einheit umfasst auch Übungen für den Oberkörper.",
       "schedule": {
@@ -158,6 +168,7 @@
       "id": "fitness-bbp",
       "category": "womens-fitness",
       "name": "Bauch-Beine-Po-Zirkel",
+      "nameEn": "Abs, Legs and Glutes Circuit",
       "level": "Einstieg",
       "goal": "Beine, Gesäß und Rumpf an zwei Tagen mit kurzen Stationen im Stand und auf dem Boden kräftigen.",
       "schedule": {
@@ -171,6 +182,7 @@
       "id": "fitness-mat-pilates",
       "category": "womens-fitness",
       "name": "Mattenpilates für den Einstieg",
+      "nameEn": "Beginner Mat Pilates",
       "level": "Einstieg",
       "goal": "Rumpfkontrolle, Gleichgewicht und Beweglichkeit mit einer kurzen Mattenfolge und einer geführten Einheit üben.",
       "schedule": {
@@ -262,6 +274,7 @@
   "sessions": {
     "gym-full-a": {
       "name": "Ganzkörper A",
+      "nameEn": "Full Body A",
       "blocks": [
         {
           "format": "sets",
@@ -277,6 +290,7 @@
     },
     "gym-full-b": {
       "name": "Ganzkörper B",
+      "nameEn": "Full Body B",
       "blocks": [
         {
           "format": "sets",
@@ -293,6 +307,7 @@
     },
     "gym-upper-a": {
       "name": "Oberkörper A",
+      "nameEn": "Upper Body A",
       "blocks": [
         {
           "format": "sets",
@@ -308,6 +323,7 @@
     },
     "gym-lower-a": {
       "name": "Unterkörper A",
+      "nameEn": "Lower Body A",
       "blocks": [
         {
           "format": "sets",
@@ -323,6 +339,7 @@
     },
     "gym-upper-b": {
       "name": "Oberkörper B",
+      "nameEn": "Upper Body B",
       "blocks": [
         {
           "format": "sets",
@@ -338,6 +355,7 @@
     },
     "gym-lower-b": {
       "name": "Unterkörper B",
+      "nameEn": "Lower Body B",
       "blocks": [
         {
           "format": "sets",
@@ -353,6 +371,7 @@
     },
     "gym-push": {
       "name": "Push · Brust, Schulter und Trizeps",
+      "nameEn": "Push · Chest, Shoulders and Triceps",
       "blocks": [
         {
           "format": "sets",
@@ -368,6 +387,7 @@
     },
     "gym-pull": {
       "name": "Pull · Rücken und Bizeps",
+      "nameEn": "Pull · Back and Biceps",
       "blocks": [
         {
           "format": "sets",
@@ -382,6 +402,7 @@
     },
     "gym-legs": {
       "name": "Beine und Waden",
+      "nameEn": "Legs and Calves",
       "blocks": [
         {
           "format": "sets",
@@ -397,6 +418,7 @@
     },
     "gym-chest": {
       "name": "Brust",
+      "nameEn": "Chest",
       "blocks": [
         {
           "format": "sets",
@@ -410,6 +432,7 @@
     },
     "gym-back": {
       "name": "Rücken",
+      "nameEn": "Back",
       "blocks": [
         {
           "format": "sets",
@@ -423,6 +446,7 @@
     },
     "gym-shoulders": {
       "name": "Schultern",
+      "nameEn": "Shoulders",
       "blocks": [
         {
           "format": "sets",
@@ -436,6 +460,7 @@
     },
     "gym-arms": {
       "name": "Arme",
+      "nameEn": "Arms",
       "blocks": [
         {
           "format": "sets",
@@ -450,6 +475,7 @@
     },
     "cf-start-strength": {
       "name": "Kniebeugetechnik und kurzer Zirkel",
+      "nameEn": "Squat Practice and Short Circuit",
       "coaching": "Ein leichtes Gewicht und eine Handauflage wählen, die in jeder Runde gleichmäßige Wiederholungen erlauben.",
       "blocks": [
         {
@@ -472,6 +498,7 @@
     },
     "cf-start-emom": {
       "name": "Rudertechnik und Minutenintervalle",
+      "nameEn": "Rowing Practice and Minute Intervals",
       "coaching": "In ungeraden Minuten rudern, in geraden Minuten Kniebeugen ausführen. In jeder Minute soll Zeit zum Erholen bleiben.",
       "blocks": [
         {
@@ -495,6 +522,7 @@
     },
     "cf-start-mixed": {
       "name": "Drei kurze Runden mit Ringrudern",
+      "nameEn": "Three Rounds with Ring Rows",
       "coaching": "Beim Ringrudern macht eine aufrechtere Körperposition die Wiederholung leichter. Ein Tempo wählen, bei dem die dritte Runde noch kontrolliert gelingt.",
       "blocks": [
         {
@@ -511,6 +539,7 @@
     },
     "cf-row-base": {
       "name": "Ausdauer am Ruderergometer",
+      "nameEn": "Steady Row",
       "coaching": "Ein gleichmäßiges Tempo wählen und nach 20 Minuten die zurückgelegte Strecke festhalten.",
       "blocks": [
         {
@@ -525,6 +554,7 @@
     },
     "cf-heavy-squat": {
       "name": "Krafttag mit Kniebeugen",
+      "nameEn": "Squat Strength",
       "coaching": "Mit leichtem Gewicht schrittweise aufwärmen. Für die Arbeitssätze eine Last wählen, mit der noch etwa zwei saubere Wiederholungen möglich wären.",
       "blocks": [
         {
@@ -537,6 +567,7 @@
     },
     "cf-mixed-time": {
       "name": "Laufen, Hüftstreckung und Drücken",
+      "nameEn": "Run, Hinge and Push",
       "coaching": "Bei Bedarf die Strecke verkürzen oder die Hände beim Liegestütz erhöhen. Die ausgeführte Variante zusammen mit der Zeit festhalten.",
       "blocks": [
         {
@@ -553,6 +584,7 @@
     },
     "cf-gymnastics": {
       "name": "Körpergewicht und Rumpfkontrolle",
+      "nameEn": "Bodyweight Strength and Core Control",
       "coaching": "Bei Bedarf mit Ringrudern beginnen. Jede Wiederholung kontrolliert ausführen.",
       "blocks": [
         {
@@ -567,6 +599,7 @@
     },
     "cf-hinge-emom": {
       "name": "Minutenintervalle mit Kettlebell, Rudern und Ausfallschritten",
+      "nameEn": "Kettlebell, Row and Lunge Intervals",
       "coaching": "Die drei Stationen viermal durchlaufen. Kettlebell und Wiederholungszahl so wählen, dass in jeder Minute eine Pause bleibt.",
       "blocks": [
         {
@@ -584,6 +617,7 @@
     },
     "cf-mixed-amrap": {
       "name": "Zehn Minuten Drücken, Ziehen und Steigen",
+      "nameEn": "Ten-Minute Push, Pull and Step",
       "coaching": "Mit einer Last beginnen, mit der die Hanteln auch in späteren Runden gleichmäßig über Kopf kommen.",
       "blocks": [
         {
@@ -600,6 +634,7 @@
     },
     "home-full-a": {
       "name": "Ganzkörper zu Hause A",
+      "nameEn": "Home Full Body A",
       "blocks": [
         {
           "format": "sets",
@@ -615,6 +650,7 @@
     },
     "home-full-b": {
       "name": "Ganzkörper zu Hause B",
+      "nameEn": "Home Full Body B",
       "blocks": [
         {
           "format": "sets",
@@ -630,6 +666,7 @@
     },
     "walk-moderate": {
       "name": "50 Minuten zügiges Gehen",
+      "nameEn": "50-Minute Brisk Walk",
       "coaching": "Das Tempo so wählen, dass Sprechen in Sätzen möglich bleibt.",
       "blocks": [
         {
@@ -643,6 +680,7 @@
     },
     "cycle-moderate": {
       "name": "50 Minuten Radfahren",
+      "nameEn": "50-Minute Ride",
       "coaching": "Gleichmäßig radeln. Die 50 Minuten lassen sich auch auf kürzere Abschnitte am selben Tag verteilen.",
       "blocks": [
         {
@@ -656,6 +694,7 @@
     },
     "glute-full-a": {
       "name": "Gesäßfokus A · Hip Thrust",
+      "nameEn": "Glute Focus A · Hip Thrust",
       "blocks": [
         {
           "format": "sets",
@@ -670,6 +709,7 @@
     },
     "glute-full-b": {
       "name": "Gesäßfokus B · Kreuzheben",
+      "nameEn": "Glute Focus B · Deadlift",
       "blocks": [
         {
           "format": "sets",
@@ -684,6 +724,7 @@
     },
     "glute-full-c": {
       "name": "Gesäßfokus C · Einbeinige Übungen",
+      "nameEn": "Glute Focus C · Single-Leg Training",
       "blocks": [
         {
           "format": "sets",
@@ -698,6 +739,7 @@
     },
     "bbp-circuit": {
       "name": "Bauch-Beine-Po als Mattenzirkel",
+      "nameEn": "Abs, Legs and Glutes Mat Circuit",
       "coaching": "Beim Ausfallschritt und beim Fußtippen die Seiten abwechseln. Beim Unterarmstütz können die Knie aufliegen.",
       "blocks": [
         {
@@ -732,6 +774,7 @@
     },
     "pilates-sequence": {
       "name": "Kurze Mattenfolge für Rumpf und Hüfte",
+      "nameEn": "Core and Hip Mat Sequence",
       "coaching": "Ruhig weiteratmen und einen Bewegungsumfang wählen, in dem das Becken kontrolliert bleibt.",
       "blocks": [
         {
@@ -748,6 +791,7 @@
     },
     "pilates-guided": {
       "name": "Geführter Mattenpilates-Kurs",
+      "nameEn": "Guided Mat Pilates",
       "coaching": "Der Link in der Quelle öffnet die vollständige 45-minütige Einheit.",
       "blocks": [
         {
@@ -759,6 +803,14 @@
         }
       ]
     }
+  },
+  "exerciseDefaults": {
+    "leg-press": "sled-leg-press",
+    "leg-curl": "seated-machine-leg-curl",
+    "triceps-pushdown": "rope-triceps-pushdown",
+    "db-triceps-extension": "seated-two-hand-dumbbell-overhead-triceps-extension",
+    "pull-up": "strict-pull-up",
+    "assisted-push-up": "kneeling-push-up"
   },
   "exercises": {
     "goblet-squat": { "name": "Goblet Squat mit Kurzhantel", "equipment": ["Kurzhantel"] },

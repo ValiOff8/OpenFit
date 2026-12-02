@@ -1,5 +1,5 @@
 {
-  "title": "OpenFit – 200 gängige Kraftübungen",
+  "title": "OpenFit – Kraftübungen und Aktivitäten",
   "source": {
     "publisher": "Fitbod",
     "library": "https://fitbod.me/exercises",
@@ -27,6 +27,7 @@
   "selection": "Die Rangfolge beruht auf den protokollierten Sätzen in den 15 verlinkten Fitbod-Muskelgruppen. Ausgewählt wurden die 200 häufigsten unterschiedlichen Kraftübungen, einschließlich Halteübungen, Sprüngen und dynamischen Eigengewichtsübungen. Reine Aufwärm-, Mobilisations- und Dehnübungen sowie Übungen mit der Faszienrolle wurden herausgefiltert.",
   "counting": "Beschreiben mehrere Einträge dieselbe Ausführung, zählt der höchste Einzelwert. Das gilt auch für herstellerspezifische Gerätenamen. Eigenständige Varianten bleiben unterscheidbar, etwa beim Bankdrücken mit Langhantel oder Kurzhanteln. fitbodSets gibt die Zahl der für den jeweiligen Eintrag ausgewiesenen Sätze zum Recherchezeitpunkt an.",
   "fields": {
+    "planExercises": "Ergänzende Übungen und Aktivitäten für die Trainingspläne und Benchmarks in training-plans.de.json.",
     "key": "Stabile Kennung für den Katalog. Übereinstimmende Ausführungen verwenden die Kennung aus training-plans.de.json. Persönliche Übungsdatensätze haben eigene IDs.",
     "muscleGroup": "Fitbod-Muskelgruppe, aus deren Verzeichnis die Satzanzahl stammt. Eine Übung kann weitere Muskelgruppen beanspruchen.",
     "equipment": "Wesentliche Ausstattung der benannten Variante. Eine leere Liste kennzeichnet Übungen ohne Geräte.",
@@ -35,7 +36,8 @@
   "trackingModes": {
     "weight_reps": "Trainingsgewicht und Wiederholungen.",
     "reps": "Wiederholungen mit dem eigenen Körpergewicht.",
-    "duration": "Haltedauer in Sekunden.",
+    "duration": "Belastungsdauer in Sekunden.",
+    "duration_distance": "Dauer und zurückgelegte Strecke.",
     "weight_duration": "Zusatzgewicht und Haltedauer in Sekunden.",
     "assistance_reps": "Unterstützungsgewicht und Wiederholungen. Ein größeres Gegengewicht am Gerät entlastet stärker."
   },
@@ -2639,6 +2641,96 @@
       "tracking": "weight_reps",
       "fitbodSets": 733372,
       "source": "https://fitbod.me/exercises/palms-up-dumbbell-wrist-curl"
+    }
+  ],
+  "planExercises": [
+    {
+      "key": "calf-raise", "name": { "de": "Wadenheben im Stand mit Kurzhanteln", "en": "Standing Dumbbell Calf Raise" },
+      "muscleGroup": "calves", "equipment": ["dumbbell"], "tracking": "weight_reps"
+    },
+    {
+      "key": "kb-deadlift", "name": { "de": "Kreuzheben mit Kettlebell", "en": "Kettlebell Deadlift" },
+      "muscleGroup": "glutes", "equipment": ["kettlebell"], "tracking": "weight_reps"
+    },
+    {
+      "key": "ring-row", "name": { "de": "Rudern an Ringen", "en": "Ring Row" },
+      "muscleGroup": "back", "equipment": ["gymnastic-rings"], "tracking": "reps"
+    },
+    {
+      "key": "reverse-lunge", "name": { "de": "Ausfallschritt rückwärts", "en": "Bodyweight Reverse Lunge" },
+      "muscleGroup": "quads", "equipment": [], "tracking": "reps"
+    },
+    {
+      "key": "db-reverse-lunge", "name": { "de": "Ausfallschritt rückwärts mit Kurzhanteln", "en": "Dumbbell Reverse Lunge" },
+      "muscleGroup": "quads", "equipment": ["dumbbell"], "tracking": "weight_reps"
+    },
+    {
+      "key": "db-push-press", "name": { "de": "Schwungdrücken mit Kurzhanteln", "en": "Dumbbell Push Press" },
+      "muscleGroup": "shoulders", "equipment": ["dumbbell"], "tracking": "weight_reps"
+    },
+    {
+      "key": "chair-squat", "name": { "de": "Kniebeuge zum Stuhl", "en": "Chair Squat" },
+      "muscleGroup": "quads", "equipment": ["chair"], "tracking": "reps"
+    },
+    {
+      "key": "band-row", "name": { "de": "Vorgebeugtes Rudern auf dem Widerstandsband stehend", "en": "Bent-Over Resistance Band Row" },
+      "muscleGroup": "back", "equipment": ["resistance-band"], "tracking": "reps"
+    },
+    {
+      "key": "band-good-morning", "name": { "de": "Good Morning mit Widerstandsband", "en": "Resistance Band Good Morning" },
+      "muscleGroup": "hamstrings", "equipment": ["resistance-band"], "tracking": "reps"
+    },
+    {
+      "key": "supine-toe-tap", "name": { "de": "Abwechselndes Fußtippen in Rückenlage", "en": "Supine Alternating Toe Tap" },
+      "muscleGroup": "abs", "equipment": [], "tracking": "reps"
+    },
+    {
+      "key": "pelvic-tilt", "name": { "de": "Becken kippen in Rückenlage", "en": "Supine Pelvic Tilt" },
+      "muscleGroup": "abs", "equipment": [], "tracking": "reps"
+    },
+    {
+      "key": "side-leg-lift", "name": { "de": "Beinheben in Seitenlage", "en": "Side-Lying Leg Lift" },
+      "muscleGroup": "abductors", "equipment": [], "tracking": "reps"
+    },
+    {
+      "key": "row-erg", "name": { "de": "Rudern am Ergometer", "en": "Rowing Ergometer" },
+      "muscleGroup": "cardio", "equipment": ["rowing-ergometer"], "tracking": "duration_distance"
+    },
+    {
+      "key": "run", "name": { "de": "Laufen", "en": "Running" },
+      "muscleGroup": "cardio", "equipment": [], "tracking": "duration_distance"
+    },
+    {
+      "key": "brisk-walk", "name": { "de": "Zügiges Gehen", "en": "Brisk Walking" },
+      "muscleGroup": "cardio", "equipment": [], "tracking": "duration_distance"
+    },
+    {
+      "key": "cycling", "name": { "de": "Radfahren", "en": "Cycling" },
+      "muscleGroup": "cardio", "equipment": ["bicycle-or-exercise-bike"], "tracking": "duration_distance"
+    },
+    {
+      "key": "march-in-place", "name": { "de": "Marschieren am Platz", "en": "Marching in Place" },
+      "muscleGroup": "cardio", "equipment": [], "tracking": "duration"
+    },
+    {
+      "key": "gentle-stretch", "name": { "de": "Ruhiges Dehnen für Hüfte, Oberschenkel und Rücken", "en": "Gentle Hip, Thigh and Back Stretches" },
+      "muscleGroup": "mobility", "equipment": [], "tracking": "duration"
+    },
+    {
+      "key": "pilates-nhs-class", "name": { "de": "Geführter Mattenpilates-Kurs des NHS", "en": "NHS Guided Mat Pilates" },
+      "muscleGroup": "mobility", "equipment": ["mat", "video"], "tracking": "duration"
+    },
+    {
+      "key": "barbell-thruster", "name": { "de": "Frontkniebeuge mit anschließendem Schwungdrücken", "en": "Barbell Thruster" },
+      "muscleGroup": "quads", "equipment": ["barbell"], "tracking": "weight_reps"
+    },
+    {
+      "key": "overhead-kb-swing", "name": { "de": "Kettlebell-Swing bis über Kopf", "en": "Overhead Kettlebell Swing" },
+      "muscleGroup": "glutes", "equipment": ["kettlebell"], "tracking": "weight_reps"
+    },
+    {
+      "key": "jumping-pull-up", "name": { "de": "Klimmzug mit Absprung", "en": "Jumping Pull-Up" },
+      "muscleGroup": "back", "equipment": ["pull-up-bar", "box"], "tracking": "reps"
     }
   ]
 }

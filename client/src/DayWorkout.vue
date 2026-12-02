@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
-import { entryTime } from './format';
+import { entryTime, toDateInput } from './format';
 import SetFields from './SetFields.vue';
 import { blankSet, maxSetGrams, parseSets, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
 import { weightInput, weightUnit } from './units';
@@ -13,6 +13,7 @@ type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: M
 
 const props = defineProps<{
   exercises: Exercise[];
+  trainingDate?: string;
   busy: boolean;
   save: (changes: WorkoutChange[]) => Promise<Record<string, string | null>>;
 }>();
@@ -41,7 +42,8 @@ let writing: Promise<boolean> | undefined;
 const makeDraft = (exercise: Exercise) => ({ ...exercise, workoutId: crypto.randomUUID(), sets: [blankSet()] });
 
 function reset() {
-  date.value = null;
+  const now = toDateInput(new Date().toISOString());
+  date.value = props.trainingDate && props.trainingDate !== now.slice(0, 10) ? props.trainingDate + now.slice(10) : null;
   startedAt.value = undefined;
   entries.value = props.exercises.map(makeDraft);
   selected.value = '';

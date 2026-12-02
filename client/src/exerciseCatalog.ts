@@ -32,6 +32,8 @@ export const muscleGroups = [
   { key: 'shoulders', label: 'Shoulders', german: 'Schultern' },
   { key: 'trapezius', label: 'Trapezius', german: 'Traps Trapezmuskel Nacken' },
   { key: 'triceps', label: 'Triceps', german: 'Trizeps' },
+  { key: 'cardio', label: 'Cardio', german: 'Ausdauer Aufwärmen' },
+  { key: 'mobility', label: 'Mobility and Pilates', german: 'Beweglichkeit Dehnen Pilates' },
 ];
 
 export function compareExercises(a: ExerciseChoice, b: ExerciseChoice) {
