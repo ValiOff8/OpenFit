@@ -1,6 +1,6 @@
 import { api, ApiError } from './api';
 import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
-import type { TrainingDay, TrainingEntry, TrainingRecord } from './training';
+import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 
 interface Entry { id: string; version: number; cipher: string | null }
 interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
@@ -28,6 +28,7 @@ export interface ViewRow<T = Weight> {
   conflict: boolean;
   stamp: string;
 }
+export class WorkoutChangedError extends Error {}
 type Collection = 'rows' | 'trainingRows' | 'dayRows';
 type Decode<T> = (key: CryptoKey, accountId: string, id: string, cipher: string) => Promise<T>;
 
@@ -39,6 +40,15 @@ const hasPending = (row: Row) => !!(row.draft || row.inFlight);
 const localCipher = (row: Row) => (row.draft ?? row.inFlight ?? row.entry)?.cipher;
 // Uploading or acknowledging the same local value does not invalidate an open editor.
 const revision = (row: Row) => JSON.stringify([localCipher(row), row.conflict?.current?.version ?? (row.conflict ? 0 : null)]);
+function setDraft(rows: Record<string, Row>, id: string, cipher: string | null) {
+  const row = rows[id] ??= {};
+  if (row.conflict) {
+    row.entry = row.conflict.current ?? undefined;
+    delete row.conflict;
+  }
+  if (!row.entry && !row.inFlight && cipher === null) delete rows[id];
+  else row.draft = { cipher };
+}
 const vaultStore = 'vaults';
 let database: Promise<IDBDatabase> | undefined;
 
@@ -134,11 +144,12 @@ export class Vault {
     this.state = state;
   }
 
-  private async update(collection: Collection, fn: (rows: State['rows']) => void) {
-    await this.serial(async () => {
+  private update<T>(collection: Collection, fn: (rows: State['rows']) => T) {
+    return this.serial(async () => {
       const next = structuredClone(this.state);
-      fn(next[collection] ??= {});
+      const result = fn(next[collection] ??= {});
       await this.commit(next);
+      return result;
     });
   }
 
@@ -193,13 +204,21 @@ export class Vault {
     await this.saveCipher('dayRows', id, cipher, stamp);
   }
 
-  async logDay(sessions: TrainingEntry[]) {
-    const entries = await Promise.all(sessions.map(async session => {
-      const id = crypto.randomUUID();
-      return { id, cipher: await sealTraining(this.key, this.accountId, id, session) };
-    }));
-    await this.update('trainingRows', rows => {
-      for (const { id, cipher } of entries) rows[id] = { draft: { cipher } };
+  async saveWorkout(changes: WorkoutChange[]) {
+    const entries = await Promise.all(changes.map(async ({ id, entry, stamp }) => ({
+      id, stamp, cipher: entry ? await sealTraining(this.key, this.accountId, id, entry) : null,
+    })));
+    return this.update('trainingRows', rows => {
+      const stamps: Record<string, string | null> = {};
+      for (const { id, cipher, stamp } of entries) {
+        const current = rows[id];
+        if ((current ? revision(current) : null) !== stamp) {
+          throw new WorkoutChangedError('This workout changed. Review it under Training or start a new workout.');
+        }
+        setDraft(rows, id, cipher);
+        stamps[id] = rows[id] ? revision(rows[id]) : null;
+      }
+      return stamps;
     });
   }
 
@@ -218,13 +237,7 @@ export class Vault {
       if (stamp !== undefined && (!rows[id] || revision(rows[id]) !== stamp)) {
         throw new Error('This entry changed. Open it again.');
       }
-      const row = rows[id] ??= {};
-      if (row.conflict) {
-        row.entry = row.conflict.current ?? undefined;
-        delete row.conflict;
-      }
-      if (!row.entry && !row.inFlight && cipher === null) delete rows[id];
-      else row.draft = { cipher };
+      setDraft(rows, id, cipher);
     });
   }
 

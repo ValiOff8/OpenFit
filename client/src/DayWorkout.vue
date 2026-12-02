@@ -1,33 +1,58 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { toDateInput } from './format';
 import SetFields from './SetFields.vue';
-import { blankSet, parseSets, type SetDraft, type TrainingEntry } from './training';
+import { blankSet, parseSets, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
+import { WorkoutChangedError } from './vault';
+
+type Exercise = { id: string; name: string };
+type ExerciseDraft = Exercise & { workoutId: string; sets: SetDraft[] };
+type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: Map<string, TrainingSet> };
 
 const props = defineProps<{
-  exercises: { id: string; name: string }[];
+  exercises: Exercise[];
   busy: boolean;
-  save: (sessions: TrainingEntry[]) => Promise<boolean>;
+  save: (changes: WorkoutChange[]) => Promise<Record<string, string | null>>;
 }>();
 const date = ref('');
-const entries = ref<{ id: string; name: string; sets: SetDraft[] }[]>([]);
+const entries = ref<ExerciseDraft[]>([]);
 const selected = ref('');
 const activeIndex = computed(() => Math.max(0, entries.value.findIndex(entry => entry.id === selected.value)));
 const active = computed(() => entries.value[activeIndex.value]);
 const error = ref('');
-const saved = ref('');
+const workoutChanged = ref(false);
+const savedCount = ref(0);
+const pending = ref(false);
+const saving = ref(false);
+const starting = ref(false);
+const busy = computed(() => props.busy || starting.value);
+const drafts = computed(() => entries.value.map(({ id, workoutId, name, sets }) => ({
+  id, workoutId, name, sets: sets.filter(set => set.kg || set.reps).map(set => ({ id: set.id, value: parseSets([set])?.[0] })),
+})));
+const hasWorkout = computed(() => savedCount.value > 0 || drafts.value.some(entry => entry.sets.length > 0));
+const incomplete = computed(() => drafts.value.find(entry => entry.sets.some(set => !set.value)));
+const lastSaved = new Map<string, SavedWorkout>();
+let timer: number | undefined;
+let writing: Promise<boolean> | undefined;
+
+const makeDraft = (exercise: Exercise) => ({ ...exercise, workoutId: crypto.randomUUID(), sets: [blankSet()] });
 
 function reset() {
   date.value = toDateInput(new Date().toISOString());
-  entries.value = props.exercises.map(exercise => ({ ...exercise, sets: [blankSet()] }));
+  entries.value = props.exercises.map(makeDraft);
   selected.value = '';
+  lastSaved.clear();
+  savedCount.value = 0;
+  error.value = '';
+  workoutChanged.value = false;
 }
 watch(() => props.exercises, () => {
   // Keep the exercise list for a workout in progress if its template changes on another device.
-  if (!entries.value.some(entry => entry.sets.length > 1 || entry.sets.some(set => set.kg || set.reps))) {
-    entries.value = props.exercises.map(exercise => ({
-      ...exercise, sets: entries.value.find(entry => entry.id === exercise.id)?.sets ?? [blankSet()],
-    }));
+  if (!hasWorkout.value && !saving.value && !entries.value.some(entry => entry.sets.length > 1)) {
+    entries.value = props.exercises.map(exercise => {
+      const current = entries.value.find(entry => entry.id === exercise.id);
+      return current ? { ...current, ...exercise } : makeDraft(exercise);
+    });
   }
 });
 reset();
@@ -37,38 +62,82 @@ function moveExercise(offset: number) {
   if (entry) selected.value = entry.id;
 }
 
-async function submit() {
-  saved.value = '';
+async function persist() {
   error.value = '';
+  workoutChanged.value = false;
   const measured = new Date(date.value);
   if (!Number.isFinite(measured.valueOf())) {
-    error.value = 'Enter a valid workout date and time.';
-    return;
+    if (hasWorkout.value) error.value = 'Enter a valid workout date and time.';
+    return !hasWorkout.value;
   }
-  const sessions: TrainingEntry[] = [];
-  for (const entry of entries.value) {
-    if (entry.sets.every(set => !set.kg && !set.reps)) continue;
-    const sets = parseSets(entry.sets);
-    if (!sets) {
-      selected.value = entry.id;
-      error.value = entry.name + ' needs 0 to 500 kg and 1 to 1,000 reps for each set.';
-      return;
+  const changes: WorkoutChange[] = [];
+  const snapshot = new Map<string, SavedWorkout>();
+  const measuredAt = measured.toISOString();
+  for (const { id, workoutId, sets } of drafts.value) {
+    const previous = lastSaved.get(workoutId);
+    const valid = new Map<string, TrainingSet>();
+    for (const set of sets) {
+      const value = set.value ?? previous?.sets.get(set.id);
+      if (value) valid.set(set.id, value);
     }
-    sessions.push({ kind: 'session', exerciseId: entry.id, measuredAt: measured.toISOString(), sets });
+    const entry: TrainingEntry | null = valid.size ? { kind: 'session', exerciseId: id, measuredAt, sets: [...valid.values()] } : null;
+    if (!entry && !previous) continue;
+    const stamp = previous?.stamp ?? null;
+    snapshot.set(workoutId, { entry, stamp, sets: valid });
+    if (JSON.stringify(entry) !== JSON.stringify(previous?.entry ?? null)) changes.push({ id: workoutId, entry, stamp });
   }
-  if (!sessions.length) {
-    error.value = 'Enter at least one set to save this workout.';
-    return;
-  }
-  if (await props.save(sessions)) {
-    saved.value = 'Workout saved for ' + sessions.length + (sessions.length === 1 ? ' exercise.' : ' exercises.');
-    reset();
+  try {
+    if (changes.length) {
+      const stamps = await props.save(changes);
+      for (const { id } of changes) snapshot.get(id)!.stamp = stamps[id];
+    }
+    for (const [id, workout] of snapshot) lastSaved.set(id, workout);
+    savedCount.value = [...snapshot.values()].filter(workout => workout.entry).length;
+    return true;
+  } catch (reason) {
+    workoutChanged.value = reason instanceof WorkoutChangedError;
+    error.value = reason instanceof Error ? reason.message : 'Could not save this workout on this device.';
+    return false;
   }
 }
+
+async function flush() {
+  window.clearTimeout(timer);
+  timer = undefined;
+  while (writing) await writing;
+  pending.value = false;
+  saving.value = true;
+  writing = persist();
+  try { return await writing; }
+  finally {
+    writing = undefined;
+    saving.value = false;
+  }
+}
+
+watch([date, entries], () => {
+  if (!hasWorkout.value && !writing) return;
+  window.clearTimeout(timer);
+  pending.value = true;
+  timer = window.setTimeout(() => { void flush(); }, 400);
+}, { deep: true });
+
+async function newWorkout() {
+  starting.value = true;
+  try { if (await flush() || workoutChanged.value) reset(); }
+  finally { starting.value = false; }
+}
+
+function savePending() {
+  if (timer !== undefined) void flush();
+}
+onDeactivated(savePending);
+onBeforeUnmount(savePending);
+defineExpose({ flush });
 </script>
 
 <template>
-  <form class="card day-workout" @submit.prevent="submit" @input="saved = ''; error = ''">
+  <form class="card day-workout" @submit.prevent="flush">
     <div v-if="active" class="day-workout-controls">
       <div class="exercise-control">
         <label for="day-workout-date">Workout date and time</label>
@@ -90,10 +159,17 @@ async function submit() {
     </div>
     <section v-if="active" class="day-exercise" :aria-label="active.name">
       <SetFields :key="active.id" v-model="active.sets" :busy="busy" compact />
-      <button type="submit" :disabled="busy">Save workout</button>
+      <button v-if="hasWorkout" type="button" :disabled="busy" @click="newWorkout">New workout</button>
     </section>
     <p v-else class="muted">No exercises are available for this training day.</p>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-    <p v-if="saved" class="notice" role="status">{{ saved }}</p>
+    <p v-if="incomplete && !pending && !saving" class="muted workout-save-status">
+      {{ incomplete.name }} needs 0 to 500 kg and 1 to 1,000 reps in each set.
+    </p>
+    <p v-if="active" class="muted workout-save-status" role="status">
+      <template v-if="pending || saving">Saving workout…</template>
+      <template v-else-if="!error && savedCount">Autosaved for {{ savedCount }} {{ savedCount === 1 ? 'exercise' : 'exercises' }}.</template>
+      <template v-else-if="!error">Complete sets save automatically.</template>
+    </p>
   </form>
 </template>

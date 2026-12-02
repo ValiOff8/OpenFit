@@ -17,6 +17,12 @@ export interface TrainingEntry {
   sets: TrainingSet[];
 }
 
+export interface WorkoutChange {
+  id: string;
+  entry: TrainingEntry | null;
+  stamp: string | null;
+}
+
 export type TrainingRecord = Exercise | TrainingEntry;
 
 export interface TrainingDay {

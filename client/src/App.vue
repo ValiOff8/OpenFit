@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { api, ApiError } from './api';
 import { credential, login, type Session } from './auth';
 import { base64, random, type Weight } from './crypto';
@@ -10,7 +10,7 @@ import ConfirmDelete from './ConfirmDelete.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import { weeklyWeightAverage, type ChartSeries } from './progress';
-import type { TrainingDay, TrainingEntry, TrainingRecord } from './training';
+import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
 
@@ -34,6 +34,7 @@ const rows = ref<ViewRow[]>([]);
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
 const section = ref<'weight' | 'training' | 'days'>('weight');
+const trainingDaysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('trainingDaysPanel');
 const accountName = ref('');
 const weight = ref('');
 const date = ref('');
@@ -251,8 +252,20 @@ async function sync(manual = false) {
   }
 }
 
-function lock() {
+async function selectSection(next: typeof section.value) {
+  if (next === section.value) return;
+  await trainingDaysPanel.value?.flushWorkout();
+  section.value = next;
+}
+
+async function lock() {
   if (busy.value || syncing.value) return;
+  if (trainingDaysPanel.value) {
+    busy.value = true;
+    const saved = await trainingDaysPanel.value.flushWorkout();
+    busy.value = false;
+    if (!saved) return;
+  }
   const previous = token;
   token = '';
   reconnectPassword = '';
@@ -333,11 +346,15 @@ function saveDay(id: string, value: TrainingDay | null, stamp?: string) {
   }, true);
 }
 
-function logDay(sessions: TrainingEntry[]) {
-  return action(async () => {
-    await vault.value!.logDay(sessions);
-    await refresh();
-  }, true);
+async function saveWorkout(changes: WorkoutChange[]) {
+  const current = vault.value;
+  if (!current) throw new Error('Unlock your account to save this workout.');
+  const stamps = await current.saveWorkout(changes);
+  try { await refresh(); }
+  catch (reason) { error.value = describeError(reason); }
+  syncRequested = true;
+  if (!syncing.value && !busy.value) void sync();
+  return stamps;
 }
 
 function useDayServer(row: ViewRow<TrainingDay>) {
@@ -350,6 +367,7 @@ function useDayServer(row: ViewRow<TrainingDay>) {
 function submitPasswordChange() {
   if (syncing.value) return;
   void action(async () => {
+    if ((await trainingDaysPanel.value?.flushWorkout()) === false) return;
     const pass = newPassword.value;
     if (pass.length < 12) throw new Error('Use at least 12 characters for your new password.');
     const current = await login(accountName.value, oldPassword.value, 'password');
@@ -368,12 +386,16 @@ function submitPasswordChange() {
 function online() { void sync(); }
 function offline() { if (vault.value && phase.value !== 'reauth') phase.value = 'offline'; }
 function offlineUnavailable() { offlineWarning.value = true; }
+function saveWorkoutOnHide() {
+  if (document.visibilityState === 'hidden') void trainingDaysPanel.value?.flushWorkout();
+}
 let interval: number;
 onMounted(() => {
   resetForm();
   window.addEventListener('online', online);
   window.addEventListener('offline', offline);
   window.addEventListener('openfit-offline-unavailable', offlineUnavailable);
+  document.addEventListener('visibilitychange', saveWorkoutOnHide);
   interval = window.setInterval(() => {
     if (document.visibilityState === 'visible') void sync();
   }, 5000);
@@ -383,6 +405,7 @@ onUnmounted(() => {
   window.removeEventListener('online', online);
   window.removeEventListener('offline', offline);
   window.removeEventListener('openfit-offline-unavailable', offlineUnavailable);
+  document.removeEventListener('visibilitychange', saveWorkoutOnHide);
   release?.();
 });
 </script>
@@ -435,9 +458,9 @@ onUnmounted(() => {
 
       <template v-else>
         <nav class="sections" aria-label="Sections">
-          <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="section = 'weight'">Body weight</button>
-          <button type="button" class="quiet" :aria-pressed="section === 'training'" @click="section = 'training'">Training</button>
-          <button type="button" class="quiet" :aria-pressed="section === 'days'" @click="section = 'days'">Training days</button>
+          <button type="button" class="quiet" :aria-pressed="section === 'weight'" @click="selectSection('weight')">Body weight</button>
+          <button type="button" class="quiet" :aria-pressed="section === 'training'" @click="selectSection('training')">Training</button>
+          <button type="button" class="quiet" :aria-pressed="section === 'days'" @click="selectSection('days')">Training days</button>
         </nav>
         <section class="summary">
           <div v-if="section === 'weight'">
@@ -462,10 +485,12 @@ onUnmounted(() => {
 
         <TrainingPanel v-if="section === 'training'" :rows="trainingRows" :busy="busy" :save-record="saveTraining"
           :use-server="useTrainingServer" />
-        <TrainingDays v-else-if="section === 'days'" :days="dayRows" :training="trainingRows" :busy="busy"
-          :save-day="saveDay" :log-day="logDay" :use-server="useDayServer" @exercises="section = 'training'" />
+        <KeepAlive>
+          <TrainingDays v-if="section === 'days'" ref="trainingDaysPanel" :days="dayRows" :training="trainingRows" :busy="busy"
+            :save-day="saveDay" :save-workout="saveWorkout" :use-server="useDayServer" @exercises="selectSection('training')" />
+        </KeepAlive>
 
-        <div v-else class="dashboard">
+        <div v-if="section === 'weight'" class="dashboard">
           <section class="card editor" aria-labelledby="editor-heading">
             <h2 id="editor-heading">{{ editing?.conflict ? 'Resolve conflict' : editing ? 'Edit measurement' : 'Log weight' }}</h2>
             <form @submit.prevent="saveWeight">

@@ -202,6 +202,7 @@ form > button:first-of-type { margin-top: 8px; }
 .day-exercise > .compact-set-list { grid-column: 1 / -1; }
 .day-exercise > button { justify-self: start; }
 .day-workout .notice { margin-top: 0; }
+.workout-save-status { font-size: 13px; }
 .day-history { margin-top: 24px; }
 .completed-exercises { list-style: none; padding: 0; margin: 16px 0 0; }
 .completed-exercises > li { border-top: 1px solid var(--border); padding-block: 12px; }

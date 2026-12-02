@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import DayHistory from './DayHistory.vue';
 import DayWorkout from './DayWorkout.vue';
 import { displayLocale } from './format';
-import { maxDayExercises, maxExerciseName, type TrainingDay, type TrainingEntry, type TrainingRecord } from './training';
+import { maxDayExercises, maxExerciseName, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
 import type { ViewRow } from './vault';
 
 const props = defineProps<{
@@ -12,7 +12,7 @@ const props = defineProps<{
   training: ViewRow<TrainingRecord>[];
   busy: boolean;
   saveDay: (id: string, value: TrainingDay | null, stamp?: string) => Promise<boolean>;
-  logDay: (sessions: TrainingEntry[]) => Promise<boolean>;
+  saveWorkout: (changes: WorkoutChange[]) => Promise<Record<string, string | null>>;
   useServer: (row: ViewRow<TrainingDay>) => Promise<boolean>;
 }>();
 const emit = defineEmits<{ exercises: [] }>();
@@ -32,6 +32,15 @@ const active = computed(() => days.value.find(({ row }) => row.id === selected.v
 const members = computed(() => (active.value?.day.exerciseIds ?? []).flatMap(id => byId.value.get(id) ?? []));
 const form = ref<{ id: string; stamp?: string; name: string; exerciseIds: string[] }>();
 const error = ref('');
+const workout = useTemplateRef<InstanceType<typeof DayWorkout>>('workout');
+
+function flushWorkout() { return workout.value?.flush() ?? Promise.resolve(true); }
+defineExpose({ flushWorkout });
+
+async function selectDay(id: string) {
+  await flushWorkout();
+  selected.value = id;
+}
 
 function openForm(edit = false) {
   const item = edit ? active.value : undefined;
@@ -69,7 +78,7 @@ async function remove() {
       <div v-if="!form" class="exercise-toolbar">
         <div v-if="active" class="exercise-control">
           <label for="selected-day">Select training day</label>
-          <select id="selected-day" :value="active.row.id" :disabled="busy" @change="selected = ($event.target as HTMLSelectElement).value">
+          <select id="selected-day" :value="active.row.id" :disabled="busy" @change="selectDay(($event.target as HTMLSelectElement).value)">
             <option v-for="{ row, day } in days" :key="row.id" :value="row.id">{{ day.name }}{{ row.conflict ? ' · Conflict' : '' }}</option>
           </select>
         </div>
@@ -107,7 +116,10 @@ async function remove() {
       </div>
       <p v-else-if="active?.row.pending && !form" class="exercise-pending entry-status pending">Training day pending</p>
     </div>
-    <DayWorkout v-if="active?.row.local" v-show="!form" :key="active.row.id" :exercises="members" :busy="busy" :save="logDay" />
+    <KeepAlive>
+      <DayWorkout v-if="active?.row.local" v-show="!form" :key="active.row.id" ref="workout"
+        :exercises="members" :busy="busy" :save="saveWorkout" />
+    </KeepAlive>
     <DayHistory v-if="active?.row.local" v-show="!form" :key="active.row.id" :exercises="members" :rows="training" />
   </section>
 </template>

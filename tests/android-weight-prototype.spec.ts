@@ -160,7 +160,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
       await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
       await Promise.all([bridgeReply(0), syncNow.click()]);
       for (const [i, name] of exercises.entries()) await enterSets(phone, name, sets[i]);
-      await phone.getByRole('button', { name: 'Save workout' }).click();
+      await expect(phone.getByText('Autosaved for 2 exercises.')).toBeVisible();
       await expect(phone.getByText('2 pending changes')).toBeVisible();
       await pull(web);
       for (const [i, name] of exercises.entries()) {
@@ -215,8 +215,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await phone.getByLabel('Workout date and time').fill('2026-03-19T10:00');
   await enterSets(phone, 'Squat', [['60', '8'], ['65', '6']]);
   await enterSets(phone, 'Calf raise', [['25', '12']]);
-  await phone.getByRole('button', { name: 'Save workout' }).click();
-  await expect(phone.getByText('Workout saved for 2 exercises.')).toBeVisible();
+  await expect(phone.getByText('Autosaved for 2 exercises.')).toBeVisible();
   await expect(phone.getByText('3 pending changes')).toBeVisible();
   await expect(web.getByLabel('Select training day')).toHaveCount(0);
 
@@ -240,7 +239,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await web.getByLabel('Workout date and time').fill('2026-03-26T10:00');
   await enterSets(web, 'Squat', [['67.5', '7']]);
   await enterSets(web, 'Calf raise', [['27.5', '10']]);
-  await web.getByRole('button', { name: 'Save workout' }).click();
+  await expect(web.getByText('Autosaved for 2 exercises.')).toBeVisible();
   await expect(web.getByText('2 pending changes')).toBeVisible();
   await web.context().setOffline(false);
   await expect(web.getByText('Synced', { exact: true })).toBeVisible();
