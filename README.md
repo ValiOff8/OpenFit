@@ -16,7 +16,7 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 ## Screenshots
 
-The offline interface is shown at phone and desktop sizes with sample data.
+The phone screenshots were taken in an Android emulator running OpenFit Offline 0.2.13. The desktop screenshots show the same frontend in a browser. All screenshots use sample data.
 
 ### Training and quick weight entry
 
