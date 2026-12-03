@@ -24,6 +24,12 @@ export interface WorkoutChange {
   stamp: string | null;
 }
 
+export interface RecordedExercise {
+  id: string;
+  entry: TrainingEntry;
+  stamp: string;
+}
+
 export type TrainingRecord = Exercise | TrainingEntry;
 
 export interface ExerciseTargets {

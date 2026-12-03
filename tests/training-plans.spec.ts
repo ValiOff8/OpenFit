@@ -66,6 +66,11 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await date.fill('2026-03-25');
   await expect(day.locator('option:checked')).toHaveText('Rest day');
   await expect(dayExercisePicker(page)).toHaveCount(0);
+  await page.locator('.rest-preview summary').click();
+  await expect(page.locator('.rest-preview')).toContainText('My Thursday');
+  await expect(page.locator('.rest-preview li').nth(1)).toContainText('4 × 6–10 reps · 90 s rest');
+  await expect(date).toHaveValue('2026-03-25');
+  await showPlan(page);
   await day.selectOption('gym-upper-a');
   await expect(dayExercisePicker(page).locator('option').first()).toHaveText('Flat Barbell Bench Press');
   await page.context().setOffline(false);

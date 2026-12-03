@@ -9,8 +9,8 @@ import PlanTargets from './PlanTargets.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import { catalogExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
-import { displayLocale } from './format';
-import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
+import { displayLocale, toDateInput } from './format';
+import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type RecordedExercise, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
 import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, sessionExercises, suggestedSession, type PlanPreferences } from './trainingPlans';
 import type { ViewRow } from './vault';
 
@@ -45,7 +45,20 @@ const date = ref(today.value);
 const startDate = computed(() => props.planPreferences.startDates[plan.value?.id ?? ''] ?? today.value);
 const suggested = computed(() => plan.value && suggestedSession(plan.value, date.value, startDate.value));
 const dayOverride = ref('');
-watch([() => plan.value?.id, date, startDate], () => { dayOverride.value = ''; }, { flush: 'sync' });
+type ExtraWorkout = { key: string; day: TrainingDay; resume?: RecordedExercise[] };
+const extra = ref<ExtraWorkout>();
+const restPicker = ref<'session' | 'exercise'>();
+const returnDate = ref('');
+function resetSelection() {
+  dayOverride.value = '';
+  extra.value = undefined;
+  restPicker.value = undefined;
+}
+watch([() => plan.value?.id, date, startDate], () => {
+  resetSelection();
+  returnDate.value = '';
+}, { flush: 'sync' });
+const isRest = computed(() => suggested.value === null);
 const sessionId = computed(() => dayOverride.value || suggested.value || '');
 const session = computed(() => planCatalog.sessions[sessionId.value]);
 const upcoming = computed(() => plan.value && !session.value ? nextTrainingDay(plan.value, date.value, startDate.value) : undefined);
@@ -57,17 +70,45 @@ const active = computed(() => plan.value ? personalDay(sessionId.value) : days.v
 const templateDay = computed<TrainingDay | undefined>(() => plan.value && session.value ? {
   name: session.value.name, exerciseIds: sessionExercises(session.value), template: { planId: plan.value.id, sessionId: sessionId.value },
 } : undefined);
-const currentDay = computed(() => active.value ? active.value.row.local : templateDay.value);
+const currentDay = computed(() => extra.value?.day ?? (active.value ? active.value.row.local : templateDay.value));
 const targetSession = computed(() => session.value ?? planCatalog.sessions[currentDay.value?.template?.sessionId ?? '']);
-const members = computed(() => (currentDay.value?.exerciseIds ?? []).flatMap((id, index) => {
-  const exercise = byId.value.get(id);
-  return exercise ? [dayExercise(exercise, targetSession.value, currentDay.value?.targets?.[index])] : [];
-}));
+function exercisesFor(day?: TrainingDay | null, template = targetSession.value) {
+  return (day?.exerciseIds ?? []).flatMap((id, index) => {
+    const exercise = byId.value.get(id);
+    return exercise ? [dayExercise(exercise, template, day?.targets?.[index])] : [];
+  });
+}
+const members = computed(() => exercisesFor(currentDay.value));
+const preview = computed(() => {
+  if (!isRest.value || !upcoming.value) return;
+  const { date, sessionId } = upcoming.value;
+  const template = planCatalog.sessions[sessionId];
+  const day = personalDay(sessionId)?.day ?? { name: template.name, exerciseIds: sessionExercises(template) };
+  const tomorrow = new Date(today.value);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  return { date, tomorrow: date === tomorrow.toISOString().slice(0, 10),
+    name: day.name, template, exercises: exercisesFor(day, template) };
+});
+const recorded = computed(() => !isRest.value ? [] : props.training.flatMap(({ id, local, stamp }) =>
+  local?.kind === 'session' && toDateInput(local.measuredAt).slice(0, 10) === date.value
+    ? [{ id, entry: local, stamp }] : []
+).sort((a, b) => b.entry.measuredAt.localeCompare(a.entry.measuredAt)));
+const setCount = computed(() => recorded.value.reduce((total, row) => total + row.entry.sets.length, 0));
+const dayTitle = computed(() => {
+  if (setCount.value) {
+    const label = date.value === today.value ? 'Trained today' : 'Training logged';
+    return label + ' · ' + setCount.value + (setCount.value === 1 ? ' set' : ' sets');
+  }
+  return currentDay.value?.name ?? (isRest.value ? 'Planned rest day' : 'Training days');
+});
 const showTargets = computed(() => !!targetSession.value || members.value.some(exercise => exercise.override));
 const planOpen = ref(false);
-const showPlan = computed(() => planOpen.value || !currentDay.value);
+const showPlan = computed(() => planOpen.value || (!currentDay.value && !isRest.value));
 const planToggle = useTemplateRef<HTMLButtonElement>('planToggle');
-const workoutKey = computed(() => plan.value ? [plan.value.id, sessionId.value, date.value].join('/') : active.value?.row.id);
+function planWorkoutKey(session: string, selection?: ExtraWorkout) {
+  return [plan.value?.id, selection?.key ?? session, date.value].join('/');
+}
+const workoutKey = computed(() => plan.value ? planWorkoutKey(sessionId.value, extra.value) : active.value?.row.id);
 type DayForm = Pick<TrainingDay, 'name' | 'exerciseIds' | 'template'> & { id: string; stamp?: string; fields: Record<string, TargetDraft> };
 const form = ref<DayForm>();
 const targetId = ref('');
@@ -79,6 +120,58 @@ const creatingExercise = ref(false);
 const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const error = ref('');
 const workout = useTemplateRef<InstanceType<typeof DayWorkout>>('workout');
+const heading = useTemplateRef<HTMLHeadingElement>('heading');
+const restDrafts = new Map<string, {
+  session: string; extra?: ExtraWorkout; contains: (record: RecordedExercise) => boolean;
+}>();
+watch(workout, editor => {
+  if (editor && isRest.value && workoutKey.value) {
+    restDrafts.set(workoutKey.value, { session: sessionId.value, extra: extra.value, contains: editor.containsRecord });
+  }
+}, { flush: 'post' });
+
+function focusDay() {
+  planOpen.value = false;
+  void nextTick(() => heading.value?.focus());
+}
+function openRestWorkout(session: string, selection?: ExtraWorkout) {
+  restPicker.value = undefined;
+  dayOverride.value = session;
+  extra.value = selection;
+  focusDay();
+}
+function logExercise(id: string) {
+  openRestWorkout('', { key: 'exercise-' + id, day: { name: byId.value.get(id)!.name, exerciseIds: [id] } });
+}
+function continueWorkout() {
+  const available = recorded.value.filter(row => byId.value.has(row.entry.exerciseId));
+  const latest = available[0];
+  if (!latest) { restPicker.value = 'exercise'; return; }
+  for (const [key, draft] of restDrafts) {
+    if (key === planWorkoutKey(draft.session, draft.extra) && draft.contains(latest)) {
+      openRestWorkout(draft.session, draft.extra);
+      return;
+    }
+  }
+  // DayWorkout writes a shared timestamp. Never infer a template from exercise overlap.
+  const group = available.filter(row => row.entry.measuredAt === latest.entry.measuredAt);
+  const unique = new Set(group.map(row => row.entry.exerciseId));
+  const resume = unique.size === group.length ? group : [latest];
+  openRestWorkout('', { key: crypto.randomUUID(), resume,
+    day: { name: 'Recorded workout', exerciseIds: resume.map(row => row.entry.exerciseId) } });
+}
+async function backToRest() {
+  if (!await flushWorkout()) return;
+  if (returnDate.value) date.value = returnDate.value;
+  resetSelection();
+  focusDay();
+}
+function visitNext(next: string) {
+  const origin = date.value;
+  date.value = next;
+  returnDate.value = origin;
+  focusDay();
+}
 
 function flushWorkout() { return workout.value?.flush() ?? Promise.resolve(true); }
 defineExpose({ flushWorkout });
@@ -89,7 +182,10 @@ async function selectDay(event: Event) {
   field.value = plan.value ? sessionId.value : selected.value;
   if (!await flushWorkout()) return;
   planOpen.value = true;
-  if (plan.value) dayOverride.value = id;
+  if (plan.value) {
+    resetSelection();
+    dayOverride.value = id;
+  }
   else selected.value = id;
 }
 
@@ -102,8 +198,9 @@ async function changeDate(event: Event) {
   const value = field.value;
   field.value = date.value;
   if (await flushWorkout()) {
-    planOpen.value = true;
     date.value = value;
+    planOpen.value = !isRest.value;
+    if (isRest.value) focusDay();
   }
 }
 
@@ -219,11 +316,13 @@ async function remove() {
   <section class="training-days">
     <div class="day-context">
       <div>
-        <p v-if="currentDay && !form" class="muted">{{ shortDate.format(new Date(plan?.schedule ? date : workout?.workoutDate || today)) }}<template v-if="plan"> · {{ plan.name }}</template></p>
-        <h1>{{ !form && currentDay ? currentDay.name : 'Training days' }}</h1>
+        <p v-if="(currentDay || isRest) && !form" class="muted">{{ shortDate.format(new Date(plan?.schedule ? date : workout?.workoutDate || today)) }}<template v-if="plan"> · {{ plan.name }}</template></p>
+        <h1 ref="heading" tabindex="-1">{{ form ? 'Training days' : dayTitle }}</h1>
+        <p v-if="isRest && !form && (currentDay || setCount)" class="muted">Planned rest day<template v-if="currentDay && setCount"> · {{ currentDay.name }}</template></p>
       </div>
-      <button v-if="currentDay && !form" ref="planToggle" class="quiet disclosure" type="button" :aria-expanded="showPlan" aria-controls="plan-details" @click="planOpen = !planOpen">{{ plan?.schedule ? 'Plan & date' : 'Day details' }}</button>
+      <button v-if="(currentDay || isRest) && !form" ref="planToggle" class="quiet disclosure" type="button" :aria-expanded="showPlan" aria-controls="plan-details" @click="planOpen = !planOpen">{{ plan?.schedule ? 'Plan & date' : 'Day details' }}</button>
     </div>
+    <button v-if="!form && ((isRest && currentDay) || returnDate)" type="button" class="quiet rest-back" :disabled="busy" @click="backToRest">‹ Back to {{ returnDate ? shortDate.format(new Date(returnDate)) : 'day overview' }}</button>
     <div v-show="form || showPlan" id="plan-details" class="card exercise-card">
       <template v-if="!form">
         <TrainingPlanPicker :preferences="planPreferences" :busy="busy" @select="changePlan">
@@ -248,7 +347,7 @@ async function remove() {
           </div>
           <p v-else class="muted">Group your exercises into a reusable training day.</p>
           <div class="exercise-actions">
-            <button v-if="upcoming" type="button" class="quiet" :disabled="busy" @click="date = upcoming.date">
+            <button v-if="upcoming && !isRest" type="button" class="quiet" :disabled="busy" @click="date = upcoming.date">
               Next · {{ shortDate.format(new Date(upcoming.date)) }} · {{ personalDay(upcoming.sessionId)?.day.name ?? planCatalog.sessions[upcoming.sessionId].name }}
             </button>
             <button v-if="active || templateDay" type="button" :class="{ quiet: active }" :disabled="busy" @click="openForm(true)">{{ active ? 'Edit day' : 'Customize day' }}</button>
@@ -257,7 +356,7 @@ async function remove() {
           </div>
         </div>
         <PlanTargets v-if="currentDay && showTargets" :key="targetSession?.name ?? active?.row.id" :session="targetSession" :exercises="members" />
-        <button v-if="currentDay" class="quiet" type="button" @click="closePlan">Done</button>
+        <button v-if="currentDay || isRest" class="quiet" type="button" @click="closePlan">Done</button>
       </template>
       <form v-else v-show="!creatingExercise" class="day-form" @submit.prevent="save">
         <h2>{{ form.stamp ? 'Edit training day' : form.template ? 'Customize training day' : 'New training day' }}</h2>
@@ -295,6 +394,30 @@ async function remove() {
         <ExerciseForm :busy="busy" @save="addCustomExercise" @cancel="creatingExercise = false" />
       </template>
     </div>
+    <section v-if="isRest && plan && !currentDay && !form" class="rest-overview" aria-label="Rest day overview">
+      <button v-if="setCount" type="button" :disabled="busy" @click="continueWorkout">Continue workout</button>
+      <PlanTargets v-if="preview" :key="plan.id + date" class="card rest-preview" preview
+        :session="preview.template" :exercises="preview.exercises">
+        <template #summary>
+          <span class="rest-caption">{{ preview.tomorrow ? 'Tomorrow' : 'Next workout' }} · {{ shortDate.format(new Date(preview.date)) }}</span>
+          <strong>{{ preview.name }}</strong>
+        </template>
+        <button class="quiet" type="button" :disabled="busy" @click="visitNext(preview.date)">Go to {{ shortDate.format(new Date(preview.date)) }} ›</button>
+      </PlanTargets>
+      <div class="rest-actions">
+        <button class="quiet disclosure" type="button" :disabled="busy" aria-controls="rest-sessions" :aria-expanded="restPicker === 'session'"
+          @click="planOpen = false; restPicker = restPicker === 'session' ? undefined : 'session'">{{ date === today ? 'Train today' : 'Choose workout' }}</button>
+        <button class="quiet disclosure" type="button" :disabled="busy" aria-controls="rest-exercises" :aria-expanded="restPicker === 'exercise'"
+          @click="planOpen = false; restPicker = restPicker === 'exercise' ? undefined : 'exercise'">Log workout</button>
+      </div>
+      <div v-show="restPicker === 'session'" id="rest-sessions" class="card rest-sessions">
+        <button v-for="id in plan.sessionIds" :key="id" class="quiet" type="button" :disabled="busy"
+          @click="openRestWorkout(id)">{{ personalDay(id)?.day.name ?? planCatalog.sessions[id].name }}</button>
+      </div>
+      <div v-show="restPicker === 'exercise'" id="rest-exercises" class="card">
+        <ExerciseBrowser v-if="restPicker === 'exercise'" :exercises="exercises" :selected-ids="[]" :busy="busy" @choose="logExercise" />
+      </div>
+    </section>
     <div v-if="active?.row.conflict && !form" class="exercise-conflict">
       <strong>Training day conflict</strong>
       <p>Local: {{ describe(active.row.local) }}</p>
@@ -305,7 +428,7 @@ async function remove() {
     <p v-else-if="active?.row.pending && !form" class="exercise-pending entry-status pending">Training day pending</p>
     <KeepAlive>
       <DayWorkout v-if="currentDay" v-show="!form" :key="workoutKey" ref="workout"
-        :training-date="plan?.schedule ? date : undefined" :exercises="members" :busy="busy" :save="saveWorkout" />
+        :training-date="plan?.schedule ? date : undefined" :resume="extra?.resume" :exercises="members" :busy="busy" :save="saveWorkout" />
     </KeepAlive>
     <DayHistory v-if="currentDay" v-show="!form" :key="workoutKey" :exercises="members" :rows="training" />
   </section>

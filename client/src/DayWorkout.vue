@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onDeactivated, ref, shallowReactive, watch }
 import EntryDate from './EntryDate.vue';
 import { entryTime, toDateInput } from './format';
 import SetFields from './SetFields.vue';
-import { blankSet, maxSetGrams, parseSets, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
+import { blankSet, editSet, maxSetGrams, parseSets, type RecordedExercise, type SetDraft, type TrainingEntry, type TrainingSet, type WorkoutChange } from './training';
 import { blockTitle, type DayExercise } from './trainingPlans';
 import { weightInput, weightUnit } from './units';
 import { WorkoutChangedError } from './vault';
@@ -14,6 +14,7 @@ type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: M
 const props = defineProps<{
   exercises: DayExercise[];
   trainingDate?: string;
+  resume?: RecordedExercise[];
   busy: boolean;
   save: (changes: WorkoutChange[]) => Promise<Record<string, string | null>>;
 }>();
@@ -73,6 +74,19 @@ watch(() => props.exercises, () => {
   }
 });
 reset();
+// Hydrate once. Subsequent vault refreshes must not replace inputs being edited.
+if (props.resume?.length) {
+  startedAt.value = props.resume[0].entry.measuredAt;
+  date.value = toDateInput(startedAt.value);
+  for (const { id, entry, stamp } of props.resume) {
+    const draft = entries.value.find(item => item.id === entry.exerciseId);
+    if (!draft) continue;
+    draft.workoutId = id;
+    draft.sets = entry.sets.map(editSet);
+    lastSaved.set(id, { entry, stamp, sets: new Map(draft.sets.map((set, i) => [set.id, entry.sets[i]])) });
+    savedCount.value++;
+  }
+}
 
 function moveExercise(offset: number) {
   const entry = entries.value[activeIndex.value + offset];
@@ -153,7 +167,11 @@ function savePending() {
 onDeactivated(savePending);
 onBeforeUnmount(savePending);
 const workoutDate = computed(() => date.value?.slice(0, 10) || (startedAt.value && toDateInput(startedAt.value).slice(0, 10)));
-defineExpose({ flush, workoutDate });
+function containsRecord(record: RecordedExercise) {
+  const saved = lastSaved.get(record.id);
+  return !!saved?.entry && saved.stamp === record.stamp;
+}
+defineExpose({ flush, workoutDate, containsRecord });
 </script>
 
 <template>

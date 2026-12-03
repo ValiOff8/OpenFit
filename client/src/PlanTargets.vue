@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { blockTitle, itemTarget, sessionExercises, type DayExercise, type PlanSession } from './trainingPlans';
 
-const props = defineProps<{ session?: PlanSession; exercises: DayExercise[] }>();
+const props = defineProps<{ session?: PlanSession; exercises: DayExercise[]; preview?: boolean }>();
 const byId = computed(() => new Map(props.exercises.map(exercise => [exercise.id, exercise])));
 const planOrder = computed(() => {
   if (!props.session) return false;
@@ -13,8 +13,8 @@ const personal = computed(() => !planOrder.value || props.exercises.some(exercis
 </script>
 
 <template>
-  <details class="plan-targets" open>
-    <summary>{{ personal ? 'Personal exercises and targets' : 'Session targets' }}</summary>
+  <details class="plan-targets" :open="!preview">
+    <summary><slot name="summary">{{ personal ? 'Personal exercises and targets' : 'Session targets' }}</slot></summary>
     <ol v-if="!planOrder">
       <li v-for="exercise in exercises" :key="exercise.id">
         {{ exercise.name }}
@@ -36,5 +36,6 @@ const personal = computed(() => !planOrder.value || props.exercises.some(exercis
         <a v-if="block.sourceUrl" :href="block.sourceUrl" target="_blank" rel="noopener noreferrer">Open guided class</a>
       </section>
     </template>
+    <slot />
   </details>
 </template>
