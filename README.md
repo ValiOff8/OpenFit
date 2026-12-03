@@ -49,3 +49,9 @@ The [illustrated interface review](output/pdf/openfit-designreview.pdf) document
 - **Offline for Google Play** opens directly to tracking and keeps entries on the device. [Build the signed Android App Bundle](docs/operations.md#sign-the-google-play-bundle)
 - **Self-hosted web and Android** use your server for accounts and encrypted sync. Build the web client with `npm ci` and `npm run build`. For Android, run `npm run build:android` and `dotnet build android/OpenFit.Android.csproj`. [Local setup](docs/operations.md#run-locally)
 - **Deploy** on Linux with Docker Compose. Set `OPENFIT_HOSTNAME`, run `sh deploy/openfit.sh init` once, then `sh deploy/openfit.sh up`. [Server deployment](docs/operations.md#linux-server) · [Self-hosted APK signing](docs/operations.md#sign-the-android-apk)
+
+## License and third-party components
+
+OpenFit is available under the [MIT License](LICENSE), copyright (c) 2026 ValiOff8.
+
+See [third-party components and notices](THIRD-PARTY-NOTICES.md) for dependencies, their licenses and external content sources.
