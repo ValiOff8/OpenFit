@@ -5,7 +5,26 @@ export const dayHistory = (page: Page, exercise: string) => page.getByRole('regi
 export const dayExercisePicker = (page: Page) => page.getByLabel('Select exercise', { exact: true });
 
 export async function goToDays(page: Page) {
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training days' }).click();
+  await page.getByRole('button', { name: 'Plans & exercises', exact: true }).click();
+  await showPlan(page);
+}
+
+export async function home(page: Page) {
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training', exact: true }).click();
+}
+
+export async function startDay(page: Page) {
+  await home(page);
+  const start = page.getByRole('button', { name: /Start workout/ });
+  await expect(start.or(page.getByRole('button', { name: 'Finish', exact: true }))).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await expect(page.locator('.day-workout')).toBeVisible();
+}
+
+export async function finishDay(page: Page) {
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  await expect(page.locator('.day-workout')).toHaveCount(0);
 }
 
 export async function showPlan(page: Page) {
@@ -32,9 +51,8 @@ export async function showHistory(page: Page) {
 }
 
 export async function newWorkout(page: Page) {
-  const closed = page.getByRole('button', { name: 'Workout options', expanded: false });
-  if (await closed.isVisible()) await closed.click();
-  await page.getByRole('button', { name: 'New workout' }).click();
+  await finishDay(page);
+  await startDay(page);
 }
 
 export async function createDay(page: Page, name: string, exercises: string[]) {
@@ -43,10 +61,11 @@ export async function createDay(page: Page, name: string, exercises: string[]) {
   await page.getByLabel('Training day name').fill(name);
   for (const exercise of exercises) await page.getByRole('checkbox', { name: exercise, exact: true }).check();
   await page.getByRole('button', { name: 'Save training day' }).click();
-  await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Select training day').locator('option:checked')).toHaveText(name);
 }
 
 export async function enterSets(page: Page, exercise: string, sets: [string, string][]) {
+  if (!await page.locator('.day-workout').isVisible()) await startDay(page);
   const picker = dayExercisePicker(page);
   const editor = page.getByRole('region', { name: exercise, exact: true });
   await expect(editor.or(picker).first()).toBeVisible({ timeout: 15_000 });

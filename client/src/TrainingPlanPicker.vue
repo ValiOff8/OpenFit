@@ -13,6 +13,7 @@ const props = defineProps<{
   save: (preferences: PlanPreferences) => Promise<boolean>;
 }>();
 const open = ref(false);
+defineExpose({ browse: () => { open.value = true; } });
 const plan = computed(() => planCatalog.plans.find(item => item.id === props.preferences.activeId));
 const schedule = computed(() => plan.value?.schedule);
 const startDate = computed(() => props.preferences.startDates[props.preferences.activeId] ?? localToday());

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
+import { goToWeight, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 
 const username = () => 'fit-' + randomUUID().slice(0, 12);
 const entries = '/api/entries';
@@ -62,6 +62,7 @@ test('a concurrent write during conflict resolution creates a second conflict', 
     await save(local, '71');
     await expect(local.getByText('Synced', { exact: true })).toBeVisible();
     await signIn(peer, account);
+    await goToWeight(peer);
     await expect(row(peer, '71 kg')).toBeVisible();
 
     await localContext.setOffline(true);
@@ -130,6 +131,7 @@ test('recovery remains usable after the committed response is lost', async ({ br
     await signIn(fresh, account, password);
     await expect(fresh.getByRole('alert')).toContainText('Sign-in is invalid');
     await signIn(fresh, account, resetPassword);
+    await goToWeight(fresh);
     await expect(row(fresh, '82 kg')).toBeVisible();
 
     await recovery.getByRole('button', { name: 'Cancel' }).click();

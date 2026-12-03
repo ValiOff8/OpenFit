@@ -46,7 +46,7 @@ const rearLegs = [legs[0],
 
 <script setup lang="ts">
 import { computed, useId } from 'vue';
-const props = defineProps<{ group: string }>();
+const props = defineProps<{ group: string; highlight?: string[] }>();
 const id = useId();
 const diagram = computed(() => {
   switch (props.group) {
@@ -79,7 +79,7 @@ const diagram = computed(() => {
     </defs>
     <g :id="id + '-half'" stroke="#273143" stroke-width=".8" stroke-linejoin="round">
       <path v-for="([target, path], i) in diagram.parts" :key="i" :d="path"
-        :fill="!i ? '#313b4c' : 'url(#' + id + (target === group ? '-lit)' : '-dim)')"/>
+        :fill="!i ? '#313b4c' : 'url(#' + id + (target === group || highlight?.includes(target) ? '-lit)' : '-dim)')"/>
     </g>
     <use :href="'#' + id + '-half'" transform="scale(-1 1)"/>
   </svg>

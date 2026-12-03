@@ -54,7 +54,7 @@ watch(completed, list => {
                 :class="{ 'training-conflict': row.conflict }">
                 <div class="training-entry-header">
                   <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
-                  <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Exercises.</p>
+                  <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Progress.</p>
                   <p v-else-if="row.pending" class="entry-status pending">Pending</p>
                   <p v-else-if="!localOnly" class="entry-status">Up to date</p>
                 </div>

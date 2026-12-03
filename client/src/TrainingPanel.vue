@@ -18,12 +18,16 @@ import type { ViewRow } from './vault';
 type TrainingRow = ViewRow<TrainingRecord>;
 const localOnly = __OPENFIT_OFFLINE__;
 const props = defineProps<{
+  progress: boolean;
+  running: boolean;
   rows: TrainingRow[];
   busy: boolean;
   saveRecord: (id: string, value: TrainingRecord | null, stamp?: string) => Promise<boolean>;
   useServer: (row: TrainingRow) => Promise<boolean>;
 }>();
-const selected = ref('');
+const emit = defineEmits<{ start: [ExerciseChoice]; history: []; browse: [] }>();
+const logging = ref(false);
+const selected = defineModel<string>('exercise', { required: true });
 const browsing = ref(false);
 const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const activeSelect = useTemplateRef<HTMLSelectElement>('activeSelect');
@@ -172,9 +176,23 @@ async function acceptServer(row: TrainingRow) {
       Enter a valid date and time, 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps per set.
     </p>
 
-    <section class="card exercise-card" :class="{ 'catalog-surface': !exerciseForm && (browsing || !active) }" aria-label="Exercises">
+    <template v-if="progress">
+      <div v-if="active" class="progress-picker">
+        <select aria-label="Select exercise" :value="active.id" @change="chooseExercise(($event.target as HTMLSelectElement).value)">
+          <option v-for="item in quickChoices" :key="item.id" :value="item.id">
+            {{ exerciseOptionLabel(item) }}{{ conflictExercises.has(item.id) ? ' · Conflict' : '' }}
+          </option>
+        </select>
+        <button v-if="!editing" type="button" class="quiet" :aria-expanded="logging" @click="logging = !logging">{{ logging ? 'Close entry' : 'Log past workout' }}</button>
+      </div>
+      <div v-else class="card">
+        <p>No workouts yet.</p>
+        <button class="quiet" type="button" @click="emit('browse')">Browse exercises ›</button>
+      </div>
+    </template>
+    <section v-else class="card exercise-card" :class="{ 'catalog-surface': !exerciseForm && (browsing || !active) }" aria-label="Exercises">
       <div class="exercise-heading">
-        <h1>Exercises</h1>
+        <h2>Exercises</h2>
         <div>
           <button type="button" class="quiet" :disabled="busy" @click="openExercise('new')">New exercise</button>
           <button v-if="browsing" type="button" class="catalog-close" aria-label="Close search" @click="toggleBrowser">×</button>
@@ -209,10 +227,14 @@ async function acceptServer(row: TrainingRow) {
       </div>
       <ExerciseForm v-if="exerciseForm" :key="exerciseForm" :initial="exerciseRevision?.initial" :busy="busy"
         @save="saveExercise" @cancel="resetExercise" />
+      <div v-if="active && !browsing && !exerciseForm" class="exercise-actions library-actions">
+        <button type="button" :disabled="busy" @click="emit('start', active)">{{ running ? 'Return to workout' : 'Start workout' }}</button>
+        <button type="button" class="quiet" @click="emit('history')">View set history ›</button>
+      </div>
     </section>
 
-    <div v-if="active" class="dashboard training-dashboard">
-      <section class="card editor" aria-labelledby="training-editor-heading">
+    <div v-if="progress && active" class="dashboard training-dashboard">
+      <section v-if="logging || editing" class="card editor" aria-labelledby="training-editor-heading">
         <h2 id="training-editor-heading">{{ editing?.conflict ? 'Resolve workout conflict' : editing ? 'Edit workout' : 'Log workout' }}</h2>
         <form @submit.prevent="saveEntry">
           <EntryDate v-model="trainingDate" id="training-date" label="Workout date and time" :busy="busy" :editing="!!editing" />

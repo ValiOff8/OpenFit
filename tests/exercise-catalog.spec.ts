@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { dayExercisePicker, enterSets, goToDays } from './day-ui';
-import { goToTraining, history } from './training-ui';
+import { startDay, dayExercisePicker, enterSets, goToDays } from './day-ui';
+import { progress, goToTraining, history } from './training-ui';
 import { register, signIn } from './weight-ui';
 
 test('catalog and custom exercises share search, training days and synced history', async ({ browser, page }, testInfo) => {
@@ -48,6 +48,7 @@ test('catalog and custom exercises share search, training days and synced histor
   await expect(page.getByRole('checkbox', { name: custom, exact: true })).toBeChecked();
   await expect(page.getByLabel('Training day name')).toHaveValue('Push and pull');
   await page.getByRole('button', { name: 'Save training day' }).click();
+  await startDay(page);
   await expect(dayExercisePicker(page).locator('option')).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
   await expect(dayExercisePicker(page)).toHaveValue(benchId);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
@@ -56,14 +57,16 @@ test('catalog and custom exercises share search, training days and synced histor
   await expect(page.getByText('1 set saved on this device')).toBeVisible();
   await page.reload();
   await signIn(page, account);
-  await goToTraining(page);
+  await progress(page);
   await page.getByLabel('Select exercise', { exact: true }).selectOption(benchId);
   await expect(history(page).getByText('50 kg', { exact: true })).toBeVisible();
+  await goToTraining(page);
   await page.getByRole('button', { name: 'Browse exercises' }).click();
   await page.getByRole('button', { name: 'My exercises' }).click();
   await search.fill('pause');
   await page.getByRole('button', { name: new RegExp(custom) }).click();
   await expect(page.getByRole('button', { name: 'Rename exercise' })).toBeVisible();
+  await progress(page);
   await expect(history(page).getByRole('article')).toHaveCount(0);
   await page.context().setOffline(false);
   await expect(page.getByText('Synced', { exact: true })).toBeVisible();
@@ -73,9 +76,10 @@ test('catalog and custom exercises share search, training days and synced histor
     const other = await peer.newPage();
     await signIn(other, account);
     await goToDays(other);
+    await startDay(other);
     await expect(dayExercisePicker(other).locator('option')).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
     await expect(dayExercisePicker(other)).toHaveValue(benchId);
-    await goToTraining(other);
+    await progress(other);
     await other.getByLabel('Select exercise', { exact: true }).selectOption(benchId);
     await expect(history(other).getByText('50 kg', { exact: true })).toBeVisible();
   } finally { await peer.close(); }

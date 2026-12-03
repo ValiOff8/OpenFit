@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { password, pull, register, signIn } from './weight-ui';
-import { addExercise, addTraining, goToTraining, history, renameExercise, saveTraining, setFields, trainingChart } from './training-ui';
+import { progress, logPast, addExercise, addTraining, goToTraining, history, renameExercise, saveTraining, setFields, trainingChart } from './training-ui';
 
 test('logging and editing workouts adds a blank row after each complete set', async ({ page }) => {
   await register(page, 'fit-' + randomUUID().slice(0, 12));
   await goToTraining(page);
   await addExercise(page, 'Squat');
+  await logPast(page);
 
   const first = setFields(page, 1);
   const second = setFields(page, 2);
@@ -75,10 +76,11 @@ test('encrypted training survives browser offline restart and syncs exercise and
     expect(await local.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await signIn(peer, account);
-    await goToTraining(peer);
+    await progress(peer);
     await expect(history(peer).getByText('24 kg', { exact: true })).toBeVisible();
     await localContext.setOffline(true);
     await renameExercise(local, 'Local row');
+    await progress(local);
     await history(local).getByRole('button', { name: 'Edit workout' }).click();
     await setFields(local, 2).getByLabel('Weight in kg').fill('26');
     await saveTraining(local);
@@ -86,12 +88,13 @@ test('encrypted training survives browser offline restart and syncs exercise and
 
     await local.reload();
     await signIn(local, account, password);
-    await goToTraining(local);
+    await progress(local);
     await expect(local.getByLabel('Select exercise').locator('option:checked')).toHaveText('Local row');
     await expect(history(local).getByText('26 kg', { exact: true })).toBeVisible();
     await expect(local.getByText('2 pending changes')).toBeVisible();
 
     await renameExercise(peer, 'Cable row');
+    await progress(peer);
     await history(peer).getByRole('button', { name: 'Edit workout' }).click();
     await setFields(peer, 2).getByLabel('Weight in kg').fill('25');
     await setFields(peer, 2).getByLabel('Reps').fill('10');
@@ -99,14 +102,18 @@ test('encrypted training survives browser offline restart and syncs exercise and
     await expect(peer.getByText('Synced', { exact: true })).toBeVisible();
     await localContext.setOffline(false);
     await expect(local.getByText('2 conflicts', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await goToTraining(local);
     const exercises = local.getByRole('region', { name: 'Exercises' });
     await expect(exercises.getByText(/Server: Cable row/)).toBeVisible();
+    await progress(local);
     await expect(history(local).getByRole('list', { name: 'Local sets' }).getByText('26 kg', { exact: true })).toBeVisible();
     const onServer = history(local).getByRole('list', { name: 'Server sets' });
     await expect(onServer.getByText('25 kg', { exact: true })).toBeVisible();
     await expect(onServer.getByText('10 reps')).toBeVisible();
 
+    await goToTraining(local);
     await exercises.getByRole('button', { name: 'Use server version' }).click();
+    await progress(local);
     await history(local).getByRole('button', { name: 'Edit workout version' }).click();
     await saveTraining(local, 'Save as new workout version');
     await expect(local.getByText('Synced', { exact: true })).toBeVisible();

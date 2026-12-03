@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { register, save } from './weight-ui';
+import { goToWeight, register, save } from './weight-ui';
 
 test('remembers both theme choices through offline reloads', async ({ context, page }) => {
   await page.goto('/');
@@ -47,13 +47,13 @@ test('repaints an existing chart when the theme changes', async ({ page }) => {
 
   const toggle = page.getByRole('button', { name: 'Dark mode' });
   const settings = page.getByRole('button', { name: 'Settings' });
-  const weight = page.getByRole('button', { name: 'Weight', exact: true });
+
   await settings.click();
   await toggle.click();
-  await weight.click();
+  await goToWeight(page);
   await expect.poll(plotColor).toBe('#76aaff');
   await settings.click();
   await toggle.click();
-  await weight.click();
+  await goToWeight(page);
   await expect.poll(plotColor).toBe('#24487d');
 });

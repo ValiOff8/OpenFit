@@ -251,9 +251,12 @@ watch([model, selection, theme], draw, { flush: 'post' });
         <option v-for="period in periods" :key="period" :value="period">{{ periodLabel(period) }}</option>
       </select>
     </div>
-    <p v-if="change !== undefined" class="chart-change" aria-live="polite">
-      <strong>{{ valueLabel(change, true) }}</strong>Change in range
-    </p>
+    <div v-if="count" class="chart-summary">
+      <p v-if="!title && model" class="metric-value" aria-live="polite">{{ valueLabel((active ?? model.values.at(-1)!).value) }}</p>
+      <p v-if="change !== undefined" class="chart-change" aria-live="polite">
+        <strong>{{ valueLabel(change, true) }}</strong>Change in range
+      </p>
+    </div>
     <div v-if="count" class="chart-tools">
       <div class="chart-buttons" role="group" aria-label="Chart metric">
         <button v-for="(item, index) in series" :key="item.label" type="button" class="quiet"
@@ -269,7 +272,7 @@ watch([model, selection, theme], draw, { flush: 'post' });
         @pointerup="selectAt" @keydown.left.prevent="selectRelative(-1)" @keydown.right.prevent="selectRelative(1)">
       </canvas>
       <figcaption class="chart-caption" aria-live="polite">
-        <span v-if="active"><strong>{{ valueLabel(active.value) }}</strong> · {{ dateTime.format(active.time) }}</span>
+        <span v-if="active"><template v-if="title"><strong>{{ valueLabel(active.value) }}</strong> · </template>{{ dateTime.format(active.time) }}</span>
         <span v-else>{{ countLabel }}</span>
         <span v-if="hasPending" class="chart-legend">Not synced yet</span>
         <button type="button" class="quiet" :disabled="exporting" @click="exportPng">Export PNG</button>

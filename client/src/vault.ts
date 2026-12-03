@@ -2,6 +2,7 @@ import { api, ApiError } from './api';
 import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
 import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 import type { PlanPreferences } from './trainingPlans';
+import type { WorkoutDraft } from './workout';
 
 interface Entry { id: string; version: number; cipher: string | null }
 interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
@@ -18,6 +19,7 @@ interface State {
   trainingRows?: Record<string, Row>;
   dayRows?: Record<string, Row>;
   planPreferencesCipher?: string;
+  workoutCipher?: string;
 }
 interface AccountState extends State { salt: string; wrap: string }
 interface DeviceState extends State { deviceKey: CryptoKey }
@@ -204,20 +206,45 @@ export class Vault {
     await this.saveCipher('dayRows', id, cipher, stamp);
   }
 
-  async saveWorkout(changes: WorkoutChange[]) {
-    const entries = await Promise.all(changes.map(async ({ id, entry, stamp }) => ({
-      id, stamp, cipher: entry ? await sealTraining(this.key, this.accountId, id, entry) : null,
-    })));
-    return this.update('trainingRows', rows => {
+  private get workoutLabel() { return 'openfit-v1:active-workout:' + this.accountId; }
+
+  async activeWorkout(): Promise<WorkoutDraft | undefined> {
+    if (!this.state.workoutCipher) return;
+    const bytes = await open(this.key, this.state.workoutCipher, this.workoutLabel);
+    const draft: WorkoutDraft = JSON.parse(new TextDecoder().decode(bytes));
+    if (draft.version !== 1) throw new Error('Unknown workout version. Update OpenFit to resume.');
+    return draft;
+  }
+
+  finishWorkout() {
+    return this.serial(async () => {
+      const next = { ...this.state };
+      delete next.workoutCipher;
+      await this.commit(next);
+    });
+  }
+
+  saveWorkout(changes: WorkoutChange[], workout: WorkoutDraft) {
+    // Snapshot Vue inputs before any await. History and the cursor with its new
+    // revisions must survive or roll back together, even during a cold restart.
+    const draft: WorkoutDraft = JSON.parse(JSON.stringify(workout));
+    return this.serial(async () => {
+      const entries = await Promise.all(changes.map(async ({ id, entry, stamp }) => ({
+        id, stamp, cipher: entry ? await sealTraining(this.key, this.accountId, id, entry) : null,
+      })));
+      const next = { ...this.state };
+      const rows = next.trainingRows = entries.length ? structuredClone(next.trainingRows ?? {}) : next.trainingRows ?? {};
       const stamps: Record<string, string | null> = {};
       for (const { id, cipher, stamp } of entries) {
         const current = rows[id];
         if ((current ? revision(current) : null) !== stamp) {
-          throw new WorkoutChangedError('This workout changed. Review it under Exercises or start a new workout.');
+          throw new WorkoutChangedError('This workout changed. Review it under Progress before finishing.');
         }
         this.setCipher(rows, id, cipher);
-        stamps[id] = rows[id] ? revision(rows[id]) : null;
+        draft.saved[id].stamp = stamps[id] = rows[id] ? revision(rows[id]) : null;
       }
+      next.workoutCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(draft)), this.workoutLabel);
+      await this.commit(next);
       return stamps;
     });
   }

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onDeactivated, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import SetInputs from './SetInputs.vue';
 import { blankSet, maxSets, parseSets, type SetDraft, type TrainingSet } from './training';
 import { convertWeightInput, weightUnit } from './units';
 
 const sets = defineModel<SetDraft[]>({ required: true });
 const props = defineProps<{ busy: boolean; saved?: ReadonlyMap<string, TrainingSet>; saving?: boolean; failed?: boolean }>();
-const pinned = ref('');
+const pinned = defineModel<string>('cursor', { default: '' });
 const editor = useTemplateRef<HTMLFieldSetElement>('editor');
 const rows = computed(() => sets.value.map((draft, index) => {
   const parsed = parseSets([draft])?.[0];
@@ -23,11 +23,6 @@ async function openSet(id: string) {
   await nextTick();
   editor.value?.querySelector<HTMLInputElement>('.current-inputs input')?.focus();
 }
-function releaseSet(event: FocusEvent) {
-  // Keep the layout steady while another control receives a click or keyboard focus.
-  if (!event.relatedTarget && current.value?.parsed) pinned.value = '';
-}
-onDeactivated(() => { pinned.value = ''; });
 async function advance() {
   if (!current.value?.parsed) return;
   const blank = sets.value.find(set => !set.weight && !set.reps);
@@ -66,8 +61,16 @@ watch(() => {
 
 <template>
   <template v-if="saved">
+    <ul v-if="summaries.length" class="logged-sets" aria-label="Entered sets">
+      <li v-for="row in summaries" :key="row.draft.id">
+        <span>Set {{ row.number }}</span>
+        <strong>{{ convertWeightInput(row.draft.weight, row.draft.weightSystem) || '–' }} {{ weightUnit }} × {{ row.draft.reps || '–' }}</strong>
+        <button type="button" class="quiet" :aria-label="'Edit set ' + row.number" :disabled="busy" @click="openSet(row.draft.id)">{{ row.stored ? '✓' : 'Edit' }}</button>
+      </li>
+    </ul>
+
     <fieldset v-if="current" ref="editor" class="current-set" :disabled="busy"
-      @focusin="pinned = current.draft.id" @focusout="releaseSet" @keydown.enter="enterField">
+      @focusin="pinned = current.draft.id" @keydown.enter="enterField">
       <legend>Set {{ current.number }}</legend>
       <slot v-if="!saved.has(current.draft.id)" name="suggestion" :draft="current.draft" :number="current.number"
         :previous="rows[current.number - 2]?.parsed" />
@@ -83,13 +86,6 @@ watch(() => {
       <template v-else-if="savedCount"><span aria-hidden="true">✓ </span>{{ savedCount }} {{ savedCount === 1 ? 'set' : 'sets' }} saved on this device</template>
       <template v-else>Complete sets save automatically.</template>
     </p>
-    <ul v-if="summaries.length" class="logged-sets" aria-label="Entered sets">
-      <li v-for="row in summaries" :key="row.draft.id">
-        <span>Set {{ row.number }}</span>
-        <strong>{{ convertWeightInput(row.draft.weight, row.draft.weightSystem) || '–' }} {{ weightUnit }} × {{ row.draft.reps || '–' }}</strong>
-        <button type="button" class="quiet" :aria-label="'Edit set ' + row.number" :disabled="busy" @click="openSet(row.draft.id)">Edit</button>
-      </li>
-    </ul>
   </template>
   <div v-else class="compact-set-list">
     <div class="compact-set-heading" aria-hidden="true">

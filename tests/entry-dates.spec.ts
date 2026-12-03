@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { createDay, dayHistory, enterSets, goToDays, newWorkout, showHistory } from './day-ui';
 import { backdate } from './entry-date-ui';
-import { addExercise, goToTraining, history, saveTraining, setFields } from './training-ui';
+import { logPast, addExercise, goToTraining, history, saveTraining, setFields } from './training-ui';
 import { register, row } from './weight-ui';
 
 test('new entries use the current time and a training day keeps its time across exercises', async ({ page }) => {
@@ -12,6 +12,7 @@ test('new entries use the current time and a training day keeps its time across 
   const dayTime = '2026-12-01T12:30:24.789Z';
   await page.clock.setFixedTime(new Date(initialTime));
   await register(page, 'fit-' + randomUUID().slice(0, 12));
+  await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
 
   const measurementDate = page.getByLabel('Date and time', { exact: true });
   await expect(measurementDate).toBeHidden();
@@ -30,6 +31,7 @@ test('new entries use the current time and a training day keeps its time across 
 
   await goToTraining(page);
   await addExercise(page, 'Squat');
+  await logPast(page);
   const workoutDate = page.getByLabel('Workout date and time');
   await expect(workoutDate).toBeHidden();
   await page.clock.setFixedTime(new Date(trainingTime));

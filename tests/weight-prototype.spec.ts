@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { deleteWeight, nextPassword, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
+import { goToWeight, deleteWeight, nextPassword, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 
 test('encrypted weight survives offline restart, upload retry, conflicts and recovery', async ({ browser }, testInfo) => {
   const name = 'fit-' + randomUUID().slice(0, 12);
@@ -22,6 +22,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await expect(phone.getByText('Synced', { exact: true })).toBeVisible();
 
     await signIn(web, name);
+    await goToWeight(web);
     await expect(row(web, '73.517 kg')).toBeVisible();
     const snapshot = await phone.request.get('/api/entries', { headers: { authorization: phoneToken } });
     expect(snapshot.ok()).toBe(true);
@@ -32,6 +33,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await offlineDevice.setOffline(true);
     await phone.reload();
     await signIn(phone, name);
+    await goToWeight(phone);
     await expect(row(phone, '73.517 kg')).toBeVisible();
     await row(phone, '73.517 kg').getByRole('button', { name: 'Edit' }).click();
     await save(phone, '74.2');
@@ -62,6 +64,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     expect(stored).not.toMatch(/74200|grams|start-example-98271/);
     await phone.reload();
     await signIn(phone, name);
+    await goToWeight(phone);
     await expect(row(phone, '74.2 kg').getByText('Pending')).toBeVisible();
     expect(await phone.evaluate(username => localStorage.getItem('openfit-v1:' + username), name)).toBeNull();
 
@@ -108,7 +111,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await settings.getByLabel('New password', { exact: true }).fill(nextPassword);
     await settings.getByRole('button', { name: 'Save new password' }).click();
     await expect(changePassword).toHaveAttribute('aria-expanded', 'false');
-    await phone.getByRole('button', { name: 'Weight', exact: true }).click();
+    await goToWeight(phone);
     await expect(row(phone, '70 kg')).toBeVisible();
 
     await restored.goto('/');
@@ -123,6 +126,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await restored.getByRole('button', { name: 'Cancel' }).click();
     await web.getByRole('button', { name: 'Lock' }).click();
     await signIn(web, name, nextPassword);
+    await goToWeight(web);
     await expect(row(web, '70 kg')).toBeVisible();
     await restored.getByRole('button', { name: 'Recover account' }).click();
     await restored.getByLabel('Username').fill(name);
@@ -131,12 +135,13 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await restored.getByRole('button', { name: 'Recover account' }).click();
     await expect(restored.getByTestId('recovery-code')).toBeVisible();
     await restored.getByRole('button', { name: 'Continue after saving the code' }).click();
+    await goToWeight(restored);
     await expect(row(restored, '70 kg')).toBeVisible();
     await expect((await phone.request.get('/api/entries', { headers: { authorization: phoneToken } })).status()).toBe(401);
 
     const otherName = 'fit-' + randomUUID().slice(0, 12);
     await register(outsider, otherName);
-    await expect(outsider.getByRole('heading', { name: 'Log your first measurement' })).toBeVisible();
+    await expect(outsider.locator('.latest')).toHaveCount(0);
     await expect(outsider.getByText('Synced', { exact: true })).toBeVisible();
     await outsider.getByRole('button', { name: 'Lock' }).click();
     await outsider.getByRole('button', { name: 'Recover account' }).click();
@@ -146,6 +151,7 @@ test('encrypted weight survives offline restart, upload retry, conflicts and rec
     await outsider.getByRole('button', { name: 'Recover account' }).click();
     await expect(outsider.getByRole('alert')).toContainText('Sign-in is invalid');
     await signIn(outsider, name, resetPassword);
+    await goToWeight(outsider);
     await expect(row(outsider, '70 kg')).toBeVisible();
   } finally { await Promise.all(contexts.map(context => context.close())); }
 });

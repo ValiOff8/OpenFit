@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { goToTraining, history } from './training-ui';
+import { progress, history } from './training-ui';
 import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
-import { password, row, signIn } from './weight-ui';
+import { goToWeight, password, row, signIn } from './weight-ui';
 
 const baseline = process.env.OPENFIT_TEST_BASELINE_WEB;
 const types = new Map([
@@ -75,8 +75,9 @@ test('activates the new PWA with pending weight and training intact', async ({ b
     await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([upgraded]);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await signIn(page, account, password, false);
+    await goToWeight(page);
     await expect(row(page, '77.13 kg').getByText('Pending')).toBeVisible();
-    await goToTraining(page);
+    await progress(page);
     await expect(history(page).getByText('25 kg')).toBeVisible();
     await expect(page.getByText('2 pending changes')).toBeVisible();
 
@@ -84,8 +85,9 @@ test('activates the new PWA with pending weight and training intact', async ({ b
     await expect(page.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
     const other = await fresh.newPage();
     await signIn(other, account);
+    await goToWeight(other);
     await expect(row(other, '77.13 kg')).toHaveCount(1);
-    await goToTraining(other);
+    await progress(other);
     await expect(history(other).getByRole('listitem')).toHaveCount(2);
     await expect(history(other).getByText('25 kg')).toBeVisible();
   } finally {

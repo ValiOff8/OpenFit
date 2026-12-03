@@ -14,8 +14,14 @@ export async function register(page: Page, name: string, navigate = true) {
   const code = await page.getByTestId('recovery-code').textContent();
   expect(code).toMatch(/^[a-zA-Z0-9_-]{43}$/);
   await page.getByRole('button', { name: 'Continue after saving the code' }).click();
-  await expect(page.getByRole('heading', { name: 'Body weight' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
+  await goToWeight(page);
   return code!;
+}
+
+export async function goToWeight(page: Page) {
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Body weight', exact: true }).click();
 }
 
 export async function signIn(page: Page, name: string, pass = password, navigate = true) {
@@ -26,6 +32,10 @@ export async function signIn(page: Page, name: string, pass = password, navigate
 }
 
 export async function save(page: Page, kg: string, measuredAt = '2026-03-22T12:15') {
+  if (!await page.locator('#weight').isVisible()) {
+    await goToWeight(page);
+    await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
+  }
   await page.getByLabel('Weight in kg').fill(kg);
   await backdate(page, measuredAt, 'Date and time');
   await page.getByRole('button', { name: 'Save measurement', exact: true }).click();

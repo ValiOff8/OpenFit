@@ -2,10 +2,10 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { _android, expect, test as base, type Page } from '@playwright/test';
-import { password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
-import { addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
+import { goToWeight, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
+import { progress, addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
-import { createDay, dayExercisePicker, dayHistory, enterSets, goToDays, showHistory, showPlan } from './day-ui';
+import { startDay, createDay, dayExercisePicker, dayHistory, enterSets, goToDays, showHistory, showPlan } from './day-ui';
 import { backdate } from './entry-date-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
@@ -76,7 +76,7 @@ const test = base.extend<{ previousApk: string | undefined; testApk: string; emu
         await adb('install', '--no-incremental', '-r', testApk);
       };
       const tapTraining = async (page: Page) => {
-        const button = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Exercises', exact: true });
+        const button = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Plans & exercises', exact: true });
         const target = await button.boundingBox();
         if (!target) throw new Error('The Training section button is outside the viewport.');
         const pixelRatio = await page.evaluate(() => window.devicePixelRatio);
@@ -123,6 +123,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
     await goToDays(phone);
     await showPlan(phone);
     await phone.getByLabel('Select training day').selectOption({ label: 'Legday' });
+    await startDay(phone);
     const exercises = (await dayExercisePicker(phone).locator('option').allTextContents()).slice(0, 2);
     expect(exercises).toHaveLength(2);
     const sets: [string, string][][] = [[['62.5', '8'], ['67.5', '6']], [['105', '10']]];
@@ -137,7 +138,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
       return entries.getByRole('article');
     }
     await signIn(web, username!, pass!);
-    await goToTraining(web);
+    await progress(web);
     const before: number[] = [];
     for (const name of exercises) {
       const workouts = await workoutsFor(web, name);
@@ -186,7 +187,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
     try {
       const peer = await fresh.newPage();
       await signIn(peer, username!, pass!);
-      await goToTraining(peer);
+      await progress(peer);
       for (const [i, name] of exercises.entries()) {
         const workouts = await workoutsFor(peer, name);
         await expect(workouts).toHaveCount(before[i] + 1);
@@ -219,6 +220,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
   await goToDays(phone);
   await createDay(phone, 'Legday', ['Squat', 'Calf raise']);
+  await startDay(phone);
   await backdate(phone, '2026-03-19T10:00');
   await enterSets(phone, 'Squat', [['60', '8'], ['65', '6']]);
   await enterSets(phone, 'Calf raise', [['25', '12']]);
@@ -234,8 +236,8 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await emulator.openTunnel();
   await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
   await pull(web);
-  await expect(web.getByRole('heading', { name: 'Squat' })).toBeVisible();
-  await goToTraining(web);
+  await expect(web.getByLabel('Select training day').locator('option:checked')).toHaveText('Legday');
+  await progress(web);
   await web.getByLabel('Select exercise').selectOption({ label: 'Squat' });
   await expect(history(web).getByRole('listitem')).toHaveText([/60 kg.*8 reps/, /65 kg.*6 reps/]);
   await web.getByLabel('Select exercise').selectOption({ label: 'Calf raise' });
@@ -243,6 +245,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
 
   await goToDays(web);
   await web.context().setOffline(true);
+  await startDay(web);
   await backdate(web, '2026-03-26T10:00');
   await enterSets(web, 'Squat', [['67.5', '7']]);
   await enterSets(web, 'Calf raise', [['27.5', '10']]);
@@ -250,7 +253,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await expect(web.getByText('2 pending changes')).toBeVisible();
   await web.context().setOffline(false);
   await expect(web.getByText('Synced', { exact: true })).toBeVisible();
-  await goToTraining(phone);
+  await progress(phone);
   await pull(phone);
   await phone.getByLabel('Select exercise').selectOption({ label: 'Squat' });
   await expect(history(phone).getByRole('article')).toHaveCount(2);
@@ -308,9 +311,10 @@ test.describe('Android APK update', () => {
     phone = await emulator.launch();
     await expect(phone.locator('html')).toHaveAttribute('lang', 'en-GB');
     await signIn(phone, account, password, false);
+    await goToWeight(phone);
     await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
     await expect(row(phone, '76.23 kg').getByText('Pending')).toBeVisible();
-    await goToTraining(phone);
+    await progress(phone);
     await expect(history(phone).getByText('25 kg')).toBeVisible();
     await expect(phone.getByText('2 pending changes')).toBeVisible();
 
@@ -320,8 +324,9 @@ test.describe('Android APK update', () => {
     try {
       const web = await desktop.newPage();
       await signIn(web, account);
+      await goToWeight(web);
       await expect(row(web, '76.23 kg')).toHaveCount(1);
-      await goToTraining(web);
+      await progress(web);
       await expect(history(web).getByRole('listitem')).toHaveCount(2);
       await expect(history(web).getByText('25 kg')).toBeVisible();
     } finally { await desktop.close(); }
@@ -343,12 +348,14 @@ test('installed Android app syncs with the browser and reconnects after account 
   try {
     const web = await desktop.newPage();
     await signIn(web, name);
+    await goToWeight(web);
     await expect(row(web, '73.517 kg')).toBeVisible();
 
     await closeTunnel();
     // Removing an ADB reverse listener can leave existing HTTP connections alive.
     phone = await launch();
     await signIn(phone, name, password, false);
+    await goToWeight(phone);
     await expect(phone.getByText('Offline', { exact: true })).toBeVisible({ timeout: 15_000 });
     await row(phone, '73.517 kg').getByRole('button', { name: 'Edit' }).click();
     await save(phone, '74.2');
@@ -366,6 +373,7 @@ test('installed Android app syncs with the browser and reconnects after account 
     await expect(phone.getByRole('status').getByText('2 pending changes')).toBeVisible();
     phone = await launch();
     await signIn(phone, name, password, false);
+    await goToWeight(phone);
     await expect(row(phone, '74.2 kg').getByText('Pending')).toBeVisible({ timeout: 15_000 });
     await expect(row(phone, '75.4 kg').getByText('Pending')).toBeVisible();
     await pull(web);
@@ -393,10 +401,12 @@ test('installed Android app syncs with the browser and reconnects after account 
     expect(replacement).toMatch(/^[a-zA-Z0-9_-]{43}$/);
     expect(replacement).not.toBe(recoveryCode);
     await restored.getByRole('button', { name: 'Continue after saving the code' }).click();
+    await goToWeight(restored);
     await expect(row(restored, '74.3 kg')).toBeVisible();
     await expect(phone.getByText('Sign in again to sync')).toBeVisible({ timeout: 15_000 });
     await phone.getByRole('button', { name: 'Lock' }).click();
     await signIn(phone, name, resetPassword, false);
+    await goToWeight(phone);
     await expect(row(phone, '74.3 kg')).toBeVisible();
     await expect(phone.getByText('Synced', { exact: true })).toBeVisible();
   } finally {
@@ -412,7 +422,8 @@ test('installed Android app keeps offline exercises and sets and syncs them with
   await register(phone, account, false);
   // Use Android's touch target to detect native UI overlapping the section button.
   await emulator.tapTraining(phone);
-  await expect(phone.getByRole('heading', { name: 'Exercises', level: 1, exact: true })).toBeVisible();
+  await expect(phone.getByRole('heading', { name: 'Plans & exercises', level: 1, exact: true })).toBeVisible();
+  await phone.getByRole('button', { name: 'Exercises', exact: true }).click();
   await addExercise(phone, 'Dumbbell row');
   await addTraining(phone, '2026-03-19T10:00', [['18', '12'], ['24', '8'], ['20', '9']]);
   await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -423,7 +434,7 @@ test('installed Android app keeps offline exercises and sets and syncs them with
   try {
     const web = await desktop.newPage();
     await signIn(web, account);
-    await goToTraining(web);
+    await progress(web);
     await expect(history(web).getByText('24 kg', { exact: true })).toBeVisible();
     await trainingChart(web).locator('canvas').press('ArrowRight');
     await expect(trainingChart(web).getByText('24 kg', { exact: true })).toBeVisible();
@@ -440,7 +451,7 @@ test('installed Android app keeps offline exercises and sets and syncs them with
 
     phone = await launch();
     await signIn(phone, account, password, false);
-    await goToTraining(phone);
+    await progress(phone);
     await phone.getByLabel('Select exercise').selectOption({ label: 'Pull-up' });
     await expect(history(phone).getByText('0 kg', { exact: true })).toBeVisible();
     await expect(history(phone).getByText('4 reps')).toBeVisible();

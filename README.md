@@ -2,6 +2,10 @@
 
 OpenFit tracks body weight and strength training on Android and the web.
 
+**Training** opens the scheduled workout or lets you train without a plan. Tap **Log body weight** for a quick measurement. Use **Plans & exercises** to organize training days and **Progress** to review workouts and measurements.
+
+An active workout opens at the same exercise and set, including partially typed values, even after a restart. The encrypted draft stays on the device. Select **Finish** to end the session. Completed sets remain in your history. In the self-hosted edition, unlock the same account to resume.
+
 ## Features
 
 - **Plan your training.** Search 12 training plans and 3 CrossFit benchmark workouts. Filter plans by days per week, then preview the schedule and exercises before choosing. Change the plan or start date in Settings.
@@ -22,11 +26,11 @@ The offline interface is shown at phone and desktop sizes with sample data.
 | --- | --- |
 | <img src="docs/screenshots/plan-preview.png" width="300" alt="Upper / Lower Split schedule with Monday’s five exercises expanded and rest days marked"> | <img src="docs/screenshots/muscle-groups.png" width="300" alt="Illustrated muscle groups with exercise counts and a search field"> |
 
-### Logging a workout
+### Starting and resuming a workout
 
-| Starting weight · Dark mode | Saved sets · Light mode |
-| --- | --- |
-| <img src="docs/screenshots/android-dark.png" width="300" alt="First bench press set with a suggested 60 kg for 10 reps"> | <img src="docs/screenshots/android-light.png" width="300" alt="Two saved bench press sets and the option to reuse 60 kg for set three"> |
+| Training | Starting weight · Dark mode | Saved sets · Light mode |
+| --- | --- | --- |
+| <img src="docs/screenshots/training.png" width="270" alt="Upper Body A with a Start workout button and a shortcut to log body weight"> | <img src="docs/screenshots/android-dark.png" width="270" alt="First bench press set with a suggested 60 kg for 10 reps"> | <img src="docs/screenshots/android-light.png" width="270" alt="Two saved bench press sets and the option to reuse 60 kg for set three"> |
 
 ### Body weight over 30 days
 

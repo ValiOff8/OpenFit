@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { estimateWeight, targetReps, weightTarget, type WeightProfile } from '../client/src/weightSuggestion';
-import { choosePlan, dayExercisePicker, goToDays, newWorkout } from './day-ui';
+import { startDay, home, choosePlan, dayExercisePicker, goToDays, newWorkout } from './day-ui';
 import { addTraining, goToTraining, setFields } from './training-ui';
 
 test('estimates use distinct curves, respect equipment steps and never extrapolate', () => {
@@ -26,6 +26,7 @@ test('a known max fills only empty weight, survives plan and unit changes and gi
   await goToDays(page);
   const plan = page.getByLabel('Training plan', { exact: true });
   await choosePlan(page, 'bb-upper-lower');
+  await startDay(page);
   const first = setFields(page, 1);
   const button = (name: string) => first.getByRole('button', { name, exact: true });
   const weight = first.getByLabel('Weight in kg');
@@ -59,13 +60,13 @@ test('a known max fills only empty weight, survives plan and unit changes and gi
   await choosePlan(page, 'bb-upper-lower');
   await expect(plan).toHaveAttribute('value', 'bb-upper-lower');
   await page.reload();
-  await goToDays(page);
-  await expect(first.getByLabel('Weight in lb')).toBeEmpty();
+  await expect(first.getByLabel('Weight in lb')).toHaveValue('132.277');
+  await first.getByLabel('Weight in lb').fill('');
   await button('Use 132.277 lb').click();
   await expect(first.getByLabel('Weight in lb')).toHaveValue('132.277');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('radio', { name: 'Metric' }).check();
-  await goToDays(page);
+  await home(page);
   await expect(weight).toHaveValue('60');
   await weight.fill('57.5');
   await expect(button('Use 60 kg')).toBeDisabled();
@@ -100,6 +101,7 @@ test('history matches exercise, date and rep range without treating a heavy set 
   await addTraining(page, '2026-03-31T12:00', [['56', '8']]);
   await goToDays(page);
   await choosePlan(page, 'bb-upper-lower');
+  await startDay(page);
   const first = setFields(page, 1);
   await expect(first.getByRole('button', { name: 'Use 55 kg' })).toBeVisible();
   await first.getByRole('button', { name: 'Why?' }).click();

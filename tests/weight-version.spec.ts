@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { deleteWeight, register, row, save, signIn } from './weight-ui';
+import { goToWeight, deleteWeight, register, row, save, signIn } from './weight-ui';
 
 const username = () => 'fit-' + randomUUID().slice(0, 12);
 
@@ -10,7 +10,7 @@ test('the chart plots dated measurements and follows offline corrections and del
     const page = await context.newPage();
     await register(page, username());
     const chart = page.getByRole('region', { name: 'Weight trend' });
-    await expect(page.getByRole('heading', { name: 'Log your first measurement' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log body weight' })).toBeVisible();
     await expect(chart).toHaveCount(0);
 
     await save(page, '78.4', '2026-01-03T10:00');
@@ -94,6 +94,7 @@ test('a local correction is saved while the original upload is waiting', async (
     await expect(page.getByText('Synced', { exact: true })).toBeVisible();
     const other = await peer.newPage();
     await signIn(other, account);
+    await goToWeight(other);
     await expect(row(other, '72 kg')).toBeVisible();
     await expect(other.getByRole('listitem')).toHaveCount(1);
   } finally {
