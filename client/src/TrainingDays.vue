@@ -6,11 +6,12 @@ import DayWorkout from './DayWorkout.vue';
 import ExerciseBrowser from './ExerciseBrowser.vue';
 import ExerciseForm from './ExerciseForm.vue';
 import PlanTargets from './PlanTargets.vue';
+import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import { catalogExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale } from './format';
 import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
-import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, planGroups, sessionExercises, suggestedSession, type PlanPreferences } from './trainingPlans';
+import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, sessionExercises, suggestedSession, type PlanPreferences } from './trainingPlans';
 import type { ViewRow } from './vault';
 
 const props = defineProps<{
@@ -42,7 +43,6 @@ const plan = computed(() => planCatalog.plans.find(item => item.id === props.pla
 const today = ref(localToday());
 const date = ref(today.value);
 const startDate = computed(() => props.planPreferences.startDates[plan.value?.id ?? ''] ?? today.value);
-const needsStart = computed(() => plan.value?.schedule && (plan.value.schedule.kind === 'rolling' || plan.value.schedule.days.length > 7));
 const suggested = computed(() => plan.value && suggestedSession(plan.value, date.value, startDate.value));
 const dayOverride = ref('');
 watch([() => plan.value?.id, date, startDate], () => { dayOverride.value = ''; }, { flush: 'sync' });
@@ -93,15 +93,8 @@ async function selectDay(event: Event) {
   else selected.value = id;
 }
 
-async function changePlan(event: Event, changeStart = false) {
-  const field = event.target as HTMLSelectElement | HTMLInputElement;
-  const id = changeStart ? plan.value!.id : field.value;
-  const start = changeStart ? field.value : props.planPreferences.startDates[id] ?? today.value;
-  field.value = changeStart ? startDate.value : plan.value?.id ?? '';
-  if (!start || !await flushWorkout()) return;
-  const startDates = { ...props.planPreferences.startDates };
-  if (id) startDates[id] = start;
-  if (await props.savePlanPreferences({ activeId: id, startDates })) planOpen.value = true;
+async function changePlan(preferences: PlanPreferences) {
+  if (await flushWorkout() && await props.savePlanPreferences(preferences)) planOpen.value = true;
 }
 
 async function changeDate(event: Event) {
@@ -233,27 +226,12 @@ async function remove() {
     </div>
     <div v-show="form || showPlan" id="plan-details" class="card exercise-card">
       <template v-if="!form">
-        <div class="plan-controls">
-          <div class="exercise-control">
-            <label for="training-plan">Training plan</label>
-            <select id="training-plan" :value="plan?.id ?? ''" :disabled="busy"
-              @change="changePlan($event)">
-              <option value="">My training days</option>
-              <optgroup v-for="group in planGroups" :key="group.key" :label="group.name">
-                <option v-for="p in planCatalog.plans.filter(p => p.category === group.key)" :key="p.id" :value="p.id">{{ p.name }}</option>
-              </optgroup>
-            </select>
-          </div>
+        <TrainingPlanPicker :preferences="planPreferences" :busy="busy" @select="changePlan">
           <div v-if="plan?.schedule" class="exercise-control">
             <label for="plan-date">Training date</label>
             <input id="plan-date" :value="date" type="date" :disabled="busy" @change="changeDate">
           </div>
-          <div v-if="plan && needsStart" class="exercise-control">
-            <label for="plan-start">{{ plan.schedule?.kind === 'rolling' ? 'Cycle start date' : 'Week 1 (week of)' }}</label>
-            <input id="plan-start" type="date" :value="startDate" :disabled="busy"
-              @change="changePlan($event, true)">
-          </div>
-        </div>
+        </TrainingPlanPicker>
         <div class="exercise-toolbar">
           <div v-if="plan" class="exercise-control">
             <label for="selected-day">{{ plan.schedule ? 'Select training day' : 'Benchmark version' }}</label>

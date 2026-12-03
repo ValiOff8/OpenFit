@@ -17,6 +17,7 @@ import { weeklyWeightAverage, type ChartSeries } from './progress';
 import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
+import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import type { PlanPreferences } from './trainingPlans';
 
 type Mode = 'login' | 'register' | 'recover';
@@ -297,7 +298,7 @@ async function sync(manual = false) {
 
 async function selectSection(next: typeof section.value) {
   if (next === section.value) return;
-  await trainingDaysPanel.value?.flushWorkout();
+  if (trainingDaysPanel.value && !await trainingDaysPanel.value.flushWorkout()) return;
   previousSection.value = section.value;
   section.value = next;
 }
@@ -571,6 +572,7 @@ onUnmounted(() => {
               <small :id="'unit-symbol-' + option.value">{{ option.unit }}</small>
             </label>
           </fieldset>
+          <TrainingPlanPicker :preferences="planPreferences" :busy="busy" @select="savePlanPreferences" />
           <div v-if="!localOnly" class="password-setting">
             <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
               @click="changePassword = !changePassword">Change password</button>

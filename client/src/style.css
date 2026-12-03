@@ -120,6 +120,8 @@ form > button:first-of-type { margin-top: 8px; }
 .sections + .summary { margin-top: 22px; }
 .settings { max-width: 440px; }
 .settings .theme-toggle { margin-bottom: 16px; }
+.settings .plan-controls { grid-template-columns: minmax(0, 1fr); margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border); }
+.settings label[for="training-plan"] { font-size: 19px; font-weight: 650; }
 .password-setting { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--border); }
 .password-setting form { margin-top: 8px; }
 .unit-options { border: 0; margin: 0; min-width: 0; padding: 0; }
