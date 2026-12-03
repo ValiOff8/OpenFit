@@ -5,7 +5,7 @@ import type { Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
-import { savingTheme, theme, themeSaveFailed, toggleTheme } from './theme';
+import { theme, themeSaveFailed } from './theme';
 import ThemeToggle from './ThemeToggle.vue';
 import { convertWeightInput, formatWeight, parseWeightGrams, savingUnits, setUnitSystem,
   toDisplayWeight, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
@@ -559,12 +559,9 @@ onUnmounted(() => {
   <div class="shell">
     <header class="top">
       <div class="brand"><img :src="theme === 'dark' ? './icon-dark.svg' : './icon.svg'" width="36" height="36" alt="">OpenFit</div>
-      <div class="top-actions">
-        <ThemeToggle v-if="!vault" />
-        <button v-else class="quiet" type="button" :aria-pressed="section === 'settings'" @click="selectSection('settings')">Settings</button>
-        <button v-if="localOnly && vault && section !== 'settings'" type="button" class="quiet theme-icon" aria-label="Toggle theme"
-          :disabled="savingTheme" @click="toggleTheme">{{ theme === 'light' ? '☾' : '☼' }}</button>
-        <button v-if="!localOnly && vault" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
+      <div v-if="vault" class="top-actions">
+        <button class="quiet" type="button" :aria-pressed="section === 'settings'" @click="selectSection('settings')">Settings</button>
+        <button v-if="!localOnly" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
       </div>
     </header>
 

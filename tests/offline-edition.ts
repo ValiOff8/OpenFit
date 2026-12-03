@@ -33,8 +33,10 @@ async function recordEntries(page: Page) {
   await enterSets(page, 'Front squat', [['60', '8']]);
   await expect(page.getByText('1 set saved on this device')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('banner').getByRole('button')).toHaveText(['Settings']);
   const theme = page.getByRole('button', { name: 'Dark mode' });
+  await expect(theme).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings' }).click();
   await expect(theme).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Change password' })).toHaveCount(0);
   const nextTheme = await theme.getAttribute('aria-pressed') === 'true' ? 'false' : 'true';

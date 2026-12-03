@@ -267,16 +267,22 @@ test('Android and Chrome log the same reusable training day offline in both dire
 test('Android keeps both theme choices across offline restarts and APK updates', async ({ emulator }) => {
   let phone = await emulator.launch();
   const dark = await phone.locator('html').getAttribute('data-theme') === 'dark';
+  const account = 'fit-' + randomUUID().slice(0, 12);
+  await register(phone, account, false);
   await emulator.closeTunnel();
   for (const selected of [!dark, dark]) {
     const check = async () => {
-      await expect(phone.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', String(selected));
+      await expect(phone.getByRole('button', { name: 'Dark mode' })).toHaveCount(0);
       await expect(phone.locator('html')).toHaveCSS('color-scheme', selected ? 'dark' : 'light');
       await expect(phone.getByRole('button', { name: 'Sign in', exact: true }))
         .toHaveCSS('background-color', selected ? 'rgb(37, 99, 235)' : 'rgb(36, 72, 125)');
     };
-    await phone.getByRole('button', { name: 'Dark mode' }).click();
-    await check();
+    if (selected === dark) await signIn(phone, account, password, false);
+    await phone.getByRole('button', { name: 'Settings' }).click();
+    const toggle = phone.getByRole('button', { name: 'Dark mode' });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', String(selected));
+    await expect(toggle).toBeEnabled();
     // Losing the WebView's old preference store must not erase the Android user's choice.
     await phone.evaluate(() => new Promise<void>((resolve, reject) => {
       const request = indexedDB.deleteDatabase('openfit-preferences');
