@@ -4,29 +4,37 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 ## Features
 
-- Track body weight with progress charts, a rolling 7-day average, and an editable history.
-- Log weight and reps for each set and chart your progress by exercise.
-- Search 222 exercises and activities by name or muscle group, browse the catalog or add your own.
-- Use **Export PNG** on a weight or exercise chart to save the selected metric and date range.
-- Choose from 12 training plans or 3 CrossFit benchmarks. Customize the suggested day or create your own, then save the exercise order, sets, reps and rest for each exercise. Completed sets save automatically.
-- Use the current time or log past measurements and workouts.
-- Log offline in both editions. The self-hosted edition also syncs encrypted entries across devices and supports account recovery with a recovery code.
+- **Plan your training.** Search 12 training plans and 3 CrossFit benchmark workouts. Filter plans by days per week, then preview the schedule and exercises before choosing. Change the plan or start date in Settings.
+- **Customize each day.** Reorder exercises, set targets for sets, reps and rest, or build your own training days. On a planned rest day, preview the next workout or train without shifting the schedule.
+- **Find exercises.** Browse 222 exercises and activities by illustrated muscle group, search by name or muscle, or add your own exercises and assign their target muscles.
+- **Log sets.** Reuse a recorded weight or estimate a starting weight from your one-rep max, rep target, reps in reserve and equipment increments. Completed sets save automatically. Resume a workout or edit a saved set.
+- **Review progress.** Track body weight and its rolling 7-day average. Chart your heaviest set, training volume or total reps by exercise. Edit past entries or export the selected chart and date range as a PNG.
+- **Set your preferences.** Switch between kilograms and pounds or light and dark mode. Log measurements and workouts for today or a past date.
+- **Work offline.** The offline Android edition needs no account or internet connection, even on first launch. The self-hosted edition supports offline logging, encrypted sync across devices, password changes in Settings and account recovery with a recovery code.
 
 ## Screenshots
 
-See the before-and-after workout screens and the weight and search changes in the [illustrated interface review](output/pdf/openfit-designreview.pdf).
+The offline interface is shown at phone and desktop sizes with sample data.
 
-### Android · Training days
+### Choosing a plan and finding exercises
 
-| Light mode | Dark mode |
+| Weekly plan preview | Muscle group filters |
 | --- | --- |
-| <img src="docs/screenshots/android-light.png" width="300" alt="Sled Leg Press on Android with two saved sets and the third set ready to enter"> | <img src="docs/screenshots/android-dark.png" width="300" alt="The same training day in dark mode"> |
+| <img src="docs/screenshots/plan-preview.png" width="300" alt="Upper / Lower Split schedule with Monday’s five exercises expanded and rest days marked"> | <img src="docs/screenshots/muscle-groups.png" width="300" alt="Illustrated muscle groups with exercise counts and a search field"> |
 
-### Web · Body weight
+### Logging a workout
 
-![Web light mode showing a draft weight entry with a past date, a 30-day chart, and recent measurements](docs/screenshots/web-light.png)
+| Starting weight · Dark mode | Saved sets · Light mode |
+| --- | --- |
+| <img src="docs/screenshots/android-dark.png" width="300" alt="First bench press set with a suggested 60 kg for 10 reps"> | <img src="docs/screenshots/android-light.png" width="300" alt="Two saved bench press sets and the option to reuse 60 kg for set three"> |
 
-![Web dark mode showing a draft weight entry with a past date, a 30-day chart, and recent measurements](docs/screenshots/web-dark.png)
+### Body weight over 30 days
+
+![Light mode showing seven body weight measurements and a change of −0.3 kg](docs/screenshots/web-light.png)
+
+![Dark mode showing the rolling 7-day average for the same measurements](docs/screenshots/web-dark.png)
+
+The [illustrated interface review](output/pdf/openfit-designreview.pdf) documents earlier design changes.
 
 ## Build and deploy
 
