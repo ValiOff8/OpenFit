@@ -4,6 +4,8 @@ export interface ExerciseChoice {
   id: string;
   name: string;
   muscleGroup?: string;
+  key?: string;
+  tracking?: string;
 }
 
 export const catalogExercises: ExerciseChoice[] = __OPENFIT_EXERCISES__;

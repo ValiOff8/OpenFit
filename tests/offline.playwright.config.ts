@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 const url = 'http://127.0.0.1:5182';
 
 export default defineConfig({
-  testMatch: 'offline-edition.ts',
+  testMatch: ['offline-edition.ts', 'offline-set-suggestions.ts'],
   outputDir: './test-results',
   timeout: 90_000,
   use: {

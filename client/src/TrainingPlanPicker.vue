@@ -16,7 +16,7 @@ function changePlan(event: Event, changeStart = false) {
   if (!start) return;
   const startDates = { ...props.preferences.startDates };
   if (id) startDates[id] = start;
-  emit('select', { activeId: id, startDates });
+  emit('select', { ...props.preferences, activeId: id, startDates });
 }
 </script>
 

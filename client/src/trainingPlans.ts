@@ -1,10 +1,12 @@
 import { toDateInput } from './format';
 import { repetitionText } from './exerciseTargets';
 import type { ExerciseTargets } from './training';
+import type { WeightProfile } from './weightSuggestion';
 
 export interface PlanPreferences {
   activeId: string;
   startDates: Record<string, string>;
+  weightProfiles?: Record<string, WeightProfile>;
 }
 
 export interface PlanTemplate {

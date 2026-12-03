@@ -13,6 +13,7 @@ import { displayLocale, toDateInput } from './format';
 import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type RecordedExercise, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
 import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, sessionExercises, suggestedSession, type PlanPreferences } from './trainingPlans';
 import type { ViewRow } from './vault';
+import type { WeightProfile } from './weightSuggestion';
 
 const props = defineProps<{
   days: ViewRow<TrainingDay>[];
@@ -191,6 +192,13 @@ async function selectDay(event: Event) {
 
 async function changePlan(preferences: PlanPreferences) {
   if (await flushWorkout() && await props.savePlanPreferences(preferences)) planOpen.value = true;
+}
+
+function saveWeightProfile(id: string, profile?: WeightProfile) {
+  const weightProfiles = { ...props.planPreferences.weightProfiles };
+  if (profile) weightProfiles[id] = profile;
+  else delete weightProfiles[id];
+  return props.savePlanPreferences({ ...props.planPreferences, weightProfiles });
 }
 
 async function changeDate(event: Event) {
@@ -428,6 +436,7 @@ async function remove() {
     <p v-else-if="active?.row.pending && !form" class="exercise-pending entry-status pending">Training day pending</p>
     <KeepAlive>
       <DayWorkout v-if="currentDay" v-show="!form" :key="workoutKey" ref="workout"
+        :history="training" :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile"
         :training-date="plan?.schedule ? date : undefined" :resume="extra?.resume" :exercises="members" :busy="busy" :save="saveWorkout" />
     </KeepAlive>
     <DayHistory v-if="currentDay" v-show="!form" :key="workoutKey" :exercises="members" :rows="training" />

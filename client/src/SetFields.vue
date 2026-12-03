@@ -21,7 +21,7 @@ const savedCount = computed(() => rows.value.filter(row => row.stored).length);
 async function openSet(id: string) {
   pinned.value = id;
   await nextTick();
-  editor.value?.querySelector('input')?.focus();
+  editor.value?.querySelector<HTMLInputElement>('.current-inputs input')?.focus();
 }
 function releaseSet(event: FocusEvent) {
   // Keep the layout steady while another control receives a click or keyboard focus.
@@ -37,7 +37,7 @@ async function advance() {
 function enterField(event: KeyboardEvent) {
   if (!(event.target instanceof HTMLInputElement)) return;
   event.preventDefault();
-  const inputs = editor.value?.querySelectorAll('input');
+  const inputs = editor.value?.querySelectorAll<HTMLInputElement>('.current-inputs input');
   if (inputs && event.target === inputs[0]) inputs[1]?.focus();
   else void advance();
 }
@@ -47,7 +47,7 @@ async function removeCurrent() {
   if (!sets.value.length) sets.value.push(blankSet());
   pinned.value = '';
   await nextTick();
-  editor.value?.querySelector('input')?.focus();
+  editor.value?.querySelector<HTMLInputElement>('.current-inputs input')?.focus();
 }
 
 watch(() => {
@@ -69,6 +69,8 @@ watch(() => {
     <fieldset v-if="current" ref="editor" class="current-set" :disabled="busy"
       @focusin="pinned = current.draft.id" @focusout="releaseSet" @keydown.enter="enterField">
       <legend>Set {{ current.number }}</legend>
+      <slot v-if="!saved.has(current.draft.id)" name="suggestion" :draft="current.draft" :number="current.number"
+        :previous="rows[current.number - 2]?.parsed" />
       <div class="current-inputs"><SetInputs :set="current.draft" /></div>
       <div v-if="current.parsed || saved.has(current.draft.id)" class="current-actions">
         <button v-if="saved.has(current.draft.id)" type="button" class="quiet danger" :aria-label="'Remove set ' + current.number" @click="removeCurrent">Remove</button>
