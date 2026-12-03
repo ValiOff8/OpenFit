@@ -13,6 +13,14 @@ export async function showPlan(page: Page) {
   if (await toggle.isVisible()) await toggle.click();
 }
 
+export async function choosePlan(page: Page, id: string) {
+  await page.getByLabel('Training plan', { exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Training plans' });
+  await picker.locator('button[value="' + id + '"]').click();
+  await page.getByRole('button', { name: /^(Choose this plan|Choose this workout|Use my training days)$/ }).click();
+  await expect(picker).toBeHidden();
+}
+
 export async function editDay(page: Page) {
   await showPlan(page);
   await page.getByRole('button', { name: 'Edit day' }).click();

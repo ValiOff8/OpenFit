@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { dayExercisePicker, editDay, goToDays, showHistory, showPlan } from './day-ui';
+import { choosePlan, dayExercisePicker, editDay, goToDays, showHistory, showPlan } from './day-ui';
 import { register, signIn } from './weight-ui';
 
 test('a scheduled day can be customized offline and reused after sync', async ({ browser, page }) => {
@@ -10,8 +10,10 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   const plan = page.getByLabel('Training plan', { exact: true });
   const day = page.getByLabel('Select training day', { exact: true });
   const date = page.getByLabel('Training date', { exact: true });
-  await expect(plan.locator('optgroup option')).toHaveCount(15);
-  await plan.selectOption('bb-upper-lower');
+  await plan.click();
+  await expect(page.locator('.plan-option:not([value=""])')).toHaveCount(15);
+  await page.getByRole('button', { name: 'Close plans' }).click();
+  await choosePlan(page, 'bb-upper-lower');
   await date.fill('2026-03-26');
   await expect(day).toHaveValue('gym-upper-b');
   const original = await dayExercisePicker(page).locator('option').allTextContents();
@@ -59,7 +61,7 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await signIn(page, account);
   await goToDays(page);
   await showPlan(page);
-  await expect(plan).toHaveValue('bb-upper-lower');
+  await expect(plan).toHaveAttribute('value', 'bb-upper-lower');
   await date.fill('2026-03-26');
   await expect(dayExercisePicker(page).locator('option')).toHaveText(expected);
   await expect(targets.nth(1)).toContainText('4 × 6–10 reps · 90 s rest');
@@ -85,7 +87,7 @@ test('a scheduled day can be customized offline and reused after sync', async ({
     await expect(dayExercisePicker(other).locator('option')).toHaveText(expected);
     await expect(other.locator('.plan-targets li').last()).toContainText('14 reps · 0 s rest');
     await showPlan(other);
-    await other.getByLabel('Training plan', { exact: true }).selectOption('bb-upper-lower');
+    await choosePlan(other, 'bb-upper-lower');
     await other.getByLabel('Training date', { exact: true }).fill('2026-04-02');
     await expect(other.getByLabel('Select training day').locator('option:checked')).toHaveText('My Thursday');
     await editDay(other);
@@ -106,16 +108,16 @@ test('a full training day with targets on all 100 exercises fits encrypted sync'
   await goToDays(page);
   await page.getByRole('button', { name: 'New training day' }).click();
   await page.getByLabel('Training day name').fill('Full exercise day');
-  const groups = page.getByLabel('Muscle group');
-  const values = await groups.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).filter(Boolean));
+  const values = await page.locator('.muscle-tile').evaluateAll(tiles => tiles.map(tile => (tile as HTMLButtonElement).value));
   let selected = 0;
   for (const value of values) {
-    await groups.selectOption(value);
+    await page.locator('.muscle-tile[value="' + value + '"]').click();
     for (const checkbox of await page.locator('.exercise-browser').getByRole('checkbox').all()) {
       await checkbox.check();
       if (++selected === 100) break;
     }
     if (selected === 100) break;
+    await page.getByRole('button', { name: 'All groups' }).click();
   }
   const editor = page.getByRole('group', { name: 'Exercise targets' });
   const exercises = editor.getByLabel('Targets for');

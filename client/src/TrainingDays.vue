@@ -191,7 +191,9 @@ async function selectDay(event: Event) {
 }
 
 async function changePlan(preferences: PlanPreferences) {
-  if (await flushWorkout() && await props.savePlanPreferences(preferences)) planOpen.value = true;
+  if (!await flushWorkout() || !await props.savePlanPreferences(preferences)) return false;
+  planOpen.value = true;
+  return true;
 }
 
 function saveWeightProfile(id: string, profile?: WeightProfile) {
@@ -333,7 +335,7 @@ async function remove() {
     <button v-if="!form && ((isRest && currentDay) || returnDate)" type="button" class="quiet rest-back" :disabled="busy" @click="backToRest">‹ Back to {{ returnDate ? shortDate.format(new Date(returnDate)) : 'day overview' }}</button>
     <div v-show="form || showPlan" id="plan-details" class="card exercise-card">
       <template v-if="!form">
-        <TrainingPlanPicker :preferences="planPreferences" :busy="busy" @select="changePlan">
+        <TrainingPlanPicker :preferences="planPreferences" :busy="busy" :save="changePlan" :days="props.days" :training="training">
           <div v-if="plan?.schedule" class="exercise-control">
             <label for="plan-date">Training date</label>
             <input id="plan-date" :value="date" type="date" :disabled="busy" @change="changeDate">

@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { _android, expect, test, type Page } from '@playwright/test';
 import { deleteWeight, row, save } from './weight-ui';
 import { addExercise, addTraining, goToTraining, history } from './training-ui';
-import { createDay, editDay, enterSets, goToDays, showPlan } from './day-ui';
+import { choosePlan, createDay, editDay, enterSets, goToDays, showPlan } from './day-ui';
 
 const packageName = 'org.openfit.offline';
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
@@ -146,12 +146,11 @@ test('a personal day without targets can gain, validate and clear individual tar
 test('edited plan targets preserve round, time and distance prescriptions', async ({ page }) => {
   await page.goto('/');
   await goToDays(page);
-  const plan = page.getByLabel('Training plan', { exact: true });
   const editor = page.getByRole('group', { name: 'Exercise targets' });
   const change = page.getByRole('button', { name: 'Customize day' });
   const save = page.getByRole('button', { name: 'Save training day' });
   const lines = page.locator('.plan-targets li');
-  await plan.selectOption('fran');
+  await choosePlan(page, 'fran');
   await change.click();
   const reps = editor.getByLabel('Reps', { exact: true });
   await expect(reps).toHaveValue('21 / 15 / 9');
@@ -165,13 +164,13 @@ test('edited plan targets preserve round, time and distance prescriptions', asyn
   await save.click();
   await expect(lines.first()).toContainText('21 / 15 / 9 reps · 45 s rest');
   await showPlan(page);
-  await plan.selectOption('helen');
+  await choosePlan(page, 'helen');
   await change.click();
   await reps.fill('4');
   await save.click();
   await expect(lines.first()).toContainText('4 reps · 400 m');
   await showPlan(page);
-  await plan.selectOption('cf-foundations');
+  await choosePlan(page, 'cf-foundations');
   await page.getByLabel('Select training day').selectOption('cf-start-emom');
   await change.click();
   await editor.getByLabel('Rest (s)').fill('15');
@@ -190,11 +189,11 @@ test('settings and training days share the active plan and remember its start da
   const plan = page.getByLabel('Training plan', { exact: true });
   const start = page.getByLabel('Week 1 (week of)');
   await goToDays(page);
-  await plan.selectOption('bb-upper-lower');
-  await expect(plan).toHaveValue('bb-upper-lower');
+  await choosePlan(page, 'bb-upper-lower');
+  await expect(plan).toHaveAttribute('value', 'bb-upper-lower');
   await settings.click();
-  await expect(plan).toHaveValue('bb-upper-lower');
-  await plan.selectOption('bb-full-body');
+  await expect(plan).toHaveAttribute('value', 'bb-upper-lower');
+  await choosePlan(page, 'bb-full-body');
   await start.fill('2026-03-23');
   await expect(start).toHaveValue('2026-03-23');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -203,12 +202,12 @@ test('settings and training days share the active plan and remember its start da
   await expect(page.getByLabel('Select training day')).toHaveValue('gym-full-b');
   await page.reload();
   await settings.click();
-  await expect(plan).toHaveValue('bb-full-body');
+  await expect(plan).toHaveAttribute('value', 'bb-full-body');
   await expect(start).toHaveValue('2026-03-23');
-  await plan.selectOption('');
+  await choosePlan(page, '');
   await expect(start).toHaveCount(0);
   await goToDays(page);
-  await expect(plan).toHaveValue('');
+  await expect(plan).toHaveAttribute('value', '');
   await expect(page.getByRole('button', { name: 'New training day' })).toBeVisible();
 });
 
@@ -219,16 +218,16 @@ test('offline plan selection follows alternating weeks, rolling rest days and be
   const plan = page.getByLabel('Training plan', { exact: true });
   const day = page.getByLabel('Select training day', { exact: true });
   const date = page.getByLabel('Training date', { exact: true });
-  await plan.selectOption('bb-upper-lower');
+  await choosePlan(page, 'bb-upper-lower');
   await expect(day).toHaveValue('gym-upper-b');
   await page.screenshot({ path: testInfo.outputPath('upper-lower-plan.png'), fullPage: true });
-  await plan.selectOption('bb-full-body');
+  await choosePlan(page, 'bb-full-body');
   await page.getByLabel('Week 1 (week of)').fill('2026-03-24');
   await date.fill('2026-03-23');
   await expect(day).toHaveValue('gym-full-a');
   await date.fill('2026-03-30');
   await expect(day).toHaveValue('gym-full-b');
-  await plan.selectOption('cf-three-on-one-off');
+  await choosePlan(page, 'cf-three-on-one-off');
   await page.getByLabel('Cycle start date').fill('2026-03-26');
   await date.fill('2026-03-25');
   await expect(day.locator('option:checked')).toHaveText('Before plan start');
@@ -243,11 +242,11 @@ test('offline plan selection follows alternating weeks, rolling rest days and be
   await date.fill('2026-04-03');
   await expect(day).toHaveValue('cf-row-base');
   await expect(page.locator('.plan-targets').getByText('20 min', { exact: true })).toBeVisible();
-  await plan.selectOption('cf-foundations');
+  await choosePlan(page, 'cf-foundations');
   await day.selectOption('cf-start-emom');
   await expect(page.getByLabel('Select exercise', { exact: true }).locator('option')).toHaveText(['Rowing Ergometer', 'Bodyweight Squat']);
   await expect(page.locator('.plan-targets li').filter({ hasText: 'Rowing Ergometer' })).toHaveCount(2);
-  await plan.selectOption('helen');
+  await choosePlan(page, 'helen');
   const variant = page.getByLabel('Benchmark version');
   await expect(variant).toHaveValue('helen-rx');
   await expect(page.locator('.plan-targets').getByText('400 m', { exact: true })).toBeVisible();
@@ -257,11 +256,11 @@ test('offline plan selection follows alternating weeks, rolling rest days and be
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('helen-mobile.png'), fullPage: true });
-  await plan.selectOption('cf-three-on-one-off');
+  await choosePlan(page, 'cf-three-on-one-off');
   await expect(page.getByLabel('Cycle start date')).toHaveValue('2026-03-26');
   await page.reload();
   await goToDays(page);
-  await expect(plan).toHaveValue('cf-three-on-one-off');
+  await expect(plan).toHaveAttribute('value', 'cf-three-on-one-off');
   await expect(page.getByLabel('Cycle start date')).toHaveValue('2026-03-26');
 });
 
@@ -270,7 +269,7 @@ test('a planned break allows training, logging and resuming without moving the s
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/');
   await goToDays(page);
-  await page.getByLabel('Training plan', { exact: true }).selectOption('bb-upper-lower');
+  await choosePlan(page, 'bb-upper-lower');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const heading = page.locator('.day-context h1');
   const date = page.getByLabel('Training date');

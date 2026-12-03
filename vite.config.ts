@@ -20,7 +20,7 @@ function catalogUuid(key: string) {
 const exercises = [...exerciseCatalog.exercises, ...exerciseCatalog.planExercises];
 const exerciseIds = new Map(exercises.map(({ key }) => [key, catalogUuid(key)]));
 const exerciseChoices = exercises.map(({ key, name, muscleGroup, tracking }) => ({
-  id: exerciseIds.get(key)!, name: name.en, muscleGroup, key, tracking,
+  id: exerciseIds.get(key)!, name: name.en, nameDe: name.de, muscleGroup, key, tracking,
 }));
 
 const defaults: Record<string, string> = trainingCatalog.exerciseDefaults;
@@ -38,11 +38,16 @@ function compileBlock(block: { format: string; items: PlanItem[]; sourceId?: str
   };
 }
 
+const levels: Record<string, string> = {
+  Einstieg: 'Beginner', 'Mit Grundkondition': 'Basic fitness',
+  'Mit Trainingserfahrung': 'Intermediate', Fortgeschritten: 'Advanced',
+};
 const templates: PlanCatalog = {
   sessions: Object.fromEntries(Object.entries(trainingCatalog.sessions).map(([id, session]) =>
     [id, { name: session.nameEn, blocks: session.blocks.map(compileBlock) }])),
-  plans: trainingCatalog.plans.map(({ id, nameEn, category, schedule }) => ({
-    id, name: nameEn, category, schedule: { kind: schedule.kind as 'calendar' | 'rolling', days: schedule.days },
+  plans: trainingCatalog.plans.map(({ id, name, nameEn, category, schedule, level }) => ({
+    id, name: nameEn, nameDe: name, category, level: levels[level],
+    schedule: { kind: schedule.kind as 'calendar' | 'rolling', days: schedule.days },
     sessionIds: [...new Set(schedule.days.filter((day): day is string => day !== null))],
   })),
 };

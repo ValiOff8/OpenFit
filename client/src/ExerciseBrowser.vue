@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef } from 'vue';
-import { catalogById, compareExercises, exerciseOptionLabel, muscleGroups, type ExerciseChoice } from './exerciseCatalog';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import CatalogSearch from './CatalogSearch.vue';
+import MuscleMap from './MuscleMap.vue';
+import MuscleTiles from './MuscleTiles.vue';
+import { catalogById, compareExercises, exerciseOptionLabel, fold, muscleGroups, regions, type ExerciseChoice } from './exerciseCatalog';
 import { maxDayExercises } from './training';
 
 const props = defineProps<{
@@ -10,12 +13,14 @@ const props = defineProps<{
   multiple?: boolean;
 }>();
 const emit = defineEmits<{ choose: [id: string]; move: [id: string, offset: number] }>();
-const id = useId();
-const search = useTemplateRef<HTMLInputElement>('search');
+const list = useTemplateRef<HTMLDivElement>('list');
+const all = useTemplateRef<HTMLButtonElement>('all');
+const back = useTemplateRef<HTMLButtonElement>('back');
 const query = ref('');
+const region = ref('');
 const groupFilter = ref('');
 const selectedOnly = ref(false);
-const custom = { key: 'custom', label: 'Unassigned', alias: 'my exercises' };
+const custom = { key: 'custom', label: 'Unassigned', alias: 'my exercises', region: '' };
 const groups = [custom, ...muscleGroups];
 const groupByKey = new Map(groups.map(group => [group.key, group]));
 const selected = computed(() => new Set(props.selectedIds));
@@ -25,9 +30,6 @@ const ordered = computed(() => {
 });
 const hasPersonal = computed(() => props.exercises.some(exercise => !catalogById.has(exercise.id)));
 
-function fold(text: string) {
-  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
 const terms = computed(() => fold(query.value).split(' ').filter(Boolean));
 const highlight = computed(() => {
   if (!terms.value.length) return;
@@ -36,17 +38,18 @@ const highlight = computed(() => {
   return new RegExp('(' + patterns.join('|') + ')', 'iu');
 });
 function nameParts(name: string) { return highlight.value ? name.split(highlight.value) : [name]; }
-const filtered = computed(() => !!(terms.value.length || groupFilter.value || selectedOnly.value));
+const overview = computed(() => !terms.value.length && !groupFilter.value && !selectedOnly.value);
 const index = computed(() => [...props.exercises].sort(compareExercises).map(exercise => {
   const group = groupByKey.get(exercise.muscleGroup ?? '') ?? custom;
   const name = fold(exercise.name);
-  const text = [name, name.replaceAll(' ', ''), fold(group.label + ' ' + group.key + ' ' + (group.alias ?? ''))].join(' ');
+  const text = [name, name.replaceAll(' ', ''), fold([exercise.nameDe, group.label, group.key, group.alias].join(' '))].join(' ');
   return { exercise, group, text };
 }));
 const results = computed(() => {
   if (selectedOnly.value) return ordered.value.length ? [{ key: 'selected', label: 'Training order', exercises: ordered.value }] : [];
   const buckets = new Map<string, ExerciseChoice[]>();
   for (const { exercise, group, text } of index.value) {
+    if (region.value && group.region !== region.value) continue;
     if (groupFilter.value === custom.key && catalogById.has(exercise.id)) continue;
     if (groupFilter.value && groupFilter.value !== custom.key && group.key !== groupFilter.value) continue;
     if (!terms.value.every(term => text.includes(term))) continue;
@@ -60,11 +63,37 @@ const results = computed(() => {
   });
 });
 const count = computed(() => results.value.reduce((sum, group) => sum + group.exercises.length, 0));
+const counts = computed(() => new Map(results.value.map(group => [group.key, group.exercises.length])));
+const rows = computed(() => overview.value ? results.value.filter(group => group.key === custom.key) : results.value);
+const detail = computed(() => groupFilter.value === custom.key ? 'My exercises' : groupByKey.get(groupFilter.value)?.label);
+const countText = computed(() => count.value + (count.value === 1 ? ' exercise' : ' exercises'));
+watch([query, groupFilter, region, selectedOnly], () => list.value?.scrollTo(0, 0));
+let overviewTop = 0;
+async function showGroup(key: string) {
+  overviewTop = region.value ? 0 : list.value?.scrollTop ?? 0;
+  region.value = '';
+  groupFilter.value = key;
+  await nextTick();
+  back.value?.focus({ preventScroll: true });
+  back.value?.scrollIntoView({ block: 'nearest' });
+}
 
 function clearFilters() {
   query.value = '';
+  region.value = '';
   groupFilter.value = '';
   selectedOnly.value = false;
+}
+async function allGroups() {
+  const previous = groupFilter.value;
+  clearFilters();
+  await nextTick();
+  const tile = previous && list.value?.querySelector<HTMLButtonElement>('.muscle-tile[value="' + previous + '"]');
+  if (tile) {
+    list.value?.scrollTo(0, overviewTop);
+    tile.focus({ preventScroll: true });
+    tile.scrollIntoView({ block: 'nearest' });
+  } else all.value?.focus({ preventScroll: true });
 }
 function toggleSelected() {
   if (selectedOnly.value) clearFilters();
@@ -74,52 +103,46 @@ function reviewSelection() {
   clearFilters();
   selectedOnly.value = true;
 }
-defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
+defineExpose({ focusOverview: () => all.value?.focus({ preventScroll: true }), reviewSelection });
 </script>
 
 <template>
-  <div class="exercise-browser">
-    <div class="browser-filters">
-      <div>
-        <label :for="id + '-search'">Search exercises</label>
-        <input :id="id + '-search'" ref="search" v-model="query" type="search" placeholder="Name or muscle group" maxlength="160" autocomplete="off"
-          @input="selectedOnly = false" @keydown.enter.prevent>
-      </div>
-      <div>
-        <label :for="id + '-muscle'">Muscle group</label>
-        <select :id="id + '-muscle'" v-model="groupFilter" @change="selectedOnly = false">
-          <option value="">All muscle groups</option>
-          <option v-if="hasPersonal" :value="custom.key">My exercises</option>
-          <option v-for="group in muscleGroups" :key="group.key" :value="group.key">{{ group.label }}</option>
-        </select>
-      </div>
+  <div class="exercise-browser" @keydown.esc="!query && (detail || selectedOnly) && allGroups()">
+    <CatalogSearch v-model="query" label="Search exercises" :placeholder="detail ? 'Search these exercises' : 'Search exercises or muscles'"
+      @update:model-value="selectedOnly = false" />
+    <div v-if="!detail && !selectedOnly" class="catalog-tabs" role="group" aria-label="Body region">
+      <button ref="all" type="button" :aria-pressed="!region" @click="region = ''">All</button>
+      <button v-for="area in regions" :key="area.key" type="button" :aria-pressed="area.key === region"
+        @click="region = area.key">{{ area.key }}</button>
     </div>
-    <div class="browser-summary">
-      <span role="status">{{ count }} {{ count === 1 ? 'exercise' : 'exercises' }}</span>
-      <div>
-        <button v-if="filtered && (count || selectedOnly)" type="button" class="quiet" @click="clearFilters">{{ selectedOnly ? 'Browse all exercises' : 'Clear filters' }}</button>
-        <button v-if="multiple" type="button" class="quiet" :aria-pressed="selectedOnly" @click="toggleSelected">Selected ({{ selectedIds.length }})</button>
-      </div>
+    <span class="visually-hidden" role="status">{{ detail }} {{ countText }}</span>
+    <div v-if="detail || selectedOnly || hasPersonal || multiple" class="browser-actions">
+      <button v-if="detail || selectedOnly" ref="back" type="button" class="quiet" @click="allGroups"><span aria-hidden="true">←</span> All groups</button>
+      <button v-else-if="hasPersonal" type="button" class="quiet" @click="showGroup(custom.key)">My exercises</button>
+      <button v-if="multiple" type="button" class="quiet review-selection" :aria-pressed="selectedOnly" @click="toggleSelected">Selected ({{ selectedIds.length }})</button>
     </div>
-    <div v-if="count" class="browser-results" :class="{ 'browser-overview': !filtered }">
-      <div v-for="group in results" :key="group.key" class="browser-group" :class="{ 'personal-group': group.key === custom.key }">
-        <h3>
-          <span v-if="filtered || group.key === custom.key" class="group-title">{{ group.label }} <small>{{ group.exercises.length }}</small></span>
-          <button v-else type="button" class="quiet group-title" @click="groupFilter = group.key">
-            {{ group.label }} <small>{{ group.exercises.length }}</small>
-            <span class="group-caret" aria-hidden="true">›</span>
-          </button>
-        </h3>
-        <ul v-if="filtered || group.key === custom.key">
+    <div ref="list" class="browser-results">
+      <h3 v-if="detail" class="muscle-detail">
+        <strong>{{ detail }}</strong><small>{{ countText }}</small>
+        <MuscleMap v-if="groupFilter !== custom.key" :group="groupFilter" />
+      </h3>
+      <div v-for="group in rows" :key="group.key" class="browser-group">
+        <h3 v-if="!detail || groupFilter === custom.key" class="catalog-overline">{{ group.label }} · {{ group.exercises.length }}</h3>
+        <ul>
           <li v-for="(exercise, index) in group.exercises" :key="exercise.id" :class="{ 'ordered-exercise': selectedOnly }">
             <component :is="multiple ? 'label' : 'button'" class="browser-option"
               :type="multiple ? undefined : 'button'" :disabled="multiple ? undefined : busy"
               :aria-label="multiple ? undefined : exerciseOptionLabel(exercise)" :aria-pressed="multiple ? undefined : selected.has(exercise.id)"
               @click="!multiple && emit('choose', exercise.id)">
-              <input v-if="multiple" type="checkbox" :aria-label="exerciseOptionLabel(exercise)" :checked="selected.has(exercise.id)"
-                :disabled="busy || !selected.has(exercise.id) && selected.size >= maxDayExercises" @change="emit('choose', exercise.id)">
-              <span><template v-for="(part, n) in nameParts(exercise.name)" :key="n"><mark v-if="n % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
-              <small v-if="!catalogById.has(exercise.id)" class="custom-label">Custom</small>
+              <span>
+                <template v-for="(part, n) in nameParts(exercise.name)" :key="n"><mark v-if="n % 2">{{ part }}</mark><template v-else>{{ part }}</template></template>
+                <small v-if="!catalogById.has(exercise.id)">Custom</small>
+              </span>
+              <span class="exercise-mark" :class="{ checked: selected.has(exercise.id) }">
+                <input v-if="multiple" type="checkbox" :aria-label="exerciseOptionLabel(exercise)" :checked="selected.has(exercise.id)"
+                  :disabled="busy || !selected.has(exercise.id) && selected.size >= maxDayExercises" @change="emit('choose', exercise.id)">
+                <span aria-hidden="true">{{ selected.has(exercise.id) ? '✓' : multiple ? '+' : '›' }}</span>
+              </span>
             </component>
             <template v-if="selectedOnly">
               <button type="button" class="quiet" :disabled="busy || index === 0" :aria-label="'Move ' + exercise.name + ' up'" @click="emit('move', exercise.id, -1)">↑</button>
@@ -128,10 +151,12 @@ defineExpose({ focusSearch: () => search.value?.focus(), reviewSelection });
           </li>
         </ul>
       </div>
-    </div>
-    <div v-else class="browser-empty">
-      <p>{{ selectedOnly && !selected.size ? 'No exercises selected.' : 'No matching exercises.' }}</p>
-      <button type="button" class="quiet" @click="clearFilters">Clear filters</button>
+      <MuscleTiles v-if="overview" :region="region" :counts="counts" @choose="showGroup" />
+      <div v-if="!count" class="catalog-empty">
+        <p>{{ selectedOnly ? 'No exercises selected.' : 'No matching exercises.' }}</p>
+        <button v-if="query" type="button" class="quiet" @click="query = ''">Clear search</button>
+        <button v-else type="button" class="quiet" @click="allGroups">Browse all exercises</button>
+      </div>
     </div>
   </div>
 </template>

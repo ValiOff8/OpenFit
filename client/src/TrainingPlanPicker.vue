@@ -1,22 +1,33 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { localToday, planCatalog, planGroups, type PlanPreferences } from './trainingPlans';
+import { computed, ref } from 'vue';
+import PlanBrowser from './PlanBrowser.vue';
+import type { TrainingDay, TrainingRecord } from './training';
+import { localToday, planCatalog, type PlanPreferences } from './trainingPlans';
+import type { ViewRow } from './vault';
 
-const props = defineProps<{ preferences: PlanPreferences; busy: boolean }>();
-const emit = defineEmits<{ select: [preferences: PlanPreferences] }>();
+const props = defineProps<{
+  preferences: PlanPreferences;
+  busy: boolean;
+  days: ViewRow<TrainingDay>[];
+  training: ViewRow<TrainingRecord>[];
+  save: (preferences: PlanPreferences) => Promise<boolean>;
+}>();
+const open = ref(false);
 const plan = computed(() => planCatalog.plans.find(item => item.id === props.preferences.activeId));
 const schedule = computed(() => plan.value?.schedule);
 const startDate = computed(() => props.preferences.startDates[props.preferences.activeId] ?? localToday());
 
-function changePlan(event: Event, changeStart = false) {
-  const field = event.target as HTMLSelectElement | HTMLInputElement;
-  const id = changeStart ? props.preferences.activeId : field.value;
-  const start = changeStart ? field.value : props.preferences.startDates[id] ?? localToday();
-  field.value = changeStart ? startDate.value : plan.value?.id ?? '';
-  if (!start) return;
+function changePlan(id: string, start = props.preferences.startDates[id] ?? localToday()) {
   const startDates = { ...props.preferences.startDates };
   if (id) startDates[id] = start;
-  emit('select', { ...props.preferences, activeId: id, startDates });
+  return props.save({ ...props.preferences, activeId: id, startDates });
+}
+
+function changeStart(event: Event) {
+  const field = event.target as HTMLInputElement;
+  const start = field.value;
+  field.value = startDate.value;
+  if (start) void changePlan(props.preferences.activeId, start);
 }
 </script>
 
@@ -24,17 +35,17 @@ function changePlan(event: Event, changeStart = false) {
   <div class="plan-controls">
     <div class="exercise-control">
       <label for="training-plan">Training plan</label>
-      <select id="training-plan" :value="plan?.id ?? ''" :disabled="busy" @change="changePlan($event)">
-        <option value="">My training days</option>
-        <optgroup v-for="group in planGroups" :key="group.key" :label="group.name">
-          <option v-for="p in planCatalog.plans.filter(p => p.category === group.key)" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </optgroup>
-      </select>
+      <button type="button" id="training-plan" class="catalog-trigger" :value="plan?.id ?? ''" :disabled="busy"
+        aria-haspopup="dialog" aria-describedby="plan-name" :aria-expanded="open" @click="open = true">
+        <span id="plan-name">{{ plan?.name ?? 'My training days' }}</span>
+        <span class="catalog-chevron" aria-hidden="true"></span>
+      </button>
+      <PlanBrowser v-if="open" :plan="plan" :days="days" :training="training" :choose="changePlan" @close="open = false" />
     </div>
     <slot />
     <div v-if="schedule && (schedule.kind === 'rolling' || schedule.days.length > 7)" class="exercise-control">
       <label for="plan-start">{{ schedule.kind === 'rolling' ? 'Cycle start date' : 'Week 1 (week of)' }}</label>
-      <input id="plan-start" type="date" :value="startDate" :disabled="busy" @change="changePlan($event, true)">
+      <input id="plan-start" type="date" :value="startDate" :disabled="busy" @change="changeStart">
     </div>
   </div>
 </template>

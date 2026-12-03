@@ -3,6 +3,7 @@ import App from './App.vue';
 import { initializeTheme } from './theme';
 import { initializeUnits } from './units';
 import './style.css';
+import './catalog.css';
 
 void Promise.all([initializeTheme(), initializeUnits()]).then(() => {
   createApp(App).mount('#app');

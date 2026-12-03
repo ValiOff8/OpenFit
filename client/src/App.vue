@@ -540,13 +540,13 @@ onUnmounted(() => {
           <button v-for="(label, key) in sections" :key="key" type="button" class="quiet"
             :aria-pressed="section === key" @click="selectSection(key)">{{ label }}</button>
         </nav>
-        <div v-if="section !== 'days' || !localOnly" class="summary" :class="{ 'day-sync': section === 'days' }">
+        <div v-if="section === 'weight' || section === 'settings' || !localOnly" class="summary" :class="{ 'day-sync': section === 'days' || section === 'training' }">
           <div v-if="section === 'weight'">
             <h1>Body weight</h1>
             <p v-if="latest" class="latest">{{ formatWeight(latest.grams) }}</p>
             <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
           </div>
-          <h1 v-else-if="section !== 'days'">{{ section === 'settings' ? 'Settings' : sections[section] }}</h1>
+          <h1 v-else-if="section === 'settings'">Settings</h1>
           <div v-if="!localOnly && section !== 'settings'" class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
@@ -572,7 +572,7 @@ onUnmounted(() => {
               <small :id="'unit-symbol-' + option.value">{{ option.unit }}</small>
             </label>
           </fieldset>
-          <TrainingPlanPicker :preferences="planPreferences" :busy="busy" @select="savePlanPreferences" />
+          <TrainingPlanPicker :preferences="planPreferences" :busy="busy" :save="savePlanPreferences" :days="dayRows" :training="trainingRows" />
           <div v-if="!localOnly" class="password-setting">
             <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
               @click="changePassword = !changePassword">Change password</button>

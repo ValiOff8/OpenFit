@@ -13,6 +13,8 @@ export interface PlanTemplate {
   id: string;
   name: string;
   category: string;
+  level?: string;
+  nameDe?: string;
   sessionIds: string[];
   schedule?: { kind: 'calendar' | 'rolling'; days: (string | null)[] };
 }
