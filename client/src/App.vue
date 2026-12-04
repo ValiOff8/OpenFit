@@ -680,7 +680,7 @@ onUnmounted(() => {
         </KeepAlive>
         <KeepAlive>
           <TrainingDays v-if="section === 'home' && !workout || section === 'plans'" :library="section === 'plans'" :running="!!workout"
-            :days="dayRows" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences"
+            :days="dayRows" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences" :save-profile="saveWeightProfile"
             :save-plan-preferences="savePlanPreferences" :save-day="saveDay" :save-exercise="saveTraining" :use-server="useDayServer"
             @exercises="selectSection('exercises')" @home="selectSection('home')" @plans="selectSection('plans')" @start="startWorkout">
             <template #completed>

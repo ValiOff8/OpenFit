@@ -8,6 +8,8 @@ import ExerciseBrowser from './ExerciseBrowser.vue';
 import ExerciseForm from './ExerciseForm.vue';
 import PlanTargets from './PlanTargets.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
+import WorkoutList from './WorkoutList.vue';
+import type { SaveWeightProfile } from './weightSuggestion';
 import { catalogExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale, toDateInput } from './format';
@@ -21,6 +23,7 @@ const props = defineProps<{
   training: ViewRow<TrainingRecord>[];
   busy: boolean;
   planPreferences: PlanPreferences;
+  saveProfile: SaveWeightProfile;
   savePlanPreferences: (preferences: PlanPreferences) => Promise<boolean>;
   saveDay: (id: string, value: TrainingDay | null, stamp?: string) => Promise<boolean>;
   saveExercise: (id: string, value: Exercise) => Promise<boolean>;
@@ -100,6 +103,11 @@ const setCount = computed(() => recorded.value.reduce((total, row) => total + ro
 const overview = computed(() => currentDay.value
   ? { name: currentDay.value.name, exercises: members.value, template: targetSession.value }
   : preview.value);
+const structured = computed(() => overview.value?.template?.blocks.some(block => block.format !== 'sets' || block.sourceUrl));
+function previewTime() {
+  const now = new Date();
+  return date.value === today.value ? now : new Date(date.value + toDateInput(now.toISOString()).slice(10));
+}
 const muscles = computed(() => overview.value?.exercises.flatMap(item =>
   exercises.value.find(exercise => exercise.id === item.id)?.muscleGroup ?? []) ?? []);
 const totalSets = computed(() => {
@@ -129,8 +137,11 @@ function baseTargets(id: string, template?: TrainingDay['template']) {
 const creatingExercise = ref(false);
 const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const error = ref('');
-function startWorkout() {
-  if (members.value.length) emit('start', beginWorkout(currentDay.value!.name, members.value, date.value));
+function startWorkout(id?: string) {
+  if (!members.value.length) return;
+  const draft = beginWorkout(currentDay.value!.name, members.value, date.value);
+  if (id) draft.selected = id;
+  emit('start', draft);
 }
 function logExercise(id: string) {
   restPicker.value = undefined;
@@ -297,18 +308,17 @@ async function remove() {
           <MuscleMap v-if="muscles.length" :group="muscles[0]" :highlight="muscles" />
         </div>
         <div class="preview-actions">
-          <ul v-if="!expanded && !preview" class="first-exercises">
-            <li v-for="item in members.slice(0, 2)" :key="item.id"><span>{{ item.name }}</span>
-              <small>{{ item.targets[0]?.text.split(' · ')[0].replace(/ reps?$/, '') }}</small></li>
-          </ul>
-          <button type="button" class="quiet disclosure" :aria-expanded="expanded" @click="expanded = !expanded">
+          <WorkoutList v-if="!preview && (!expanded || !structured)" :exercises="expanded ? members : members.slice(0, 3)"
+            :history="training" :time="previewTime()" :profiles="planPreferences.weightProfiles" :save-profile="saveProfile"
+            :busy="busy" @select="startWorkout" />
+          <button v-if="preview || members.length > 3 || structured" type="button" class="quiet disclosure" :aria-expanded="expanded" @click="expanded = !expanded">
             {{ expanded ? 'Show less' : preview ? 'Preview workout' : 'View all exercises' }}
           </button>
-          <PlanTargets v-if="expanded" :exercises="overview.exercises" :session="overview.template" />
+          <PlanTargets v-if="expanded && (preview || structured)" :exercises="overview.exercises" :session="overview.template" />
           <button v-if="preview && expanded" class="quiet" type="button" @click="visitNext(preview.date)">Go to {{ shortDate.format(new Date(preview.date)) }} ›</button>
-          <button v-if="currentDay" type="button" :disabled="busy || !members.length" @click="startWorkout">▷ Start workout</button>
         </div>
       </section>
+      <button v-if="currentDay" class="start-workout" type="button" :disabled="busy || !members.length" @click="startWorkout()">▷ Start workout</button>
       <div v-if="!overview" class="card first-training">
         <h2>Start training</h2>
         <p class="muted">Pick an exercise to log your first set.</p>

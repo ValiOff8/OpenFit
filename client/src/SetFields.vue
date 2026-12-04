@@ -5,7 +5,7 @@ import { blankSet, maxSets, parseSets, type SetDraft, type TrainingSet } from '.
 import { convertWeightInput, weightUnit } from './units';
 
 const sets = defineModel<SetDraft[]>({ required: true });
-const props = defineProps<{ busy: boolean; saved?: ReadonlyMap<string, TrainingSet>; saving?: boolean; failed?: boolean }>();
+const props = defineProps<{ busy: boolean; planned?: number; saved?: ReadonlyMap<string, TrainingSet>; saving?: boolean; failed?: boolean }>();
 const pinned = defineModel<string>('cursor', { default: '' });
 const editor = useTemplateRef<HTMLFieldSetElement>('editor');
 const rows = computed(() => sets.value.map((draft, index) => {
@@ -17,6 +17,11 @@ const current = computed(() => rows.value.find(row => row.draft.id === pinned.va
 const summaries = computed(() => rows.value.filter(row => row !== current.value &&
   (row.draft.weight || row.draft.reps || props.saved?.has(row.draft.id))));
 const savedCount = computed(() => rows.value.filter(row => row.stored).length);
+const planMet = computed(() => !!props.planned && savedCount.value >= props.planned);
+
+function focusReps() {
+  editor.value?.querySelector<HTMLInputElement>('.current-inputs input[inputmode="numeric"]')?.focus();
+}
 
 async function openSet(id: string) {
   pinned.value = id;
@@ -60,7 +65,7 @@ watch(() => {
 </script>
 
 <template>
-  <template v-if="saved">
+  <div v-if="saved" class="set-card">
     <ul v-if="summaries.length" class="logged-sets" aria-label="Entered sets">
       <li v-for="row in summaries" :key="row.draft.id">
         <span>Set {{ row.number }}</span>
@@ -71,22 +76,30 @@ watch(() => {
 
     <fieldset v-if="current" ref="editor" class="current-set" :disabled="busy"
       @focusin="pinned = current.draft.id" @keydown.enter="enterField">
-      <legend>Set {{ current.number }}</legend>
-      <slot v-if="!saved.has(current.draft.id)" name="suggestion" :draft="current.draft" :number="current.number"
-        :previous="rows[current.number - 2]?.parsed" />
-      <div class="current-inputs"><SetInputs :set="current.draft" /></div>
-      <div v-if="current.parsed || saved.has(current.draft.id)" class="current-actions">
-        <button v-if="saved.has(current.draft.id)" type="button" class="quiet danger" :aria-label="'Remove set ' + current.number" @click="removeCurrent">Remove</button>
-        <button v-if="current.parsed" type="button" class="quiet" @click="advance">{{ sets.length === maxSets && rows.at(-1)?.parsed ? 'Done' : 'Next set' }}</button>
+      <legend class="visually-hidden">Set {{ current.number }}</legend>
+      <slot name="suggestion" :draft="current.draft" :number="current.number"
+        :previous="rows[current.number - 2]?.parsed" :focus-reps="focusReps" />
+      <div class="card set-result">
+        <div class="result-heading">
+          <strong>Set {{ current.number }}<template v-if="planned && current.number <= planned"> of {{ planned }}</template></strong>
+          <button v-if="saved.has(current.draft.id)" type="button" class="quiet danger" :aria-label="'Remove set ' + current.number" @click="removeCurrent">Remove</button>
+          <small v-else class="muted">Your result</small>
+        </div>
+        <div class="current-inputs"><SetInputs :set="current.draft" /></div>
       </div>
     </fieldset>
-    <p class="workout-save-status muted" role="status">
+    <p class="workout-save-status muted" :class="{ recorded: savedCount && !saving && !failed }" role="status">
       <template v-if="saving">Saving…</template>
       <template v-else-if="failed">Changes not saved.</template>
       <template v-else-if="savedCount"><span aria-hidden="true">✓ </span>{{ savedCount }} {{ savedCount === 1 ? 'set' : 'sets' }} saved on this device</template>
       <template v-else>Complete sets save automatically.</template>
     </p>
-  </template>
+    <button v-if="current && (!planMet || current.parsed)" type="button" class="next-set" :class="{ quiet: planMet }"
+      :disabled="busy || !current.parsed" @click="advance">
+      {{ sets.length === maxSets && rows.at(-1)?.parsed ? 'Done' : planMet ? 'Add another set' : 'Next set' }}
+      <span aria-hidden="true"> →</span>
+    </button>
+  </div>
   <div v-else class="compact-set-list">
     <div class="compact-set-heading" aria-hidden="true">
       <span>Set</span>

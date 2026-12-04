@@ -1,4 +1,5 @@
 import type { ExerciseChoice } from './exerciseCatalog';
+import { toDateInput } from './format';
 import { maxSetGrams, type TrainingRecord, type TrainingSet } from './training';
 import type { DayExercise } from './trainingPlans';
 import { fromDisplayWeight, type UnitSystem } from './units';
@@ -14,6 +15,7 @@ export interface WeightProfile {
   reps: number;
   rangeKey: string;
 }
+export type SaveWeightProfile = (id: string, profile?: WeightProfile) => Promise<boolean>;
 
 // Nuzzo et al. (2024), doi:10.1007/s40279-023-01937-7, Figs. 2–4.
 // Mean reps to failure, starting at 90% 1RM and decreasing by 5 percentage points.
@@ -79,3 +81,24 @@ export function lastMatchingSet(rows: ViewRow<TrainingRecord>[], exerciseId: str
   }
   return match;
 }
+
+// The day preview and the first working set must agree about the exercise,
+// rep range and date. A rep target chosen for an estimate isn't a plan range.
+export function startingWeights(
+  exercise: DayExercise & { workoutId?: string }, catalog: ExerciseChoice | undefined,
+  history: ViewRow<TrainingRecord>[], profile: WeightProfile | undefined, workoutTime: Date,
+) {
+  const target = weightTarget(exercise, catalog);
+  const before = Math.min(Date.now(), workoutTime.valueOf());
+  if (!target || !Number.isFinite(before)) return;
+  const latestDate = toDateInput(new Date(before).toISOString()).slice(0, 10);
+  const match = lastMatchingSet(history, exercise.id, exercise.workoutId ?? '', before, target.range);
+  const reps = targetReps(target.range, profile);
+  const canEstimate = !target.range ||
+    target.range[0] <= 20 && target.range[1] >= (target.model === 'leg' ? 6 : 5);
+  const estimate = profile && profile.testedOn <= latestDate && canEstimate
+    ? estimateWeight(target.model, reps, profile) : undefined;
+  return { exercise, target, latestDate, profile, match, reps, canEstimate, estimate };
+}
+
+export type StartingWeights = NonNullable<ReturnType<typeof startingWeights>>;

@@ -2,14 +2,15 @@
 import { computed, onActivated, ref, shallowReactive, useTemplateRef, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
 import { catalogById } from './exerciseCatalog';
-import { entryTime, toDateInput } from './format';
+import { entryTime } from './format';
 import SetFields from './SetFields.vue';
 import SetSuggestion from './SetSuggestion.vue';
+import WorkoutList from './WorkoutList.vue';
 import { maxSetGrams, parseSets, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
 import { blockTitle } from './trainingPlans';
 import { parseWeightGrams, weightInput, weightUnit } from './units';
 import { type ViewRow, WorkoutChangedError } from './vault';
-import { lastMatchingSet, weightTarget, type WeightProfile } from './weightSuggestion';
+import { startingWeights, type SaveWeightProfile, type WeightProfile } from './weightSuggestion';
 import type { WorkoutDraft } from './workout';
 
 type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: Map<string, TrainingSet> };
@@ -18,14 +19,15 @@ const props = defineProps<{
   initial: WorkoutDraft;
   history: ViewRow<TrainingRecord>[];
   profiles?: Record<string, WeightProfile>;
-  saveProfile: (id: string, profile?: WeightProfile) => Promise<boolean>;
+  saveProfile: SaveWeightProfile;
   busy: boolean;
   finish: () => Promise<boolean>;
   save: (changes: WorkoutChange[], draft: WorkoutDraft) => Promise<Record<string, string | null>>;
 }>();
 const date = ref(props.initial.date);
 const startedAt = props.initial.startedAt;
-const workoutDate = computed(() => (date.value ?? toDateInput(startedAt)).slice(0, 10));
+const workoutTime = computed(() => entryTime(date.value, startedAt));
+const overview = ref(false);
 const entries = ref(props.initial.entries);
 const selected = ref(props.initial.selected);
 const finishDialog = useTemplateRef<HTMLDialogElement>('finishDialog');
@@ -35,12 +37,14 @@ const active = computed(() => entries.value[activeIndex.value]);
 const activeTargets = computed(() => active.value?.targets.map(({ block, text }) =>
   [block && block.format !== 'sets' && blockTitle(block), text].filter(Boolean).join(' · ')
 ) ?? []);
-const target = computed(() => active.value && weightTarget(active.value, catalogById.get(active.value.id)));
-const profile = computed(() => props.profiles?.[active.value?.id]);
-const historyRange = computed(() => target.value?.range ?? (profile.value?.rangeKey === ''
-  ? [profile.value.reps, profile.value.reps] : undefined));
-const historySet = computed(() => lastMatchingSet(props.history, active.value.id, active.value.workoutId,
-  Math.min(Date.now(), entryTime(date.value, startedAt).valueOf()), historyRange.value));
+const weights = computed(() => active.value && startingWeights(active.value, catalogById.get(active.value.id),
+  props.history, props.profiles?.[active.value.id], workoutTime.value));
+const planned = computed(() => {
+  const item = active.value;
+  const block = item?.targets[0]?.block;
+  if (item?.targets.length > 1 || block && block.format !== 'sets') return;
+  return item?.override?.sets ?? block?.items.find(row => row.exerciseId === item.id)?.sets;
+});
 const error = ref('');
 const workoutChanged = ref(false);
 
@@ -78,13 +82,19 @@ function checkpoint(saved: Map<string, SavedWorkout>): WorkoutDraft {
 
 function moveExercise(offset: number) {
   const entry = entries.value[activeIndex.value + offset];
-  if (entry) selected.value = entry.id;
+  if (entry) selectExercise(entry.id);
+}
+
+function selectExercise(id: string) {
+  selected.value = id;
+  overview.value = false;
+  window.scrollTo(0, 0);
 }
 
 async function persist() {
   error.value = '';
   workoutChanged.value = false;
-  const measured = entryTime(date.value, startedAt);
+  const measured = workoutTime.value;
   if (!Number.isFinite(measured.valueOf())) {
     await props.save([], checkpoint(lastSaved));
     error.value = 'Enter a valid workout date and time.';
@@ -169,36 +179,44 @@ defineExpose({ flush, workoutChanged, revealSet });
 </script>
 
 <template>
-  <div class="workout-title"><h1>{{ initial.name }}</h1><button type="button" class="quiet" :disabled="busy" @click="finishDialog?.showModal()">Finish</button></div>
+  <div class="workout-title">
+    <h1 v-if="overview">{{ initial.name }}</h1>
+    <button v-else class="quiet" type="button" @click="overview = true">‹ Overview</button>
+    <button type="button" class="quiet" :disabled="busy" @click="finishDialog?.showModal()">Finish</button>
+  </div>
   <div class="exercise-meter" aria-hidden="true">
     <span v-for="item in entries" :key="item.id" :class="{ here: item.id === active.id, recorded: lastSaved.get(item.workoutId)?.entry }"></span>
   </div>
   <form ref="editor" class="day-workout" @submit.prevent="flush">
-    <section v-if="active" class="day-exercise" :aria-label="active.name">
-      <div class="exercise-heading">
-        <span class="muted">Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span>
+    <template v-if="overview">
+      <WorkoutList class="card" :exercises="entries" :history="history" :time="workoutTime" :profiles="profiles"
+        :counts="entries.map(item => lastSaved.get(item.workoutId)?.sets.size ?? 0)"
+        :save-profile="saveProfile" :busy="busy" @select="selectExercise" />
+      <button type="button" @click="selectExercise(selected)">Continue workout</button>
+    </template>
+    <section v-else-if="active" class="day-exercise" :aria-label="active.name">
+      <div class="workout-context">
+        <div class="muted workout-name"><h1>{{ initial.name }}</h1> <span>Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span></div>
         <label v-if="entries.length > 1" class="exercise-switch disclosure">Change
           <select id="day-workout-exercise" :value="active.id" :disabled="busy" aria-label="Select exercise"
-            @change="selected = ($event.target as HTMLSelectElement).value">
+            @change="selectExercise(($event.target as HTMLSelectElement).value)">
             <option v-for="entry in entries" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
           </select>
         </label>
       </div>
       <h2>{{ active.name }}</h2>
       <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">{{ target }}</p>
-      <div class="card set-card">
       <SetFields v-model:cursor="active.cursor" :key="active.workoutId" v-model="active.sets" :busy="busy" :saved="lastSaved.get(active.workoutId)?.sets ?? noSavedSets"
-        :saving="saving" :failed="!!error">
-        <template #suggestion="{ draft, number, previous }">
-          <SetSuggestion v-if="target" :key="draft.id" :set="draft" :first="number === 1" :previous="previous"
-            :match="number === 1 ? historySet : undefined" :target="target" :exercise-id="active.id"
-            :profile="profile" :save-profile="saveProfile" :workout-date="workoutDate" />
+        :planned="planned" :saving="saving" :failed="!!error">
+        <template #suggestion="{ draft, number, previous, focusReps }">
+          <SetSuggestion v-if="weights" :key="draft.id" :set="draft" :first="number === 1" :previous="previous"
+            :weights="weights" :save-profile="saveProfile" @applied="focusReps" />
         </template>
       </SetFields>
       <div v-if="entries.length > 1" class="exercise-steps">
         <button type="button" class="quiet" aria-label="Previous exercise" :disabled="busy || activeIndex === 0" @click="moveExercise(-1)">‹ Previous</button>
-        <button type="button" class="next-exercise" aria-label="Next exercise" :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">Next exercise ›</button>
-      </div>
+        <button type="button" :class="{ quiet: !planned || (lastSaved.get(active.workoutId)?.sets.size ?? 0) < planned }"
+          aria-label="Next exercise" :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">Next exercise ›</button>
       </div>
     </section>
     <p v-else class="muted">No exercises are available for this training day.</p>
