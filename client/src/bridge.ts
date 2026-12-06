@@ -9,7 +9,12 @@ declare global {
 interface BridgeResponse { id: string; status: number; content: string }
 const pending = new Map<string, (response: BridgeResponse) => void>();
 window.addEventListener('HybridWebViewMessageReceived', event => {
-  const response = JSON.parse((event as CustomEvent<{message: string}>).detail.message) as BridgeResponse;
+  const message = (event as CustomEvent<{message: string}>).detail.message;
+  if (message === 'openfit:back') {
+    window.dispatchEvent(new Event(message));
+    return;
+  }
+  const response = JSON.parse(message) as BridgeResponse;
   pending.get(response.id)?.(response);
 });
 

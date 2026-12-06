@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { useAndroidBack } from './androidBack';
 import { api, ApiError } from './api';
 import type { Session } from './auth';
 import { base64, random, type Weight } from './crypto';
@@ -29,7 +30,8 @@ type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
 const sections = { home: 'Training', plans: 'Plans & exercises', progress: 'Progress' };
-type Section = keyof typeof sections | 'exercises' | 'weight' | 'settings';
+type Section = keyof typeof sections | 'exercises' | 'weight' | 'settings' | 'workout';
+type VisitedPage = { section: Section; scroll: number; exercise?: string; restore?: () => void };
 const unitOptions = [
   { value: 'metric', label: 'Metric', unit: 'kg' },
   { value: 'imperial', label: 'Imperial', unit: 'lb' },
@@ -53,12 +55,16 @@ const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
 const planPreferences = ref<PlanPreferences>({ activeId: '', startDates: {} });
 const section = ref<Section>('home');
-const category = computed(() => section.value === 'exercises' ? 'plans' : section.value === 'weight' ? 'progress' : section.value);
+const previousPages = ref<VisitedPage[]>([]);
+const category = computed(() => section.value === 'exercises' ? 'plans' : section.value === 'weight' ? 'progress'
+  : section.value === 'workout' ? 'home' : section.value);
 const exercise = ref('');
 const ready = ref(false);
 const workout = shallowRef<WorkoutDraft>();
 const justFinished = ref('');
 const workoutPanel = useTemplateRef<InstanceType<typeof DayWorkout>>('workoutPanel');
+const daysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('daysPanel');
+const trainingPanel = useTemplateRef<InstanceType<typeof TrainingPanel>>('trainingPanel');
 const weightDialog = useTemplateRef<HTMLDialogElement>('weightDialog');
 const accountName = ref('');
 const weightDraft = ref({ input: '', system: unitSystem.value });
@@ -167,7 +173,10 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
 }
 
 async function loadVault() {
-  if (!ready.value) workout.value = await vault.value!.activeWorkout();
+  if (!ready.value) {
+    workout.value = await vault.value!.activeWorkout();
+    if (workout.value) await selectSection('workout');
+  }
   await refresh();
   ready.value = true;
 }
@@ -313,12 +322,48 @@ async function sync(manual = false) {
   }
 }
 
-async function selectSection(next: typeof section.value) {
-  if (next === section.value) return;
-  if (workoutPanel.value && !await workoutPanel.value.flush() && !workoutPanel.value?.workoutChanged) return;
-  section.value = next;
-  window.scrollTo(0, 0);
+function rememberPage(restore?: () => void) {
+  if (!window.HybridWebView) return;
+  previousPages.value.push({
+    section: section.value, scroll: window.scrollY, restore,
+    exercise: section.value === 'exercises' || section.value === 'progress' ? exercise.value : undefined,
+  });
 }
+
+async function selectSection(next: Section, previous?: VisitedPage) {
+  if (!previous && next === 'home' && workout.value) next = 'workout';
+  if (!previous && next === section.value) return;
+  const panel = workoutPanel.value;
+  if (panel && !await panel.flush() && !panel.workoutChanged) return;
+  if (previous) {
+    if (previousPages.value.at(-1) !== previous) return;
+    previousPages.value.pop();
+    if (previous.exercise !== undefined) exercise.value = previous.exercise;
+    previous.restore?.();
+  } else {
+    if (next === section.value) return;
+    rememberPage();
+  }
+  section.value = next;
+  if (previous) await nextTick();
+  window.scrollTo(0, previous?.scroll ?? 0);
+}
+
+useAndroidBack(() => {
+  if (!__OPENFIT_OFFLINE__ && !vault.value) {
+    if (pendingAccount.value) return () => { if (!busy.value) cancelAccount(); };
+    if (mode.value !== 'login') return () => { if (!busy.value) selectMode('login'); };
+    return;
+  }
+  const local = daysPanel.value?.backAction ?? trainingPanel.value?.backAction;
+  const previous = previousPages.value.at(-1);
+  if (!local && !previous) return;
+  return () => {
+    if (busy.value) return;
+    if (local) return local();
+    if (previous) return selectSection(previous.section, previous);
+  };
+});
 
 async function lock() {
   if (__OPENFIT_OFFLINE__) return;
@@ -338,6 +383,7 @@ async function lock() {
   trainingRows.value = [];
   dayRows.value = [];
   planPreferences.value = { activeId: '', startDates: {} };
+  previousPages.value = [];
   section.value = 'home';
   ready.value = false;
   exercise.value = '';
@@ -442,9 +488,8 @@ function startWorkout(draft: WorkoutDraft) {
     await vault.value!.saveWorkout([], draft);
     workout.value = draft;
     justFinished.value = '';
+    await selectSection('workout');
     exercise.value = draft.selected;
-    section.value = 'home';
-    window.scrollTo(0, 0);
   });
 }
 
@@ -459,6 +504,12 @@ function finishWorkout() {
       trainingRows.value.some(row => row.id === entry.workoutId && row.local));
     if (completed) justFinished.value = completed.id;
     workout.value = undefined;
+    // A completed workout must never be reopened by Back.
+    previousPages.value = previousPages.value.filter(page => page.section !== 'workout');
+    if (previousPages.value.at(-1)?.section === 'home') previousPages.value.pop();
+    section.value = 'home';
+    await nextTick();
+    daysPanel.value?.closePicker();
     window.scrollTo(0, 0);
   });
 }
@@ -474,7 +525,7 @@ async function saveWorkout(changes: WorkoutChange[], draft: WorkoutDraft) {
   const current = vault.value;
   if (!current) throw new Error(__OPENFIT_OFFLINE__ ? 'Open local storage to save this workout.' : 'Unlock your account to save this workout.');
   const stamps = await current.saveWorkout(changes, draft);
-  if (section.value === 'home') exercise.value = draft.selected;
+  if (section.value === 'workout') exercise.value = draft.selected;
   if (!changes.length) return stamps;
   try { await refresh(); }
   catch (reason) { error.value = describeError(reason); }
@@ -523,7 +574,7 @@ function flushOnHide() { void workoutPanel.value?.flush(); }
 function visibilityChanged() {
   if (document.visibilityState === 'hidden') flushOnHide();
   else if (workout.value && !document.querySelector('dialog[open]')) {
-    if (section.value === 'home') workoutPanel.value?.revealSet();
+    if (section.value === 'workout') workoutPanel.value?.revealSet();
     else void selectSection('home');
   }
 }
@@ -673,13 +724,13 @@ onUnmounted(() => {
         </section>
 
         <KeepAlive>
-          <TrainingPanel v-if="section === 'exercises' || section === 'progress'" v-model:exercise="exercise"
+          <TrainingPanel v-if="section === 'exercises' || section === 'progress'" ref="trainingPanel" v-model:exercise="exercise"
             :progress="section === 'progress'" :running="!!workout" :rows="trainingRows" :busy="busy"
-            :save-record="saveTraining" :use-server="useTrainingServer" @start="startExercise"
+            :save-record="saveTraining" :use-server="useTrainingServer" @start="startExercise" @navigate="rememberPage"
             @history="selectSection('progress')" @browse="selectSection('exercises')" />
         </KeepAlive>
         <KeepAlive>
-          <TrainingDays v-if="section === 'home' && !workout || section === 'plans'" :library="section === 'plans'" :running="!!workout"
+          <TrainingDays v-if="section === 'home' || section === 'plans'" ref="daysPanel" :library="section === 'plans'" :running="!!workout"
             :days="dayRows" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences" :save-profile="saveWeightProfile"
             :save-plan-preferences="savePlanPreferences" :save-day="saveDay" :save-exercise="saveTraining" :use-server="useDayServer"
             @exercises="selectSection('exercises')" @home="selectSection('home')" @plans="selectSection('plans')" @start="startWorkout">
@@ -696,11 +747,11 @@ onUnmounted(() => {
           </TrainingDays>
         </KeepAlive>
         <KeepAlive v-if="workout">
-          <DayWorkout v-if="section === 'home'" ref="workoutPanel" :initial="workout" :history="trainingRows"
+          <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows"
             :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile" :busy="busy"
-            :save="saveWorkout" :finish="finishWorkout" />
+            :save="saveWorkout" :finish="finishWorkout" @navigate="rememberPage" />
         </KeepAlive>
-        <DayHistory v-if="section === 'home' && workout" :exercises="workout.entries" :rows="trainingRows" />
+        <DayHistory v-if="section === 'workout' && workout" :exercises="workout.entries" :rows="trainingRows" />
 
         <dialog ref="weightDialog" class="sheet" aria-labelledby="editor-heading" @close="editing && resetForm()">
           <section class="editor">

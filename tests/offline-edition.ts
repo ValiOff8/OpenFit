@@ -17,6 +17,125 @@ async function expectTracking(page: Page) {
   await expect(page.getByRole('button', { name: /sign in|create account|sync now|change password/i })).toHaveCount(0);
 }
 
+async function checkBackNavigation(page: Page, back: () => Promise<unknown>) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await expectTracking(page);
+  await button('Plans & exercises').click();
+  await button('Exercises').click();
+  await button('Settings').click();
+  await button('Settings').click();
+  await page.getByLabel('Training plan', { exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Training plans' });
+  await picker.locator('[value="bb-full-body"]').click();
+  await expect(page.getByRole('dialog', { name: 'Full Body A/B' })).toBeVisible();
+  await back();
+  await expect(picker).toBeVisible();
+  await back();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(button('Settings')).toHaveAttribute('aria-pressed', 'true');
+  await back();
+  await expect(button('Exercises')).toHaveAttribute('aria-pressed', 'true');
+  await button('Progress').click();
+  await button('Body weight').click();
+  await back();
+  await expect(button('Body weight')).toHaveAttribute('aria-pressed', 'false');
+  await back();
+  await expect(button('Exercises')).toHaveAttribute('aria-pressed', 'true');
+  await back();
+  await expect(button('Plans')).toHaveAttribute('aria-pressed', 'true');
+  await back();
+  await button('Train without a plan').click();
+  await page.getByRole('button', { name: /^Chest \d/ }).click();
+  await back();
+  await expect(page.getByRole('button', { name: /^Chest \d/ })).toBeVisible();
+  await back();
+  await expect(button('Train without a plan')).toBeVisible();
+}
+
+async function mockAndroidBack(page: Page) {
+  await page.addInitScript(() => {
+    window.HybridWebView = { SendRawMessage(message: string) {
+      if (message.startsWith('openfit:back:')) document.documentElement.dataset.back = message.split(':')[2];
+      if (!message.startsWith('{')) return;
+      const { id } = JSON.parse(message);
+      window.dispatchEvent(new CustomEvent('HybridWebViewMessageReceived', {
+        detail: { message: JSON.stringify({ id, status: 200, content: 'null' }) },
+      }));
+    } };
+  });
+  await page.goto('/');
+  return async () => {
+    await expect(page.locator('html')).toHaveAttribute('data-back', 'enabled');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('HybridWebViewMessageReceived', {
+      detail: { message: 'openfit:back' },
+    })));
+  };
+}
+
+test('Android Back closes one dialog or view at a time and releases Back at the root', async ({ page }) => {
+  const back = await mockAndroidBack(page);
+  await checkBackNavigation(page, back);
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-back', 'disabled');
+  await page.getByRole('button', { name: /Log body weight/ }).click();
+  await back();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(root).toHaveAttribute('data-back', 'disabled');
+});
+
+test('Android Back returns from an exercise to the search results', async ({ page }) => {
+  const back = await mockAndroidBack(page);
+  await goToTraining(page);
+  const search = page.getByRole('searchbox');
+  const choice = page.getByRole('button', { name: 'Push-Up', exact: true });
+  await search.fill('pushup');
+  await choice.click();
+  await back();
+  await expect(search).toHaveValue('pushup');
+  await back();
+  await expect(search).toHaveValue('');
+  await back();
+  await expect(page.getByRole('button', { name: 'Plans', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await back();
+  await page.getByRole('button', { name: /Train without a plan/ }).click();
+  await search.fill('pushup');
+  await choice.click();
+  await expect(page.locator('.day-workout')).toBeVisible();
+  await back();
+  await expect(search).toHaveValue('pushup');
+  await page.getByRole('button', { name: 'Return to workout' }).click();
+  await finishDay(page);
+  await expect(search).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-back', 'disabled');
+});
+
+test('Android Back preserves the current set and cannot reopen a finished workout', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-03T12:00:00'));
+  const back = await mockAndroidBack(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Settings').click();
+  await choosePlan(page, 'bb-upper-lower');
+  await back();
+  await startDay(page);
+  const weight = page.getByRole('group', { name: 'Set 1', exact: true }).getByLabel('Weight in kg');
+  await weight.fill('42,');
+  await button('Next exercise').click();
+  await page.getByRole('button', { name: /Overview/ }).click();
+  await button('Settings').click();
+  await back();
+  await expect(button('Continue workout')).toBeVisible();
+  await back();
+  await expect(page.getByText(/^Exercise 2 of/)).toBeVisible();
+  await back();
+  await expect(weight).toHaveValue('42,');
+  await back();
+  await button('Return to workout').click();
+  await expect(weight).toHaveValue('42,');
+  await button('Next exercise').click();
+  await finishDay(page);
+  await expect(page.locator('html')).toHaveAttribute('data-back', 'disabled');
+});
+
 async function recordEntries(page: Page) {
   await expectTracking(page);
   await save(page, '72.156');
@@ -468,9 +587,20 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     installed = true;
     expect(await shell('dumpsys package ' + packageName)).not.toContain('android.permission.INTERNET');
 
-    const page = await launch();
+    let page = await launch();
     expect(await page.evaluate(() => isSecureContext && 'HybridWebView' in window)).toBe(true);
+    const back = () => shell('input keyevent KEYCODE_BACK');
+    await checkBackNavigation(page, back);
+    await back();
+    await expect.poll(() => shell('dumpsys activity activities')).not.toMatch(/(?:topResumedActivity|mResumedActivity)[^\n]*org\.openfit\.offline/);
+    page = await launch();
     const theme = await recordEntries(page);
+    await back();
+    await expect(page.getByText('Exercise 2 of 2')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await back();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('1 set saved on this device')).toBeVisible();
     await progress(page);
     await page.getByRole('button', { name: 'Volume', exact: true }).click();
     const exportButton = page.getByRole('button', { name: 'Export PNG' });

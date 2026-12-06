@@ -137,6 +137,22 @@ function baseTargets(id: string, template?: TrainingDay['template']) {
 const creatingExercise = ref(false);
 const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const error = ref('');
+function backToToday() {
+  date.value = returnDate.value || today.value;
+  resetSelection();
+}
+function closePicker() { restPicker.value = undefined; }
+const backAction = computed(() => {
+  if (props.library && form.value && creatingExercise.value) return () => { creatingExercise.value = false; };
+  if (browser.value?.backAction) return browser.value.backAction;
+  if (props.library) {
+    if (form.value) return () => { form.value = undefined; };
+  } else {
+    if (restPicker.value) return closePicker;
+    if (returnDate.value || (isRest.value && dayOverride.value)) return backToToday;
+  }
+});
+defineExpose({ backAction, closePicker });
 function startWorkout(id?: string) {
   if (!members.value.length) return;
   const draft = beginWorkout(currentDay.value!.name, members.value, date.value);
@@ -144,7 +160,6 @@ function startWorkout(id?: string) {
   emit('start', draft);
 }
 function logExercise(id: string) {
-  restPicker.value = undefined;
   emit('start', beginWorkout('Free workout', [dayExercise(byId.value.get(id)!)], date.value));
 }
 function continueWorkout() {
@@ -284,11 +299,12 @@ async function remove() {
       <h1>Training</h1>
       <button class="quiet" type="button" @click="planOpen = true; emit('plans')">{{ shortDate.format(new Date(date || today)) }}</button>
     </div>
-    <button v-if="date !== today || dayOverride" class="quiet" type="button" @click="date = returnDate || today; resetSelection()">‹ Back to {{ returnDate ? shortDate.format(new Date(returnDate)) : 'today' }}</button>
+    <button v-if="date !== today || dayOverride" class="quiet" type="button" @click="backToToday">‹ Back to {{ returnDate ? shortDate.format(new Date(returnDate)) : 'today' }}</button>
+    <button v-if="running" type="button" class="start-workout" @click="emit('home')">Return to workout</button>
     <template v-if="restPicker === 'exercise'">
-      <button type="button" class="quiet back" @click="restPicker = undefined">‹ Back to training</button>
+      <button type="button" class="quiet back" @click="closePicker">‹ Back to training</button>
       <div class="card catalog-surface"><h2>Choose an exercise</h2>
-        <ExerciseBrowser :exercises="exercises" :selected-ids="[]" :busy="busy" @choose="logExercise" />
+        <ExerciseBrowser ref="browser" :exercises="exercises" :selected-ids="[]" :busy="busy || running" @choose="logExercise" />
       </div>
     </template>
     <template v-else>
@@ -296,7 +312,7 @@ async function remove() {
       <div v-if="preview" class="rest-context">
         <h2>{{ isRest ? 'Rest day' : 'Before plan start' }}</h2>
         <p class="muted">Next workout · {{ preview.tomorrow ? 'Tomorrow' : shortDate.format(new Date(preview.date)) }}</p>
-        <button v-if="setCount" type="button" :disabled="busy" @click="continueWorkout">Continue recorded workout · {{ setCount }} sets</button>
+        <button v-if="setCount && !running" type="button" :disabled="busy" @click="continueWorkout">Continue recorded workout · {{ setCount }} sets</button>
       </div>
       <section v-if="overview" class="card workout-preview">
         <div class="workout-hero">
@@ -310,7 +326,7 @@ async function remove() {
         <div class="preview-actions">
           <WorkoutList v-if="!preview && (!expanded || !structured)" :exercises="expanded ? members : members.slice(0, 3)"
             :history="training" :time="previewTime()" :profiles="planPreferences.weightProfiles" :save-profile="saveProfile"
-            :busy="busy" @select="startWorkout" />
+            :busy="busy || running" @select="startWorkout" />
           <button v-if="preview || members.length > 3 || structured" type="button" class="quiet disclosure" :aria-expanded="expanded" @click="expanded = !expanded">
             {{ expanded ? 'Show less' : preview ? 'Preview workout' : 'View all exercises' }}
           </button>
@@ -318,14 +334,14 @@ async function remove() {
           <button v-if="preview && expanded" class="quiet" type="button" @click="visitNext(preview.date)">Go to {{ shortDate.format(new Date(preview.date)) }} ›</button>
         </div>
       </section>
-      <button v-if="currentDay" class="start-workout" type="button" :disabled="busy || !members.length" @click="startWorkout()">▷ Start workout</button>
-      <div v-if="!overview" class="card first-training">
+      <button v-if="currentDay && !running" class="start-workout" type="button" :disabled="busy || !members.length" @click="startWorkout()">▷ Start workout</button>
+      <div v-if="!overview && !running" class="card first-training">
         <h2>Start training</h2>
         <p class="muted">Pick an exercise to log your first set.</p>
         <button type="button" @click="restPicker = 'exercise'">Train without a plan</button>
         <button class="quiet" type="button" @click="emit('plans')">Choose a plan ›</button>
       </div>
-      <template v-else>
+      <template v-else-if="!running">
         <button v-if="preview" class="quiet disclosure" type="button" :aria-expanded="restPicker === 'session'"
           @click="restPicker = restPicker ? undefined : 'session'">Train {{ date === today ? 'today' : 'this day' }} anyway</button>
         <div v-if="restPicker === 'session'" class="card rest-sessions">

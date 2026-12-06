@@ -103,7 +103,18 @@ function reviewSelection() {
   clearFilters();
   selectedOnly.value = true;
 }
-defineExpose({ focusOverview: () => all.value?.focus({ preventScroll: true }), reviewSelection });
+const backAction = computed(() => !overview.value || region.value ? allGroups : undefined);
+function searchView() {
+  return { query: query.value, group: groupFilter.value, region: region.value, top: list.value?.scrollTop ?? 0, overviewTop };
+}
+function restoreSearch(view: ReturnType<typeof searchView>) {
+  query.value = view.query;
+  groupFilter.value = view.group;
+  region.value = view.region;
+  overviewTop = view.overviewTop;
+  void nextTick(() => list.value?.scrollTo(0, view.top));
+}
+defineExpose({ focusOverview: () => all.value?.focus({ preventScroll: true }), reviewSelection, backAction, searchView, restoreSearch });
 </script>
 
 <template>

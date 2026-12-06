@@ -15,6 +15,23 @@ public sealed class MainActivity : MauiAppCompatActivity
 {
     private const int SaveChartRequest = 4401;
     private TaskCompletionSource<Android.Net.Uri?>? chartDestination;
+    private WebBackCallback? webBack;
+
+    private sealed class WebBackCallback(HybridWebView web) : AndroidX.Activity.OnBackPressedCallback(false)
+    {
+        public override void HandleOnBackPressed() => web.SendRawMessage("openfit:back");
+    }
+
+    internal void SetBackNavigation(HybridWebView web, bool enabled)
+    {
+        if (webBack is null)
+        {
+            webBack = new WebBackCallback(web);
+            OnBackPressedDispatcher.AddCallback(this, webBack);
+        }
+        // At the root Android handles Back, including the gesture to return to the launcher.
+        webBack.Enabled = enabled;
+    }
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {

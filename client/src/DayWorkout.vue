@@ -24,6 +24,7 @@ const props = defineProps<{
   finish: () => Promise<boolean>;
   save: (changes: WorkoutChange[], draft: WorkoutDraft) => Promise<Record<string, string | null>>;
 }>();
+const emit = defineEmits<{ navigate: [restore: () => void] }>();
 const date = ref(props.initial.date);
 const startedAt = props.initial.startedAt;
 const workoutTime = computed(() => entryTime(date.value, startedAt));
@@ -85,9 +86,16 @@ function moveExercise(offset: number) {
   if (entry) selectExercise(entry.id);
 }
 
-function selectExercise(id: string) {
+function selectExercise(id: string, showOverview = false) {
+  const previous = selected.value;
+  const wasOverview = overview.value;
+  if (id === previous && showOverview === wasOverview) return;
+  emit('navigate', () => {
+    selected.value = previous;
+    overview.value = wasOverview;
+  });
   selected.value = id;
-  overview.value = false;
+  overview.value = showOverview;
   window.scrollTo(0, 0);
 }
 
@@ -181,7 +189,7 @@ defineExpose({ flush, workoutChanged, revealSet });
 <template>
   <div class="workout-title">
     <h1 v-if="overview">{{ initial.name }}</h1>
-    <button v-else class="quiet" type="button" @click="overview = true">‹ Overview</button>
+    <button v-else class="quiet" type="button" @click="selectExercise(selected, true)">‹ Overview</button>
     <button type="button" class="quiet" :disabled="busy" @click="finishDialog?.showModal()">Finish</button>
   </div>
   <div class="exercise-meter" aria-hidden="true">

@@ -25,7 +25,7 @@ const props = defineProps<{
   saveRecord: (id: string, value: TrainingRecord | null, stamp?: string) => Promise<boolean>;
   useServer: (row: TrainingRow) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ start: [ExerciseChoice]; history: []; browse: [] }>();
+const emit = defineEmits<{ start: [ExerciseChoice]; history: []; browse: []; navigate: [restore: () => void] }>();
 const logging = ref(false);
 const selected = defineModel<string>('exercise', { required: true });
 const browsing = ref(false);
@@ -91,6 +91,17 @@ function resetExercise() {
   exerciseForm.value = undefined;
   exerciseRevision.value = undefined;
 }
+const backAction = computed(() => {
+  if (props.progress) {
+    if (editing.value) return resetEntry;
+    if (logging.value) return () => { logging.value = false; };
+  } else {
+    if (exerciseForm.value) return resetExercise;
+    if (browser.value?.backAction) return browser.value.backAction;
+    if (browsing.value) return toggleBrowser;
+  }
+});
+defineExpose({ backAction });
 watch(() => active.value?.id, id => {
   if (id) selected.value = id;
   resetEntry();
@@ -107,6 +118,18 @@ async function toggleBrowser() {
 }
 
 async function chooseExercise(id: string) {
+  if (window.HybridWebView && browser.value) {
+    const search = browser.value.searchView();
+    const wasBrowsing = browsing.value;
+    emit('navigate', () => {
+      browsing.value = true;
+      void nextTick(() => {
+        // Logging a set may have added the first exercise to the quick choices.
+        browsing.value = wasBrowsing || !!active.value;
+        browser.value?.restoreSearch(search);
+      });
+    });
+  }
   resetExercise();
   selected.value = id;
   browsing.value = false;
