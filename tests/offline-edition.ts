@@ -55,6 +55,16 @@ async function checkBackNavigation(page: Page, back: () => Promise<unknown>) {
   await expect(button('Train without a plan')).toBeVisible();
 }
 
+async function checkWorkoutMenuBack(page: Page, back: () => Promise<unknown>) {
+  const exercise = page.getByRole('combobox', { name: 'Select exercise' });
+  const current = await exercise.inputValue();
+  await exercise.click();
+  await expect(page.getByRole('dialog', { name: 'Select exercise' })).toBeVisible();
+  await back();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(exercise).toHaveValue(current);
+}
+
 async function checkExitPrompt(page: Page, back: () => Promise<unknown>) {
   const prompt = page.getByRole('dialog', { name: 'Leave OpenFit?' });
   const cancel = prompt.getByRole('button', { name: 'Cancel' });
@@ -155,6 +165,7 @@ test('a free workout supports adding custom exercises, cancelling and going back
   await expect(page.getByRole('heading', { name: 'My row' })).toBeVisible();
   await expect(page.getByText('Exercise 2 of 2')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await checkWorkoutMenuBack(page, back);
   await back();
   await expect(page.getByText('Exercise 1 of 2')).toBeVisible();
   await finishDay(page);
@@ -290,7 +301,8 @@ test('a personal day without targets can gain, validate and clear individual tar
   const save = page.getByRole('button', { name: 'Save training day' });
   await expect(sets).toBeEmpty();
   await sets.fill('0');
-  await exercise.selectOption({ label: 'Row demo' });
+  await exercise.click();
+  await page.getByRole('dialog').getByRole('option', { name: 'Row demo' }).click();
   await rest.fill('30');
   await save.click();
   await expect(exercise.locator('option:checked')).toHaveText('Bench demo');
@@ -440,7 +452,8 @@ test('offline plan selection follows alternating weeks, rolling rest days and be
   const variant = page.getByLabel('Benchmark version');
   await expect(variant).toHaveValue('helen-rx');
   await expect(page.locator('.plan-targets').getByText('400 m', { exact: true })).toBeVisible();
-  await variant.selectOption('helen-beginner');
+  await variant.click();
+  await page.getByRole('dialog').getByRole('option', { name: 'Helen · Beginner' }).click();
   await expect(page.locator('.plan-targets').getByText('200 m', { exact: true })).toBeVisible();
   await startDay(page);
   await expect(page.getByLabel('Select exercise', { exact: true }).locator('option')).toHaveText(['Running', 'Overhead Kettlebell Swing', 'Jumping Pull-Up']);
@@ -662,6 +675,7 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     const theme = await recordEntries(page);
     await back();
     await expect(page.getByText('Exercise 2 of 2')).toBeVisible();
+    await checkWorkoutMenuBack(page, back);
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await back();
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -7,6 +7,7 @@ import { beginWorkout, type WorkoutDraft } from './workout';
 import ExerciseBrowser from './ExerciseBrowser.vue';
 import ExerciseForm from './ExerciseForm.vue';
 import PlanTargets from './PlanTargets.vue';
+import SelectMenu from './SelectMenu.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import WorkoutList from './WorkoutList.vue';
 import type { SaveWeightProfile } from './weightSuggestion';
@@ -70,6 +71,19 @@ function personalDay(id: string) {
   return days.value.find(({ day }) => day.template?.planId === plan.value?.id && day.template?.sessionId === id);
 }
 const active = computed(() => plan.value ? personalDay(sessionId.value) : days.value.find(({ row }) => row.id === selected.value));
+const dayLabel = computed(() => plan.value && !plan.value.schedule ? 'Benchmark version' : 'Select training day');
+const dayOptions = computed(() => {
+  if (!plan.value) return days.value.map(({ row, day }) => ({
+    value: row.id, label: day.name + (row.conflict ? ' · Conflict' : ''),
+  }));
+  const options = plan.value.sessionIds.map(id => ({
+    value: id, label: personalDay(id)?.day.name ?? planCatalog.sessions[id].name,
+  }));
+  if (!suggested.value) options.unshift({
+    value: '', label: !date.value ? 'Choose a training date' : isRest.value ? 'Rest day' : 'Before plan start',
+  });
+  return options;
+});
 const templateDay = computed<TrainingDay | undefined>(() => plan.value && session.value ? {
   name: session.value.name, exerciseIds: sessionExercises(session.value), template: { planId: plan.value.id, sessionId: sessionId.value },
 } : undefined);
@@ -127,6 +141,9 @@ const showPlan = computed(() => planOpen.value || !plan.value);
 type DayForm = Pick<TrainingDay, 'name' | 'exerciseIds' | 'template'> & { id: string; stamp?: string; fields: Record<string, TargetDraft> };
 const form = ref<DayForm>();
 const targetId = ref('');
+const targetOptions = computed(() => form.value?.exerciseIds.map(id => ({
+  value: id, label: byId.value.get(id)?.name ?? 'Unavailable exercise',
+})) ?? []);
 const editingTargets = computed(() => form.value?.fields[targetId.value]);
 function baseTargets(id: string, template?: TrainingDay['template']) {
   return exerciseItems(template && planCatalog.sessions[template.sessionId], id)[0]?.item;
@@ -175,8 +192,7 @@ function visitNext(next: string) {
   date.value = next;
   returnDate.value = origin;
 }
-function selectDay(event: Event) {
-  const id = (event.target as HTMLSelectElement).value;
+function selectDay(id: string) {
   resetSelection();
   if (plan.value) dayOverride.value = id;
   else selected.value = id;
@@ -376,18 +392,10 @@ async function remove() {
           </div>
         </TrainingPlanPicker>
         <div class="exercise-toolbar">
-          <div v-if="plan" class="exercise-control">
-            <label for="selected-day">{{ plan.schedule ? 'Select training day' : 'Benchmark version' }}</label>
-            <select id="selected-day" :value="sessionId" :disabled="busy || (!!plan.schedule && !date)" @change="selectDay">
-              <option v-if="!suggested" value="">{{ !date ? 'Choose a training date' : suggested === null ? 'Rest day' : 'Before plan start' }}</option>
-              <option v-for="id in plan.sessionIds" :key="id" :value="id">{{ personalDay(id)?.day.name ?? planCatalog.sessions[id].name }}</option>
-            </select>
-          </div>
-          <div v-else-if="active" class="exercise-control">
-            <label for="selected-day">Select training day</label>
-            <select id="selected-day" :value="active.row.id" :disabled="busy" @change="selectDay">
-              <option v-for="{ row, day } in days" :key="row.id" :value="row.id">{{ day.name }}{{ row.conflict ? ' · Conflict' : '' }}</option>
-            </select>
+          <div v-if="plan || active" class="exercise-control">
+            <label for="selected-day">{{ dayLabel }}</label>
+            <SelectMenu id="selected-day" :label="dayLabel" :model-value="plan ? sessionId : selected" :options="dayOptions"
+              :disabled="busy || (!!plan?.schedule && !date)" @update:model-value="selectDay" />
           </div>
           <p v-else class="muted">Group your exercises into a reusable training day.</p>
           <div class="exercise-actions">
@@ -415,9 +423,7 @@ async function remove() {
         <fieldset v-if="editingTargets" class="target-editor" :disabled="busy">
           <legend>Exercise targets</legend>
           <label for="target-exercise">Targets for</label>
-          <select id="target-exercise" v-model="targetId">
-            <option v-for="id in form.exerciseIds" :key="id" :value="id">{{ byId.get(id)?.name }}</option>
-          </select>
+          <SelectMenu id="target-exercise" v-model="targetId" label="Targets for" numbered :options="targetOptions" />
           <div class="target-fields">
             <label>Sets<input v-model="editingTargets.sets" inputmode="numeric" placeholder="e.g. 3"></label>
             <label>Reps<input v-model="editingTargets.reps" placeholder="8 or 8–12"></label>

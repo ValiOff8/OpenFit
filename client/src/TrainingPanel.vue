@@ -7,6 +7,7 @@ import ExerciseForm from './ExerciseForm.vue';
 import { catalogExercises, compareExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
+import SelectMenu from './SelectMenu.vue';
 import SetHistory from './SetHistory.vue';
 import SetFields from './SetFields.vue';
 import { dateTime, entryTime, toDateInput } from './format';
@@ -30,7 +31,7 @@ const logging = ref(false);
 const selected = defineModel<string>('exercise', { required: true });
 const browsing = ref(false);
 const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
-const activeSelect = useTemplateRef<HTMLSelectElement>('activeSelect');
+const activeSelect = useTemplateRef<{ focus: () => void }>('activeSelect');
 const exerciseForm = ref<'new' | 'rename'>();
 const exerciseRevision = ref<{ id: string; stamp: string; initial: Exercise }>();
 const editing = ref<TrainingRow>();
@@ -59,6 +60,9 @@ const activePersonal = computed(() => personal.value.find(item => item.row.id ==
 const conflictExercises = computed(() => new Set(props.rows
   .filter(row => row.conflict)
   .map(row => getSession(source(row))?.exerciseId ?? row.id)));
+const exerciseOptions = computed(() => quickChoices.value.map(item => ({
+  value: item.id, label: exerciseOptionLabel(item) + (conflictExercises.value.has(item.id) ? ' · Conflict' : ''),
+})));
 const history = computed(() => props.rows.flatMap(row => {
   const session = getSession(source(row));
   return session && session.exerciseId === active.value?.id ? [{ row, session }] : [];
@@ -201,11 +205,7 @@ async function acceptServer(row: TrainingRow) {
 
     <template v-if="progress">
       <div v-if="active" class="progress-picker">
-        <select aria-label="Select exercise" :value="active.id" @change="chooseExercise(($event.target as HTMLSelectElement).value)">
-          <option v-for="item in quickChoices" :key="item.id" :value="item.id">
-            {{ exerciseOptionLabel(item) }}{{ conflictExercises.has(item.id) ? ' · Conflict' : '' }}
-          </option>
-        </select>
+        <SelectMenu label="Select exercise" :model-value="active.id" :options="exerciseOptions" @update:model-value="chooseExercise" />
         <button v-if="!editing" type="button" class="quiet" :aria-expanded="logging" @click="logging = !logging">{{ logging ? 'Close entry' : 'Log past workout' }}</button>
       </div>
       <div v-else class="card">
@@ -224,12 +224,8 @@ async function acceptServer(row: TrainingRow) {
       <div v-if="active && !browsing" class="exercise-toolbar">
         <div class="exercise-control">
           <label for="active-exercise">Select exercise</label>
-          <select id="active-exercise" ref="activeSelect" :value="active.id" :disabled="busy"
-            @change="chooseExercise(($event.target as HTMLSelectElement).value)">
-            <option v-for="item in quickChoices" :key="item.id" :value="item.id">
-              {{ exerciseOptionLabel(item) }}{{ conflictExercises.has(item.id) ? ' · Conflict' : '' }}
-            </option>
-          </select>
+          <SelectMenu id="active-exercise" ref="activeSelect" label="Select exercise" :model-value="active.id"
+            :options="exerciseOptions" :disabled="busy" @update:model-value="chooseExercise" />
         </div>
         <div class="exercise-actions">
           <button type="button" :disabled="busy" @click="toggleBrowser">Browse exercises</button>

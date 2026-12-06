@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onDeactivated, onMounted, ref, useTemplateRef, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
+import SelectMenu from './SelectMenu.vue';
 import { dateTime, displayLocale } from './format';
 import { maxSetGrams } from './training';
 import { formatWeight, fromDisplayWeight, parseWeightGrams, unitSystem, weightInput, weightUnit } from './units';
@@ -13,6 +14,7 @@ const editing = ref(false);
 const saving = ref(false);
 const error = ref('');
 const draft = ref({ maximum: '', testedOn: '', reps: '', reserve: 2, step: '' });
+const reserves = [0, 1, 2, 3].map(value => ({ value, label: value === 1 ? '1 rep' : value + ' reps' }));
 const dateLabel = (day: string) => new Date(day + 'T12:00').toLocaleDateString(displayLocale, { dateStyle: 'medium' });
 const modelLabel = { bench: 'Bench press (Fig. 3)', leg: 'Leg press (Fig. 4)', general: 'General average across exercises (Fig. 2)' };
 const problem = computed(() => {
@@ -94,7 +96,8 @@ onDeactivated(close);
         <label class="max-date">Date of max<input v-model="draft.testedOn" type="date" :max="weights.latestDate"></label>
         <label>Rep target<input v-model="draft.reps" inputmode="numeric" maxlength="4"
           :readonly="!!weights.target.range && weights.target.range[0] === weights.target.range[1]"></label>
-        <label>Reserve<select v-model.number="draft.reserve"><option v-for="n in [0, 1, 2, 3]" :key="n">{{ n }}</option></select></label>
+        <label>Reserve<SelectMenu v-model="draft.reserve" label="Reserve" :options="reserves"
+          @update:model-value="error = ''" /></label>
       </div>
       <p>Reserve means how many more clean reps you could do. These settings stay on this device.</p>
       <output v-if="typeof preview !== 'string'" class="estimate-result">Estimate · {{ formatWeight(preview.estimate.rounded) }}</output>
@@ -149,7 +152,7 @@ dl > div { min-height: 40px; padding: 6px 0; flex-wrap: wrap; }
 dl > div + div { border-top: 1px solid var(--border); }
 .suggestion-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .suggestion-fields label { display: grid; gap: 5px; align-content: end; min-width: 0; }
-.suggestion-fields input, .suggestion-fields select { font-size: 16px; }
+.suggestion-fields input, .suggestion-fields .select-field { font-size: 16px; }
 .max-date { grid-column: 1 / -1; }
 .edit-actions { flex-wrap: wrap; }
 </style>

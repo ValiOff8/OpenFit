@@ -3,6 +3,7 @@ import { computed, onActivated, ref, shallowReactive, useTemplateRef, watch } fr
 import EntryDate from './EntryDate.vue';
 import { catalogById, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { entryTime } from './format';
+import SelectMenu from './SelectMenu.vue';
 import SetFields from './SetFields.vue';
 import SetSuggestion from './SetSuggestion.vue';
 import WorkoutExercisePicker from './WorkoutExercisePicker.vue';
@@ -39,6 +40,9 @@ const finishDialog = useTemplateRef<HTMLDialogElement>('finishDialog');
 const editor = useTemplateRef<HTMLFormElement>('editor');
 const activeIndex = computed(() => Math.max(0, entries.value.findIndex(entry => entry.id === selected.value)));
 const active = computed(() => entries.value[activeIndex.value]);
+const exerciseOptions = computed(() => entries.value.map(entry => ({
+  value: entry.id, label: entry.name, detail: entry.targets[0]?.text,
+})));
 const activeTargets = computed(() => active.value?.targets.map(({ block, text }) =>
   [block && block.format !== 'sets' && blockTitle(block), text].filter(Boolean).join(' · ')
 ) ?? []);
@@ -220,12 +224,8 @@ defineExpose({ flush, workoutChanged, revealSet });
       <div class="workout-context">
         <div class="muted workout-name"><h1>{{ initial.name }}</h1> <span>Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span></div>
         <div class="workout-actions">
-          <label v-if="entries.length > 1" class="exercise-switch disclosure">Change
-            <select id="day-workout-exercise" :value="active.id" :disabled="busy" aria-label="Select exercise"
-              @change="selectExercise(($event.target as HTMLSelectElement).value)">
-              <option v-for="entry in entries" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
-            </select>
-          </label>
+          <SelectMenu v-if="entries.length > 1" id="day-workout-exercise" label="Select exercise" caption="Change"
+            numbered :options="exerciseOptions" :model-value="active.id" :disabled="busy" @update:model-value="selectExercise" />
           <button v-if="!atLimit" type="button" class="workout-add" aria-haspopup="dialog" :disabled="busy" @click="adding = true">
             <span aria-hidden="true">＋</span> Add exercise
           </button>

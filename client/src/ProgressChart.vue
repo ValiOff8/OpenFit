@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { exportChartPng } from './chartExport';
 import { dateTime, decimalNumber, displayLocale } from './format';
 import { millisecondsPerDay, type ChartSeries } from './progress';
+import SelectMenu from './SelectMenu.vue';
 import { theme } from './theme';
 
 const props = withDefaults(defineProps<{
@@ -23,6 +24,7 @@ const metric = computed(() => props.series[metricIndex.value]);
 const countUnit = computed(() => metric.value.unit === 'reps' || metric.value.unit === 'sets');
 const heading = computed(() => props.title ?? metric.value.title ?? metric.value.label);
 const periods = [30, 90, 0] as const;
+const periodOptions = periods.map(value => ({ value, label: periodLabel(value) }));
 const days = ref<(typeof periods)[number]>(0);
 const canvas = ref<HTMLCanvasElement>();
 const selection = ref<string>();
@@ -247,9 +249,8 @@ watch([model, selection, theme], draw, { flush: 'post' });
           {{ periodLabel(period) }}
         </button>
       </div>
-      <select v-if="count" v-model.number="days" class="range-select" aria-label="Date range" @change="selection = undefined">
-        <option v-for="period in periods" :key="period" :value="period">{{ periodLabel(period) }}</option>
-      </select>
+      <SelectMenu v-if="count" class="range-select" label="Date range" :model-value="days" :options="periodOptions"
+        @update:model-value="choosePeriod" />
     </div>
     <div v-if="count" class="chart-summary">
       <p v-if="!title && model" class="metric-value" aria-live="polite">{{ valueLabel((active ?? model.values.at(-1)!).value) }}</p>

@@ -229,7 +229,7 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .weight-heading { flex-wrap: wrap; grid-column: 1/-1; }
 .weight-heading .muted { font-size: 14px; }
 .progress-picker { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-.progress-picker select { flex: 1 1 220px; }
+.progress-picker .select-field { flex: 1 1 220px; }
 .progress-picker button { font-size: 14px; }
 .dashboard:not(:has(.editor)) { grid-template-columns: minmax(0, 1fr); }
 .sheet { width: min(100%, 450px); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 20px; }
@@ -319,9 +319,6 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .set-card .recorded { color: var(--recorded); }
 .day-exercise { display: grid; gap: 7px; min-width: 0; }
 .day-exercise h2 { font-size: clamp(23px, 4vw, 30px); line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
-.exercise-switch { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; color: var(--accent); }
-.exercise-switch select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.exercise-switch:focus-within { outline: 2px solid var(--focus); border-radius: 5px; }
 .current-set { min-width: 0; padding: 0; margin: 9px 0 0; border: 0; }
 .set-result.card { padding: 4px 14px 14px; }
 .result-heading { display: flex; align-items: center; min-height: 44px; justify-content: space-between; }

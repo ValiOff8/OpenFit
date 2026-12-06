@@ -1,8 +1,100 @@
 import { expect, test } from '@playwright/test';
-import { choosePlan, goToDays, showPlan } from './day-ui';
-import { goToTraining } from './training-ui';
+import { choosePlan, goToDays, showPlan, startDay } from './day-ui';
+import { addExercise, goToTraining, progress } from './training-ui';
 
 test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+test('day and workout menus show the current choice, wrap long names and keep the set draft', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-03-30T12:00:00'));
+  await page.goto('/');
+  await goToDays(page);
+  await choosePlan(page, 'bb-body-part');
+  const day = page.getByRole('combobox', { name: 'Select training day' });
+  const menu = page.getByRole('dialog');
+  await day.tap();
+  await expect(menu.getByRole('option', { selected: true })).toHaveText('Chest');
+  await page.screenshot({ path: info.outputPath('day-light.png'), animations: 'disabled' });
+  await menu.getByRole('option', { name: 'Back' }).tap();
+  await startDay(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await startDay(page);
+  const exercise = page.getByRole('combobox', { name: 'Select exercise' });
+  const weight = page.getByRole('group', { name: 'Set 1', exact: true }).getByLabel('Weight in kg');
+  await weight.fill('42,');
+  await exercise.tap();
+  const selected = menu.getByRole('option', { selected: true });
+  const last = menu.getByRole('option', { name: 'Bench-Supported Single-Arm Dumbbell Row' });
+  await expect(selected).toHaveAccessibleName('Overhand Lat Pulldown');
+  await expect(selected).toContainText('4 × 8–12 reps');
+  await expect(last).toBeInViewport();
+  await page.screenshot({ path: info.outputPath('exercise-dark.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await menu.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await last.tap();
+  await expect(page.getByRole('heading', { name: 'Bench-Supported Single-Arm Dumbbell Row' })).toBeVisible();
+  await exercise.press('Enter');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Escape');
+  await expect(exercise).toBeFocused();
+  await exercise.press('Space');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(weight).toHaveValue('42,');
+});
+
+test('long exercise menus scroll to the selection and reset the search on reopening', async ({ page }) => {
+  await page.goto('/');
+  await goToTraining(page);
+  for (let i = 1; i <= 9; i++) await addExercise(page, 'Row ' + i);
+  await page.setViewportSize({ width: 360, height: 480 });
+  const trigger = page.getByRole('combobox', { name: 'Select exercise' });
+  const menu = page.getByRole('dialog');
+  const search = menu.getByRole('searchbox');
+  await trigger.tap();
+  await expect(menu.getByRole('option', { selected: true })).toBeInViewport();
+  await search.fill('squat');
+  await expect(menu.getByRole('status')).toHaveText('No matches');
+  await search.fill('row 3');
+  await menu.getByRole('option').tap();
+  await expect(trigger.locator('option:checked')).toHaveText('Row 3');
+  await trigger.tap();
+  await expect(search).toBeEmpty();
+  await page.touchscreen.tap(10, 10);
+  await expect(menu).toBeHidden();
+});
+
+test('numeric choices work inside the weight dialog and in the mobile chart', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-03-30T12:00:00'));
+  await page.goto('/');
+  await goToDays(page);
+  await choosePlan(page, 'bb-upper-lower');
+  await startDay(page);
+  const set = page.getByRole('group', { name: 'Set 1', exact: true });
+  await set.getByRole('button', { name: /Add one-rep max/ }).tap();
+  const details = page.getByRole('dialog', { name: 'One-rep max and target' });
+  const reserve = details.getByRole('combobox', { name: 'Reserve' });
+  const menu = page.getByRole('dialog', { name: 'Reserve' });
+  await details.getByLabel('One-rep max').fill('80');
+  await reserve.press('Enter');
+  await expect(menu.getByRole('option', { name: '2 reps' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(reserve).toBeFocused();
+  await reserve.tap();
+  await menu.getByRole('option', { name: '0 reps' }).tap();
+  await expect(reserve).toHaveValue('0');
+  await expect(details.locator('output')).toBeVisible();
+  await details.getByRole('button', { name: 'Cancel' }).tap();
+  await set.getByLabel('Weight in kg').fill('40');
+  await set.getByLabel('Reps', { exact: true }).fill('8');
+  await progress(page);
+  const range = page.getByRole('combobox', { name: 'Date range' });
+  await range.tap();
+  await page.getByRole('dialog', { name: 'Date range' }).getByRole('option', { name: '30 days' }).tap();
+  await expect(range).toHaveValue('30');
+});
 
 test('previewing a plan leaves the current plan untouched until confirmed', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-03-30T12:00:00'));
