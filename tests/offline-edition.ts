@@ -480,7 +480,8 @@ test('a planned break allows training, logging and resuming without moving the s
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const date = page.getByLabel('Training date');
   const next = page.locator('.rest-context');
-  const count = (n: number) => page.getByRole('button', { name: new RegExp('Continue recorded workout · ' + n) });
+  const recorded = page.getByRole('region', { name: 'Workout history' });
+  const count = (n: number) => recorded.getByRole('button', { name: new RegExp(n + ' sets? View sets') });
   await home(page);
   await expect(next).toContainText('Rest day');
   await expect(next).toContainText('Tomorrow');
@@ -503,6 +504,7 @@ test('a planned break allows training, logging and resuming without moving the s
   await expect(picker.locator('option:checked')).toHaveText(names[1]);
   await finishDay(page);
   await count(2).click();
+  await button('Add or edit sets').click();
   await picker.selectOption({ label: names[0] });
   await expect(button('Edit set 1')).toBeVisible();
   await page.locator('.day-workout').getByLabel('Weight in kg').fill('21');
@@ -515,7 +517,8 @@ test('a planned break allows training, logging and resuming without moving the s
   await button('Ring Row').click();
   await enterSets(page, 'Ring Row', [['0', '12']]);
   await finishDay(page);
-  await expect(count(4)).toBeVisible();
+  await expect(count(3)).toBeVisible();
+  await expect(count(1)).toBeVisible();
   await expect(next).toContainText('Tomorrow');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('rest-trained.png'), fullPage: true });
@@ -524,7 +527,7 @@ test('a planned break allows training, logging and resuming without moving the s
   await home(page);
   await expect(next).toContainText('Mon');
   await expect(next).not.toContainText('Tomorrow');
-  await expect(page.getByRole('button', { name: /Continue recorded/ })).toHaveCount(0);
+  await expect(recorded).toHaveCount(0);
   await goToDays(page);
   await date.fill('2026-03-22');
   await home(page);
@@ -535,7 +538,8 @@ test('a planned break allows training, logging and resuming without moving the s
   await goToDays(page);
   await date.fill('2026-03-25');
   await home(page);
-  await expect(count(4)).toBeVisible();
+  await expect(count(3)).toBeVisible();
+  await expect(count(1)).toBeVisible();
 });
 
 test('offline bundle records and reopens entries without an API', async ({ context, page, baseURL }) => {

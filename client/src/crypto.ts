@@ -64,12 +64,25 @@ const trainingLabel = (accountId: string, id: string) => 'openfit-v1:training:' 
 
 export async function sealTraining(key: CryptoKey, accountId: string, id: string, record: TrainingRecord) {
   if (!isTrainingRecord(record)) throw new Error('Invalid workout entry.');
-  return seal(key, utf8.encode(JSON.stringify(record)), trainingLabel(accountId, id));
+  // One flag per set keeps 30 warm-ups and a full workout name within the
+  // existing encrypted entry size limit. Old readers still see grams and reps.
+  const payload = record.kind === 'session' && record.sets.some(set => set.warmup)
+    ? { ...record, sets: record.sets.map(({ grams, reps }) => ({ grams, reps })),
+      warmups: record.sets.map(set => set.warmup ? '1' : '0').join('') }
+    : record;
+  return seal(key, utf8.encode(JSON.stringify(payload)), trainingLabel(accountId, id));
 }
 
 export async function openTraining(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingRecord> {
   const value: unknown = JSON.parse(decode.decode(await open(key, cipher, trainingLabel(accountId, id))));
   if (!isTrainingRecord(value)) throw new Error('Invalid encrypted workout entry.');
+  if (value.kind === 'session' && 'warmups' in value) {
+    const { warmups, ...entry } = value;
+    if (typeof warmups !== 'string' || warmups.length !== entry.sets.length || /[^01]/.test(warmups))
+      throw new Error('Invalid encrypted set types.');
+    entry.sets.forEach((set, i) => { if (warmups[i] === '1') set.warmup = true; });
+    return entry;
+  }
   return value;
 }
 

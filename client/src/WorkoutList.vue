@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import WeightDetails from './WeightDetails.vue';
 import { catalogById } from './exerciseCatalog';
-import type { TrainingRecord } from './training';
+import { describeSets, type countSets, type TrainingRecord } from './training';
 import type { DayExercise } from './trainingPlans';
 import { formatWeight } from './units';
 import type { ViewRow } from './vault';
@@ -15,7 +15,7 @@ const props = defineProps<{
   profiles?: Record<string, WeightProfile>;
   saveProfile: SaveWeightProfile;
   busy: boolean;
-  counts?: number[];
+  counts?: ReturnType<typeof countSets>[];
 }>();
 const emit = defineEmits<{ select: [id: string] }>();
 const rows = computed(() => props.exercises.map(exercise => ({
@@ -34,7 +34,9 @@ const detail = computed(() => rows.value.find(row => row.exercise.id === selecte
           @click="!counts && weights ? selected = exercise.id : emit('select', exercise.id)">
           <span>{{ exercise.name }}
             <small v-if="exercise.targets.length">{{ exercise.targets[0].text }}</small>
-            <small v-if="counts?.[i]" class="recorded">✓ {{ counts[i] }} {{ counts[i] === 1 ? 'set' : 'sets' }}</small>
+            <small v-if="counts && (counts[i].working || counts[i].warmups)" :class="{ recorded: counts[i].working }">
+              {{ counts[i].working ? '✓ ' : '' }}{{ describeSets(counts[i]) }}
+            </small>
           </span>
           <span>
             <template v-if="weights?.match">{{ formatWeight(weights.match.set.grams) }}<small>Last match</small></template>

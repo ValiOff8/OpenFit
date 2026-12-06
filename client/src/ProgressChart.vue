@@ -70,6 +70,12 @@ const model = computed(() => {
 
 const active = computed(() => model.value?.values.find(point => point.id === selection.value));
 const count = computed(() => model.value?.values.length ?? 0);
+const warmupLabel = computed(() => {
+  const range = days.value && model.value;
+  const total = metric.value.warmups?.reduce((sum, item) =>
+    !range || item.time >= range.from && item.time <= range.to ? sum + item.count : sum, 0);
+  return total ? total + (total === 1 ? ' warm-up' : ' warm-ups') + ' excluded' : '';
+});
 const countLabel = computed(() => count.value + ' ' + (count.value === 1 ? props.singular : props.plural));
 const hasPending = computed(() => model.value?.values.some(point => point.pending));
 const totals = computed(() => {
@@ -239,6 +245,7 @@ async function exportPng() {
       props.dailyTotals ? 'Total ' + valueLabel(totals.value[metricIndex.value]) : '',
       active.value ? valueLabel(active.value.value) + ' · ' + (props.dailyTotals ? day : dateTime).format(active.value.time) : countLabel.value,
       change.value === undefined ? '' : changeLabel.value + ' ' + valueLabel(change.value, true),
+      warmupLabel.value,
       hasPending.value ? '○ Not synced yet' : '',
     ].filter(Boolean).join('   ·   ');
     await exportChartPng({
@@ -301,9 +308,10 @@ watch([model, selection, theme], draw, { flush: 'post' });
     </div>
     <p v-if="count && exportFailed" class="notice error" role="alert">Could not export the chart. Please try again.</p>
     <div v-if="!count" class="chart-empty muted">
-      <p>{{ emptyMessage }}</p>
+      <p>{{ warmupLabel ? 'Log a working set to see your progress.' : emptyMessage }}</p>
       <slot name="empty-action" />
     </div>
+    <p v-if="warmupLabel" class="chart-description muted">Working sets only · {{ warmupLabel }}</p>
     <p v-if="count && metric.description" class="chart-description muted">{{ metric.description }}</p>
     <figure v-show="count" class="chart-figure">
       <canvas ref="canvas" class="chart-canvas" tabindex="0"

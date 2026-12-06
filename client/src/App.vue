@@ -22,6 +22,7 @@ import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import { dayExercise, localToday, type PlanPreferences } from './trainingPlans';
 import DayWorkout from './DayWorkout.vue';
 import DayHistory from './DayHistory.vue';
+import WorkoutHistory from './WorkoutHistory.vue';
 import { exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import type { WeightProfile } from './weightSuggestion';
 import { beginWorkout, type WorkoutAddition, type WorkoutDraft } from './workout';
@@ -62,7 +63,6 @@ const category = computed(() => section.value === 'exercises' ? 'plans'
 const exercise = ref('');
 const ready = ref(false);
 const workout = ref<WorkoutDraft>();
-const justFinished = ref('');
 const workoutPanel = useTemplateRef<InstanceType<typeof DayWorkout>>('workoutPanel');
 const daysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('daysPanel');
 const trainingPanel = useTemplateRef<InstanceType<typeof TrainingPanel>>('trainingPanel');
@@ -391,7 +391,6 @@ async function lock() {
   section.value = 'home';
   ready.value = false;
   exercise.value = '';
-  justFinished.value = '';
   workout.value = undefined;
   accountName.value = '';
   phase.value = 'waiting';
@@ -491,7 +490,6 @@ function startWorkout(draft: WorkoutDraft) {
   return action(async () => {
     await vault.value!.saveWorkout([], draft);
     workout.value = draft;
-    justFinished.value = '';
     await selectSection('workout');
     exercise.value = draft.selected;
   });
@@ -503,19 +501,17 @@ function startExercise(item: ExerciseChoice) {
 
 function finishWorkout() {
   return action(async () => {
-    await vault.value!.finishWorkout();
-    const completed = workout.value!.entries.find(entry =>
-      trainingRows.value.some(row => row.id === entry.workoutId && row.local));
-    if (completed) justFinished.value = completed.id;
+    const measuredAt = await vault.value!.finishWorkout();
     workout.value = undefined;
     // A completed workout must never be reopened by Back.
     previousPages.value = previousPages.value.filter(page => page.section !== 'workout');
     if (previousPages.value.at(-1)?.section === 'home') previousPages.value.pop();
     section.value = 'home';
     await nextTick();
-    daysPanel.value?.closePicker();
+    daysPanel.value?.afterWorkout(measuredAt);
     window.scrollTo(0, 0);
-  });
+    await refresh();
+  }, true);
 }
 
 function saveWeightProfile(id: string, profile?: WeightProfile) {
@@ -735,6 +731,7 @@ onUnmounted(() => {
             <button type="button" class="quiet" @click="selectSection('home')">{{ workout ? 'Return to workout' : 'Go to training' }} ›</button>
           </template>
         </ProgressChart>
+        <WorkoutHistory v-if="section === 'overall'" :rows="trainingRows" :active="workout" :busy="busy" @edit="startWorkout" />
         <KeepAlive>
           <TrainingPanel v-if="section === 'exercises' || section === 'progress'" ref="trainingPanel" v-model:exercise="exercise"
             :progress="section === 'progress'" :running="!!workout" :rows="trainingRows" :busy="busy"
@@ -746,12 +743,6 @@ onUnmounted(() => {
             :days="dayRows" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences" :save-profile="saveWeightProfile"
             :save-plan-preferences="savePlanPreferences" :save-day="saveDay" :save-exercise="saveTraining" :use-server="useDayServer"
             @exercises="selectSection('exercises')" @home="selectSection('home')" @plans="selectSection('plans')" @start="startWorkout">
-            <template #completed>
-              <div v-if="justFinished" class="home-heading workout-complete">
-                <strong role="status">✓ Workout complete</strong>
-                <button type="button" class="quiet" @click="exercise = justFinished; selectSection('progress')">View sets ›</button>
-              </div>
-            </template>
             <template #weight>
               <button type="button" class="quiet quick-weight" @click="openWeight">＋ Log body weight<template
                 v-if="latest && toDateInput(latest.measuredAt).startsWith(localToday())"> · {{ formatWeight(latest.grams) }}</template></button>

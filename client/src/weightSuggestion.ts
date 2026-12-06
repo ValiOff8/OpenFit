@@ -73,7 +73,7 @@ export function lastMatchingSet(rows: ViewRow<TrainingRecord>[], exerciseId: str
     if (!(time <= before) || (match && time <= match.time)) continue;
     for (let i = local.sets.length - 1; i >= 0; i--) {
       const set = local.sets[i];
-      if (set.grams > 0 && (!range || set.reps >= range[0] && set.reps <= range[1])) {
+      if (!set.warmup && set.grams > 0 && (!range || set.reps >= range[0] && set.reps <= range[1])) {
         match = { set, time };
         break;
       }

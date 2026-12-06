@@ -10,6 +10,7 @@ import PlanTargets from './PlanTargets.vue';
 import SelectMenu from './SelectMenu.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import WorkoutList from './WorkoutList.vue';
+import WorkoutHistory from './WorkoutHistory.vue';
 import type { SaveWeightProfile } from './weightSuggestion';
 import { availableExercises, exerciseOptionLabel } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
@@ -106,11 +107,6 @@ const preview = computed(() => {
   return { date, tomorrow: date === tomorrow.toISOString().slice(0, 10),
     name: day.name, template, exercises: exercisesFor(day, template) };
 });
-const recorded = computed(() => !isRest.value ? [] : props.training.flatMap(({ id, local, stamp }) =>
-  local?.kind === 'session' && toDateInput(local.measuredAt).slice(0, 10) === date.value
-    ? [{ id, entry: local, stamp }] : []
-).sort((a, b) => b.entry.measuredAt.localeCompare(a.entry.measuredAt)));
-const setCount = computed(() => recorded.value.reduce((total, row) => total + row.entry.sets.length, 0));
 const overview = computed(() => currentDay.value
   ? { name: currentDay.value.name, exercises: members.value, template: targetSession.value }
   : preview.value);
@@ -166,7 +162,14 @@ const backAction = computed(() => {
     if (returnDate.value || (isRest.value && dayOverride.value)) return backToToday;
   }
 });
-defineExpose({ backAction, closePicker });
+function afterWorkout(measuredAt?: string) {
+  closePicker();
+  if (measuredAt) {
+    if (isRest.value) resetSelection();
+    date.value = toDateInput(measuredAt).slice(0, 10);
+  }
+}
+defineExpose({ backAction, afterWorkout });
 function startWorkout(id?: string) {
   if (!members.value.length) return;
   const draft = beginWorkout(currentDay.value!.name, members.value, date.value);
@@ -176,17 +179,6 @@ function startWorkout(id?: string) {
 }
 function logExercise(id: string) {
   emit('start', beginWorkout('Free workout', [dayExercise(byId.value.get(id)!)], date.value));
-}
-function continueWorkout() {
-  const available = recorded.value.filter(row => byId.value.has(row.entry.exerciseId));
-  const latest = available[0];
-  if (!latest) { restPicker.value = 'exercise'; return; }
-  // Legacy rest-day entries have a shared timestamp but no stored cursor.
-  const group = available.filter(row => row.entry.measuredAt === latest.entry.measuredAt);
-  const unique = new Set(group.map(row => row.entry.exerciseId));
-  const resume = unique.size === group.length ? group : [latest];
-  emit('start', beginWorkout('Recorded workout',
-    resume.map(row => dayExercise(byId.value.get(row.entry.exerciseId)!)), date.value, resume));
 }
 function visitNext(next: string) {
   const origin = date.value;
@@ -322,11 +314,10 @@ async function remove() {
       </div>
     </template>
     <template v-else>
-      <slot name="completed" />
+      <WorkoutHistory v-if="!running && date" :key="date" :rows="training" :day="date" :busy="busy" @edit="emit('start', $event)" />
       <div v-if="preview" class="rest-context">
         <h2>{{ isRest ? 'Rest day' : 'Before plan start' }}</h2>
         <p class="muted">Next workout · {{ preview.tomorrow ? 'Tomorrow' : shortDate.format(new Date(preview.date)) }}</p>
-        <button v-if="setCount && !running" type="button" :disabled="busy" @click="continueWorkout">Continue recorded workout · {{ setCount }} sets</button>
       </div>
       <section v-if="overview" class="card workout-preview">
         <div class="workout-hero">
@@ -348,7 +339,7 @@ async function remove() {
           <button v-if="preview && expanded" class="quiet" type="button" @click="visitNext(preview.date)">Go to {{ shortDate.format(new Date(preview.date)) }} ›</button>
         </div>
       </section>
-      <button v-if="currentDay && !running" class="start-workout" type="button" :disabled="busy || !members.length" @click="startWorkout()">▷ Start workout</button>
+      <button v-if="currentDay && !running" class="start-workout" type="button" :disabled="busy || !members.length" @click="startWorkout()">▷ Start workout<template v-if="date && date !== today"> · {{ shortDate.format(new Date(date)) }}</template></button>
       <div v-if="!overview && !running" class="card first-training">
         <h2>Start training</h2>
         <p class="muted">Pick an exercise to log your first set.</p>

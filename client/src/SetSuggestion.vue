@@ -62,7 +62,7 @@ function choose(choice: Choice) {
 </script>
 
 <template>
-  <div v-if="choices.length || weights.canEstimate && (first || weights.profile)" class="set-suggestion" @keydown.enter.stop>
+  <div v-if="choices.length || !set.warmup && weights.canEstimate && (first || weights.profile)" class="set-suggestion" @keydown.enter.stop>
     <template v-if="choices.length">
       <strong v-if="first">Choose a starting weight</strong>
       <div class="weight-choices">
@@ -77,7 +77,7 @@ function choose(choice: Choice) {
         </button>
       </div>
     </template>
-    <button v-if="weights.profile && weights.canEstimate" type="button" class="quiet weight-info"
+    <button v-if="!set.warmup && weights.profile && weights.canEstimate" type="button" class="quiet weight-info"
       aria-haspopup="dialog" @click="details = 'view'">
       <span>{{ estimate ? '1RM · ' + formatWeight(weights.profile.maxGrams) : 'Estimate unavailable' }}</span>
       Calculation ›

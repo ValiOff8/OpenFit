@@ -16,6 +16,7 @@ export interface ChartSeries {
   description?: string;
   unit: 'kg' | 'lb' | 'reps' | 'sets';
   points: ChartPoint[];
+  warmups?: { time: number; count: number }[];
 }
 
 type WeightSample = Omit<ChartPoint, 'value'> & { grams: number };
@@ -32,18 +33,24 @@ interface TrainingSample extends Omit<ChartPoint, 'value'> {
 export function trainingSeries(rows: readonly ViewRow<TrainingRecord>[], groupBy: 'session' | 'day'): ChartSeries[] {
   const daily = groupBy === 'day';
   const samples = new Map<string, TrainingSample>();
+  const warmups: NonNullable<ChartSeries['warmups']> = [];
   for (const row of rows) {
     const session = row.local;
     if (session?.kind !== 'session') continue;
     const id = daily ? toDateInput(session.measuredAt).slice(0, 10) : row.id;
+    const measuredAt = daily ? new Date(id + 'T00:00:00').toISOString() : session.measuredAt;
+    const working = session.sets.filter(set => !set.warmup);
+    const count = session.sets.length - working.length;
+    if (count) warmups.push({ time: Date.parse(measuredAt), count });
+    if (!working.length) continue;
     let sample = samples.get(id);
     if (!sample) {
-      sample = { id, measuredAt: daily ? new Date(id + 'T00:00:00').toISOString() : session.measuredAt,
+      sample = { id, measuredAt,
         pending: false, volumeGrams: 0, heaviestGrams: 0, reps: 0, sets: 0 };
       samples.set(id, sample);
     }
     sample.pending ||= row.pending || row.conflict;
-    for (const set of session.sets) {
+    for (const set of working) {
       sample.volumeGrams += set.grams * set.reps;
       sample.heaviestGrams = Math.max(sample.heaviestGrams, set.grams);
       sample.reps += set.reps;
@@ -57,12 +64,13 @@ export function trainingSeries(rows: readonly ViewRow<TrainingRecord>[], groupBy
   const series: ChartSeries[] = [
     { label: 'Volume', title: daily ? 'Daily volume' : 'Training volume', unit: weightUnit.value,
       points: points(sample => toDisplayWeight(sample.volumeGrams / 1000)),
-      description: 'Weight × reps, added up across all sets.' },
+      description: 'Weight × reps, added up across working sets.' },
     { label: 'Reps', title: daily ? 'Daily reps' : 'Total reps', unit: 'reps', points: points(sample => sample.reps) },
     { label: 'Sets', title: daily ? 'Daily sets' : 'Total sets', unit: 'sets', points: points(sample => sample.sets) },
   ];
   if (!daily) series.unshift({ label: 'Heaviest set', unit: weightUnit.value,
     points: points(sample => toDisplayWeight(sample.heaviestGrams / 1000)) });
+  if (warmups.length) series.forEach(item => item.warmups = warmups);
   return series;
 }
 

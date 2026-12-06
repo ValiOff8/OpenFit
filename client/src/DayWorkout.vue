@@ -2,13 +2,13 @@
 import { computed, onActivated, ref, shallowReactive, useTemplateRef, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
 import { catalogById, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
-import { entryTime } from './format';
+import { dateTime, entryTime } from './format';
 import SelectMenu from './SelectMenu.vue';
 import SetFields from './SetFields.vue';
 import SetSuggestion from './SetSuggestion.vue';
 import WorkoutExercisePicker from './WorkoutExercisePicker.vue';
 import WorkoutList from './WorkoutList.vue';
-import { maxDayExercises, maxSetGrams, parseSets, type TrainingDay, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
+import { countSets, maxDayExercises, maxSetGrams, parseSets, type TrainingDay, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
 import { blockTitle, dayExercise, planCatalog } from './trainingPlans';
 import { parseWeightGrams, weightInput, weightUnit } from './units';
 import { type ViewRow, WorkoutChangedError } from './vault';
@@ -64,6 +64,7 @@ const saving = ref(false);
 const finishing = ref(false);
 const busy = computed(() => props.busy || finishing.value);
 const lastSaved = shallowReactive(new Map<string, SavedWorkout>());
+const counts = computed(() => entries.value.map(item => countSets(lastSaved.get(item.workoutId)?.entry?.sets ?? [])));
 const drafts = computed(() => entries.value.map(({ id, workoutId, name, sets }) => ({
   id, workoutId, name,
   sets: sets.filter(set => set.weight || set.reps || lastSaved.get(workoutId)?.sets.has(set.id))
@@ -144,7 +145,8 @@ async function persist() {
       const value = set.value ?? previous?.sets.get(set.id);
       if (value) valid.set(set.id, value);
     }
-    const entry: TrainingEntry | null = valid.size ? { kind: 'session', exerciseId: id, measuredAt, sets: [...valid.values()] } : null;
+    const entry: TrainingEntry | null = valid.size ? { kind: 'session', exerciseId: id, measuredAt,
+      sets: [...valid.values()], workout: previous?.entry?.workout } : null;
     if (!entry && !previous) continue;
     const stamp = previous?.stamp ?? null;
     snapshot.set(workoutId, { entry, stamp, sets: valid });
@@ -218,7 +220,7 @@ defineExpose({ flush, workoutChanged, revealSet });
     <button type="button" class="quiet" :disabled="busy" @click="finishDialog?.showModal()">Finish</button>
   </div>
   <div class="exercise-meter" aria-hidden="true">
-    <span v-for="item in entries" :key="item.id" :class="{ here: item.id === active.id, recorded: lastSaved.get(item.workoutId)?.entry }"></span>
+    <span v-for="(item, index) in entries" :key="item.id" :class="{ here: item.id === active.id, recorded: counts[index].working }"></span>
   </div>
   <form ref="editor" class="day-workout" @submit.prevent="flush">
     <p v-if="atLimit" class="muted">This workout has reached the limit of {{ maxDayExercises }} exercises.</p>
@@ -226,6 +228,7 @@ defineExpose({ flush, workoutChanged, revealSet });
       <div class="muted workout-name">
         <h1 v-if="!overview">{{ initial.name }}</h1>
         <span>Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span>
+        <time v-if="Number.isFinite(workoutTime.valueOf())" :datetime="workoutTime.toISOString()">{{ dateTime.format(workoutTime) }}</time>
       </div>
       <SelectMenu id="day-workout-exercise" label="Select exercise" :caption="atLimit ? 'Change' : 'Change or add'"
         numbered :options="exerciseOptions" :model-value="active.id" :disabled="busy"
@@ -239,7 +242,7 @@ defineExpose({ flush, workoutChanged, revealSet });
     </div>
     <template v-if="overview">
       <WorkoutList class="card" :exercises="entries" :history="history" :time="workoutTime" :profiles="profiles"
-        :counts="entries.map(item => lastSaved.get(item.workoutId)?.sets.size ?? 0)"
+        :counts="counts"
         :save-profile="saveProfile" :busy="busy" @select="selectExercise" />
       <button type="button" @click="selectExercise(selected)">Continue workout</button>
     </template>
@@ -250,13 +253,13 @@ defineExpose({ flush, workoutChanged, revealSet });
       <SetFields v-model:cursor="active.cursor" :key="active.workoutId" v-model="active.sets" :busy="busy" :saved="lastSaved.get(active.workoutId)?.sets ?? noSavedSets"
         :planned="planned" :saving="saving" :failed="!!error">
         <template #suggestion="{ draft, number, previous, focusReps }">
-          <SetSuggestion v-if="weights" :key="draft.id" :set="draft" :first="number === 1" :previous="previous"
+          <SetSuggestion v-if="weights" :key="draft.id" :set="draft" :first="!draft.warmup && number === 1" :previous="previous"
             :weights="weights" :save-profile="saveProfile" @applied="focusReps" />
         </template>
       </SetFields>
       <div v-if="entries.length > 1" class="exercise-steps">
         <button type="button" class="quiet" aria-label="Previous exercise" :disabled="busy || activeIndex === 0" @click="moveExercise(-1)">‹ Previous</button>
-        <button type="button" :class="{ quiet: !planned || (lastSaved.get(active.workoutId)?.sets.size ?? 0) < planned }"
+        <button type="button" :class="{ quiet: !planned || counts[activeIndex].working < planned }"
           aria-label="Next exercise" :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">Next exercise ›</button>
       </div>
     </section>
@@ -276,6 +279,7 @@ defineExpose({ flush, workoutChanged, revealSet });
     :busy="busy" :linked="!!initial.source" :day="sourceDay" :add="addExercise" @close="adding = false" />
   <dialog ref="finishDialog" class="sheet" aria-labelledby="finish-title">
     <h2 id="finish-title">Finish workout?</h2>
+    <p v-if="Number.isFinite(workoutTime.valueOf())">{{ initial.name }} · {{ dateTime.format(workoutTime) }}</p>
     <p>Saved sets stay in Progress.</p>
     <p v-if="workoutChanged">This workout changed elsewhere. Finishing discards your unsaved changes.</p>
     <p v-else-if="unfinished">Unfinished inputs will be discarded.</p>

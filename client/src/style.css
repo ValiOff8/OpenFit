@@ -213,7 +213,6 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .exercise-toolbar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; }
 .home-heading, .weight-heading, .workout-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .home-heading button, .workout-title button { font-size: 14px; }
-.workout-complete { color: var(--recorded); font-size: 14px; }
 .home-heading h2, .weight-heading h2, .training-home h2 { margin: 0; }
 .training-home { display: flex; flex-direction: column; gap: 14px; padding-top: 12px; min-height: min(640px, calc(100dvh - 165px - env(safe-area-inset-bottom))); }
 .day-sync + .training-home { min-height: min(640px, calc(100dvh - 250px - env(safe-area-inset-bottom))); }
@@ -289,10 +288,11 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .exercise-conflict { margin-top: 12px; background: var(--conflict-bg); border-radius: 9px; padding: 10px 12px; overflow-wrap: anywhere; }
 .training-error { margin-bottom: 16px; }
 .compact-set-list { display: block; max-block-size: min(17rem, 40vh); overflow-y: auto; scroll-padding-block-start: 2rem; padding-inline: 5px; margin-inline: -5px; }
-.compact-set-heading, .set-fields { display: grid; grid-template-columns: 2rem repeat(2, minmax(0, 1fr)) 44px; column-gap: 8px; align-items: center; }
+.compact-set-heading, .set-fields { display: grid; grid-template-columns: 58px minmax(0, 1.2fr) minmax(0, 1fr) 44px; column-gap: 5px; align-items: center; }
 .compact-set-heading { position: sticky; inset-block-start: 0; padding-block: 6px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 650; z-index: 1; }
 .compact-set-heading > :first-child, .set-number { text-align: center; }
-.set-number { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.set-number { display: flex; align-items: center; justify-content: space-around; min-height: 44px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.set-number input { width: 19px; height: 19px; min-height: 0; margin: 0; accent-color: var(--accent); }
 .training-set { position: relative; border: 0; border-top: 1px solid var(--border); padding: 5px 0; margin: 0; min-width: 0; }
 .set-fields > button { justify-self: stretch; font-size: 20px; padding-block: 0; }
 .training-history-entry { border-top: 1px solid var(--border); padding: 13px 0; }
@@ -300,7 +300,7 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .training-entry-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; }
 .training-entry-header h3 { margin: 0 0 4px; font-size: 16px; }
 .set-history { list-style: none; padding: 0; margin: 8px 0 0; max-width: 460px; }
-.set-history li { display: grid; grid-template-columns: minmax(46px, .7fr) minmax(60px, 1fr) minmax(0, 1.4fr); gap: 8px; padding: 7px 0; font-size: 14px; }
+.set-history li { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(60px, 1fr) minmax(0, 1fr); gap: 8px; padding: 7px 0; font-size: 14px; }
 .set-history li + li { border-top: 1px solid var(--border); }
 .server-training { margin-top: 10px; max-width: 490px; padding: 9px 12px; border-radius: 9px; background: var(--conflict-bg); }
 
@@ -316,6 +316,7 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .workout-name { display: flex; flex: 1 1 min-content; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; overflow-wrap: anywhere; }
 .workout-name h1 { font: inherit; font-weight: 650; letter-spacing: normal; }
 .workout-name span { white-space: nowrap; }
+.workout-name time { flex-basis: 100%; }
 .workout-add { width: 100%; min-height: 50px; border-radius: 14px; background: var(--catalog-blue); color: white; }
 .workout-add:hover:not(:disabled) { filter: brightness(1.08); }
 .exercise-meter { display: flex; gap: min(4px, .45%); margin: 4px 0 8px; }
@@ -331,9 +332,13 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .day-exercise h2 { font-size: clamp(23px, 4vw, 30px); line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
 .current-set { min-width: 0; padding: 0; margin: 9px 0 0; border: 0; }
 .set-result.card { padding: 4px 14px 14px; }
-.result-heading { display: flex; align-items: center; min-height: 44px; justify-content: space-between; }
-.result-heading strong { font-size: 17px; }
+.result-heading { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; gap: 0 4px; }
+.result-heading strong { font-size: clamp(15px, 4.7vw, 17px); }
 .result-heading button { padding-inline: 5px; font-size: 14px; }
+.result-heading .danger { margin-left: auto; }
+.warmup-toggle { display: inline-flex; align-items: center; gap: 5px; }
+.warmup-toggle span { display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid currentColor; border-radius: 5px; line-height: 1; }
+.warmup-toggle[aria-pressed="true"] span { background: var(--button-bg); color: var(--button-text); }
 .current-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .current-inputs .set-input { display: grid; gap: 6px; color: var(--muted); }
 .current-inputs input { text-align: center; min-height: 50px; font-size: 20px; font-weight: 650; }
@@ -342,7 +347,7 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .set-input { min-width: 0; }
 .exercise-steps, .workout-option-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .logged-sets { list-style: none; margin: 0; padding: 0; max-height: min(17rem, 40vh); overflow-y: auto; }
-.logged-sets li { display: grid; grid-template-columns: minmax(48px, .7fr) minmax(0, 2fr) auto; align-items: center; gap: 8px; min-height: 45px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.logged-sets li { display: grid; grid-template-columns: minmax(87px, .9fr) minmax(0, 2fr) auto; align-items: center; gap: 8px; min-height: 45px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .logged-sets li > span { color: var(--muted); }
 .exercise-steps { justify-content: space-between; font-size: 14px; }
 .workout-options { border-top: 1px solid var(--border); }

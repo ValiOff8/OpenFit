@@ -218,9 +218,28 @@ export class Vault {
 
   finishWorkout() {
     return this.serial(async () => {
+      const draft = await this.activeWorkout();
+      if (!draft) return;
       const next = { ...this.state };
+      const rows = next.trainingRows = structuredClone(next.trainingRows ?? {});
+      const id = draft.completedId ?? crypto.randomUUID();
+      let measuredAt: string | undefined;
+      for (const [position, { workoutId }] of draft.entries.entries()) {
+        const saved = draft.saved[workoutId];
+        const current = rows[workoutId];
+        // Finish never replaces a newer edit, deletion or pending conflict.
+        if (!saved?.entry || !current || current.conflict || revision(current) !== saved.stamp) continue;
+        measuredAt = saved.entry.measuredAt;
+        const workout = { id, name: draft.name, position };
+        const previous = saved.entry.workout;
+        if (previous?.id === id && previous.position === position && previous.name === workout.name) continue;
+        const cipher = await sealTraining(this.key, this.accountId, workoutId, { ...saved.entry, workout });
+        this.setCipher(rows, workoutId, cipher);
+      }
+      // Completion and removal of the active cursor are one durable write.
       delete next.workoutCipher;
       await this.commit(next);
+      return measuredAt;
     });
   }
 

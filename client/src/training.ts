@@ -9,6 +9,14 @@ export interface Exercise {
 export interface TrainingSet {
   grams: number;
   reps: number;
+  warmup?: true;
+}
+
+// Written on Finish. Older entries have no durable workout identity.
+export interface CompletedWorkout {
+  id: string;
+  name: string;
+  position: number;
 }
 
 export interface TrainingEntry {
@@ -16,6 +24,7 @@ export interface TrainingEntry {
   exerciseId: string;
   measuredAt: string;
   sets: TrainingSet[];
+  workout?: CompletedWorkout;
 }
 
 export interface WorkoutChange {
@@ -48,11 +57,30 @@ export interface TrainingDay {
   template?: { planId: string; sessionId: string };
 }
 
-export interface SetDraft { id: string; weight: string; weightSystem: UnitSystem; reps: string }
+export interface SetDraft { id: string; weight: string; weightSystem: UnitSystem; reps: string; warmup?: boolean }
 export const blankSet = (): SetDraft => ({ id: crypto.randomUUID(), weight: '', weightSystem: 'metric', reps: '' });
 
 export function editSet(set: TrainingSet): SetDraft {
-  return { ...blankSet(), weight: weightInput(set.grams, 'metric'), reps: String(set.reps) };
+  return { ...blankSet(), weight: weightInput(set.grams, 'metric'), reps: String(set.reps), warmup: set.warmup };
+}
+
+export function countSets(sets: readonly TrainingSet[]) {
+  const warmups = sets.filter(set => set.warmup).length;
+  return { working: sets.length - warmups, warmups };
+}
+
+export function numberedSets<T extends { warmup?: boolean }>(sets: readonly T[]) {
+  let working = 0;
+  let warmups = 0;
+  return sets.map(set => {
+    const ordinal = set.warmup ? ++warmups : ++working;
+    return { set, ordinal, label: (set.warmup ? 'Warm-up ' : 'Set ') + ordinal };
+  });
+}
+
+export function describeSets({ working, warmups }: ReturnType<typeof countSets>) {
+  const work = working + (warmups ? ' working' : '') + (working === 1 ? ' set' : ' sets');
+  return warmups ? work + ' · ' + warmups + (warmups === 1 ? ' warm-up' : ' warm-ups') : work;
 }
 
 export const maxSets = 30;
@@ -64,14 +92,16 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isSet(set: unknown): set is TrainingSet {
   if (!set || typeof set !== 'object') return false;
-  const { grams, reps } = set as TrainingSet;
+  const { grams, reps, warmup } = set as TrainingSet;
   return Number.isInteger(grams) && grams >= 0 && grams <= maxSetGrams &&
-    Number.isInteger(reps) && reps >= 1 && reps <= maxReps;
+    Number.isInteger(reps) && reps >= 1 && reps <= maxReps &&
+    (warmup === undefined || warmup === true);
 }
 
 export function parseSets(drafts: SetDraft[]): TrainingSet[] | null {
   const sets = drafts.map(set => ({
     grams: parseWeightGrams(set.weight, set.weightSystem), reps: /^\d{1,4}$/.test(set.reps) ? Number(set.reps) : NaN,
+    ...(set.warmup ? { warmup: true as const } : {}),
   }));
   return sets.length && sets.length <= maxSets && sets.every(isSet) ? sets : null;
 }
@@ -110,6 +140,10 @@ export function isTrainingRecord(value: unknown): value is TrainingRecord {
       (record.muscleGroup === undefined || typeof record.muscleGroup === 'string' && record.muscleGroup.length <= maxExerciseName);
   }
   return record.kind === 'session' && typeof record.exerciseId === 'string' && uuid.test(record.exerciseId) &&
+    (record.workout === undefined || !!record.workout && typeof record.workout.id === 'string' &&
+      uuid.test(record.workout.id) && typeof record.workout.name === 'string' &&
+      record.workout.name.length > 0 && record.workout.name.length <= maxExerciseName &&
+      Number.isInteger(record.workout.position) && record.workout.position >= 0 && record.workout.position < maxDayExercises) &&
     typeof record.measuredAt === 'string' && Number.isFinite(Date.parse(record.measuredAt)) &&
     Array.isArray(record.sets) && record.sets.length > 0 && record.sets.length <= maxSets &&
     record.sets.every(isSet);

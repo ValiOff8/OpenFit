@@ -166,8 +166,12 @@ async function saveEntry() {
     error.value = true;
     return;
   }
-  const session: TrainingEntry = { kind: 'session', exerciseId, measuredAt: measured.toISOString(), sets: items };
-  if (await props.saveRecord(editing.value?.id ?? crypto.randomUUID(), session, editing.value?.stamp)) resetEntry();
+  const id = editing.value?.id ?? crypto.randomUUID();
+  const measuredAt = measured.toISOString();
+  const workout = original?.measuredAt === measuredAt ? original.workout
+    : { id: crypto.randomUUID(), name: original?.workout?.name ?? 'Recorded workout', position: 0 };
+  const session: TrainingEntry = { kind: 'session', exerciseId, measuredAt, sets: items, workout };
+  if (await props.saveRecord(id, session, editing.value?.stamp)) resetEntry();
 }
 
 async function remove(row: TrainingRow) {
@@ -241,6 +245,9 @@ async function acceptServer(row: TrainingRow) {
         <h2 id="training-editor-heading">{{ editing?.conflict ? 'Resolve workout conflict' : editing ? 'Edit workout' : 'Log workout' }}</h2>
         <form @submit.prevent="saveEntry">
           <EntryDate v-model="trainingDate" id="training-date" label="Workout date and time" :busy="busy" :editing="!!editing" />
+          <small v-if="editing && trainingDate !== toDateInput(getSession(source(editing))!.measuredAt)" class="muted">
+            Only this exercise moves. To change the whole workout, open it under Overall.
+          </small>
           <SetFields v-model="sets" :busy="busy" />
           <button :disabled="busy">{{ editing?.conflict ? 'Save as new workout version' : 'Save workout' }}</button>
           <button v-if="editing" type="button" class="quiet" :disabled="busy" @click="resetEntry">Cancel</button>

@@ -1,5 +1,5 @@
 import { toDateInput } from './format';
-import { blankSet, editSet, type Exercise, type RecordedExercise, type SetDraft, type TrainingDay, type TrainingEntry } from './training';
+import { blankSet, editSet, maxDayExercises, type Exercise, type RecordedExercise, type SetDraft, type TrainingDay, type TrainingEntry, type TrainingRecord } from './training';
 import { planCatalog, sessionExercises, type DayExercise } from './trainingPlans';
 import type { ViewRow } from './vault';
 
@@ -16,6 +16,7 @@ export interface ExerciseDraft extends DayExercise {
 // Each saved set is paired with its input id, including when another row is incomplete.
 export interface WorkoutDraft {
   version: 1;
+  completedId?: string;
   source?: WorkoutSource;
   name: string;
   date: string | null;
@@ -64,5 +65,38 @@ export function beginWorkout(name: string, exercises: DayExercise[], day?: strin
     return draft;
   });
   return { version: 1, name, startedAt, entries, saved, selected: entries[0].id,
+    completedId: recorded?.[0]?.entry.workout?.id,
     date: day && day !== local.slice(0, 10) ? day + local.slice(10) : null };
+}
+
+export interface RecordedWorkout {
+  key: string;
+  measuredAt: string;
+  name?: string;
+  exercises: RecordedExercise[];
+}
+
+export function recordedWorkouts(rows: ViewRow<TrainingRecord>[], day?: string): RecordedWorkout[] {
+  const groups = new Map<string, RecordedExercise[]>();
+  for (const { id, local, stamp } of rows) {
+    if (local?.kind !== 'session' || day && toDateInput(local.measuredAt).slice(0, 10) !== day) continue;
+    const key = (local.workout?.id ?? 'legacy') + '/' + local.measuredAt;
+    const group = groups.get(key) ?? [];
+    group.push({ id, entry: local, stamp });
+    groups.set(key, group);
+  }
+  const workouts: RecordedWorkout[] = [];
+  for (const [key, group] of groups) {
+    // Old workouts share an exact timestamp. If ambiguous, expose all rows
+    // separately so reopening one cannot drop or merge duplicate exercises.
+    const unique = new Set(group.map(row => row.entry.exerciseId));
+    const parts = unique.size === group.length && group.length <= maxDayExercises ? [group] : group.map(row => [row]);
+    for (const exercises of parts) {
+      exercises.sort((a, b) => (a.entry.workout?.position ?? 0) - (b.entry.workout?.position ?? 0));
+      const first = exercises[0];
+      workouts.push({ key: parts.length > 1 ? first.id : key, name: first.entry.workout?.name,
+        measuredAt: first.entry.measuredAt, exercises });
+    }
+  }
+  return workouts.sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt));
 }
