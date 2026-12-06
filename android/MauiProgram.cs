@@ -27,12 +27,13 @@ public sealed class OpenFitApp : Application
         web.RawMessageReceived += async (_, args) =>
         {
             var message = args.Message;
-            if (message is "openfit:back:enabled" or "openfit:back:disabled")
+            if (message is "openfit:back:enabled" or "openfit:back:disabled" or "openfit:leave")
             {
                 web.Dispatcher.Dispatch(() =>
                 {
-                    if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is MainActivity activity)
-                        activity.SetBackNavigation(web, message == "openfit:back:enabled");
+                    if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not MainActivity activity) return;
+                    if (message == "openfit:leave") activity.MoveTaskToBack(true);
+                    else activity.SetBackNavigation(web, message == "openfit:back:enabled");
                 });
                 return;
             }

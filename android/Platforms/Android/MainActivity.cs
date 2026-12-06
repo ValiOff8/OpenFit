@@ -29,7 +29,7 @@ public sealed class MainActivity : MauiAppCompatActivity
             webBack = new WebBackCallback(web);
             OnBackPressedDispatcher.AddCallback(this, webBack);
         }
-        // At the root Android handles Back, including the gesture to return to the launcher.
+        // Once ready, the WebView handles navigation and asks before leaving the app.
         webBack.Enabled = enabled;
     }
 

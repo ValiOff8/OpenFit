@@ -37,6 +37,9 @@ async function checkBackNavigation(page: Page, back: () => Promise<unknown>) {
   await expect(button('Exercises')).toHaveAttribute('aria-pressed', 'true');
   await button('Progress').click();
   await button('Body weight').click();
+  await home(page);
+  await back();
+  await expect(button('Body weight')).toHaveAttribute('aria-pressed', 'true');
   await back();
   await expect(button('Body weight')).toHaveAttribute('aria-pressed', 'false');
   await back();
@@ -52,10 +55,25 @@ async function checkBackNavigation(page: Page, back: () => Promise<unknown>) {
   await expect(button('Train without a plan')).toBeVisible();
 }
 
+async function checkExitPrompt(page: Page, back: () => Promise<unknown>) {
+  const prompt = page.getByRole('dialog', { name: 'Leave OpenFit?' });
+  const cancel = prompt.getByRole('button', { name: 'Cancel' });
+  await back();
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(prompt).toBeHidden();
+  await back();
+  await expect(prompt).toBeVisible();
+  await back();
+  await expect(prompt).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
+}
+
 async function mockAndroidBack(page: Page) {
   await page.addInitScript(() => {
     window.HybridWebView = { SendRawMessage(message: string) {
       if (message.startsWith('openfit:back:')) document.documentElement.dataset.back = message.split(':')[2];
+      if (message === 'openfit:leave') document.documentElement.dataset.left = 'true';
       if (!message.startsWith('{')) return;
       const { id } = JSON.parse(message);
       window.dispatchEvent(new CustomEvent('HybridWebViewMessageReceived', {
@@ -72,15 +90,19 @@ async function mockAndroidBack(page: Page) {
   };
 }
 
-test('Android Back closes one dialog or view at a time and releases Back at the root', async ({ page }) => {
+test('Android Back closes one dialog or view at a time and asks before leaving at the root', async ({ page }) => {
   const back = await mockAndroidBack(page);
   await checkBackNavigation(page, back);
   const root = page.locator('html');
-  await expect(root).toHaveAttribute('data-back', 'disabled');
   await page.getByRole('button', { name: /Log body weight/ }).click();
   await back();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(root).toHaveAttribute('data-back', 'disabled');
+  await checkExitPrompt(page, back);
+  await back();
+  await expect(root).not.toHaveAttribute('data-left');
+  await page.getByRole('button', { name: 'Leave app' }).click();
+  await expect(root).toHaveAttribute('data-left', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Android Back returns from an exercise to the search results', async ({ page }) => {
@@ -106,7 +128,8 @@ test('Android Back returns from an exercise to the search results', async ({ pag
   await page.getByRole('button', { name: 'Return to workout' }).click();
   await finishDay(page);
   await expect(search).toHaveCount(0);
-  await expect(page.locator('html')).toHaveAttribute('data-back', 'disabled');
+  await back();
+  await expect(page.getByRole('dialog', { name: 'Leave OpenFit?' })).toBeVisible();
 });
 
 test('Android Back preserves the current set and cannot reopen a finished workout', async ({ page }) => {
@@ -133,7 +156,8 @@ test('Android Back preserves the current set and cannot reopen a finished workou
   await expect(weight).toHaveValue('42,');
   await button('Next exercise').click();
   await finishDay(page);
-  await expect(page.locator('html')).toHaveAttribute('data-back', 'disabled');
+  await back();
+  await expect(page.getByRole('dialog', { name: 'Leave OpenFit?' })).toBeVisible();
 });
 
 async function recordEntries(page: Page) {
@@ -591,8 +615,12 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     expect(await page.evaluate(() => isSecureContext && 'HybridWebView' in window)).toBe(true);
     const back = () => shell('input keyevent KEYCODE_BACK');
     await checkBackNavigation(page, back);
+    await checkExitPrompt(page, back);
+    const foreground = /(?:topResumedActivity|mResumedActivity)[^\n]*org\.openfit\.offline/;
+    expect(await shell('dumpsys activity activities')).toMatch(foreground);
     await back();
-    await expect.poll(() => shell('dumpsys activity activities')).not.toMatch(/(?:topResumedActivity|mResumedActivity)[^\n]*org\.openfit\.offline/);
+    await page.getByRole('button', { name: 'Leave app' }).click();
+    await expect.poll(() => shell('dumpsys activity activities')).not.toMatch(foreground);
     page = await launch();
     const theme = await recordEntries(page);
     await back();

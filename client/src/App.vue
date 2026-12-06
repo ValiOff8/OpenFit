@@ -66,6 +66,7 @@ const workoutPanel = useTemplateRef<InstanceType<typeof DayWorkout>>('workoutPan
 const daysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('daysPanel');
 const trainingPanel = useTemplateRef<InstanceType<typeof TrainingPanel>>('trainingPanel');
 const weightDialog = useTemplateRef<HTMLDialogElement>('weightDialog');
+const exitDialog = useTemplateRef<HTMLDialogElement>('exitDialog');
 const accountName = ref('');
 const weightDraft = ref({ input: '', system: unitSystem.value });
 const weight = computed({
@@ -349,19 +350,20 @@ async function selectSection(next: Section, previous?: VisitedPage) {
   window.scrollTo(0, previous?.scroll ?? 0);
 }
 
-useAndroidBack(() => {
+const leaveApp = useAndroidBack(() => {
   if (!__OPENFIT_OFFLINE__ && !vault.value) {
     if (pendingAccount.value) return () => { if (!busy.value) cancelAccount(); };
     if (mode.value !== 'login') return () => { if (!busy.value) selectMode('login'); };
     return;
   }
-  const local = daysPanel.value?.backAction ?? trainingPanel.value?.backAction;
-  const previous = previousPages.value.at(-1);
-  if (!local && !previous) return;
+  if (!ready.value) return;
   return () => {
     if (busy.value) return;
+    const local = daysPanel.value?.backAction ?? trainingPanel.value?.backAction;
     if (local) return local();
+    const previous = previousPages.value.at(-1);
     if (previous) return selectSection(previous.section, previous);
+    exitDialog.value?.showModal();
   };
 });
 
@@ -753,6 +755,11 @@ onUnmounted(() => {
         </KeepAlive>
         <DayHistory v-if="section === 'workout' && workout" :exercises="workout.entries" :rows="trainingRows" />
 
+        <dialog v-if="leaveApp" ref="exitDialog" class="sheet" aria-labelledby="exit-heading">
+          <h2 id="exit-heading">Leave OpenFit?</h2>
+          <button type="button" @click="exitDialog?.close(); leaveApp()">Leave app</button>
+          <button type="button" class="quiet" autofocus @click="exitDialog?.close()">Cancel</button>
+        </dialog>
         <dialog ref="weightDialog" class="sheet" aria-labelledby="editor-heading" @close="editing && resetForm()">
           <section class="editor">
             <div class="home-heading">
