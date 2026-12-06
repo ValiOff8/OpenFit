@@ -11,9 +11,9 @@ import SelectMenu from './SelectMenu.vue';
 import SetHistory from './SetHistory.vue';
 import SetFields from './SetFields.vue';
 import { dateTime, entryTime, toDateInput } from './format';
-import type { ChartSeries } from './progress';
-import { blankSet, editSet, highestWeight, maxSetGrams, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
-import { toDisplayWeight, weightInput, weightUnit } from './units';
+import { trainingSeries } from './progress';
+import { blankSet, editSet, maxSetGrams, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
+import { weightInput, weightUnit } from './units';
 import type { ViewRow } from './vault';
 
 type TrainingRow = ViewRow<TrainingRecord>;
@@ -68,23 +68,7 @@ const history = computed(() => props.rows.flatMap(row => {
   return session && session.exerciseId === active.value?.id ? [{ row, session }] : [];
 }).sort((a, b) => Number(b.row.conflict) - Number(a.row.conflict) ||
   Date.parse(b.session.measuredAt) - Date.parse(a.session.measuredAt)));
-const workouts = computed(() => history.value.flatMap(({ row }) => {
-  const session = getSession(row.local);
-  return session ? [{ session, id: row.id, measuredAt: session.measuredAt, pending: row.pending || row.conflict }] : [];
-}));
-const trainingSeries = computed<ChartSeries[]>(() => {
-  const metrics: (Omit<ChartSeries, 'points'> & { measure: (session: TrainingEntry) => number })[] = [
-    { label: 'Heaviest set', unit: weightUnit.value, measure: session => toDisplayWeight(highestWeight(session) / 1000) },
-    { label: 'Volume', title: 'Training volume', unit: weightUnit.value,
-      measure: session => toDisplayWeight(session.sets.reduce((sum, set) => sum + set.grams * set.reps, 0) / 1000),
-      description: 'Weight × reps, added up across all sets.' },
-    { label: 'Reps', title: 'Total reps', unit: 'reps', measure: session => session.sets.reduce((sum, set) => sum + set.reps, 0) },
-    { label: 'Sets', title: 'Total sets', unit: 'sets', measure: session => session.sets.length },
-  ];
-  return metrics.map(({ measure, ...metric }) => ({
-    ...metric, points: workouts.value.map(({ session, ...point }) => ({ ...point, value: measure(session) })),
-  }));
-});
+const exerciseSeries = computed(() => trainingSeries(history.value.map(({ row }) => row), 'session'));
 
 function resetEntry() {
   editing.value = undefined;
@@ -263,7 +247,7 @@ async function acceptServer(row: TrainingRow) {
         </form>
       </section>
 
-      <ProgressChart :key="active.id" :subject="active.name" :series="trainingSeries"
+      <ProgressChart :key="active.id" :subject="active.name" :series="exerciseSeries"
         empty-message="Log a workout to see your progress over time."
         singular="workout" plural="workouts" />
 

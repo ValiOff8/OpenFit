@@ -14,7 +14,7 @@ import ConfirmDelete from './ConfirmDelete.vue';
 import EntryDate from './EntryDate.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
-import { weeklyWeightAverage, type ChartSeries } from './progress';
+import { trainingSeries, weeklyWeightAverage, type ChartSeries } from './progress';
 import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
@@ -30,7 +30,7 @@ type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
 const sections = { home: 'Training', plans: 'Plans & exercises', progress: 'Progress' };
-type Section = keyof typeof sections | 'exercises' | 'weight' | 'settings' | 'workout';
+type Section = keyof typeof sections | 'exercises' | 'overall' | 'weight' | 'settings' | 'workout';
 type VisitedPage = { section: Section; scroll: number; exercise?: string; restore?: () => void };
 const unitOptions = [
   { value: 'metric', label: 'Metric', unit: 'kg' },
@@ -56,7 +56,8 @@ const dayRows = ref<ViewRow<TrainingDay>[]>([]);
 const planPreferences = ref<PlanPreferences>({ activeId: '', startDates: {} });
 const section = ref<Section>('home');
 const previousPages = ref<VisitedPage[]>([]);
-const category = computed(() => section.value === 'exercises' ? 'plans' : section.value === 'weight' ? 'progress'
+const category = computed(() => section.value === 'exercises' ? 'plans'
+  : section.value === 'overall' || section.value === 'weight' ? 'progress'
   : section.value === 'workout' ? 'home' : section.value);
 const exercise = ref('');
 const ready = ref(false);
@@ -93,6 +94,7 @@ const sorted = computed(() => [...rows.value].sort((a, b) => {
 const measurements = computed(() => rows.value.flatMap(row => row.local ? [{
   ...row.local, id: row.id, pending: row.pending || row.conflict,
 }] : []).sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt)));
+const overallSeries = computed(() => trainingSeries(trainingRows.value, 'day'));
 const weightSeries = computed<ChartSeries[]>(() => [
   { label: 'Measurements', unit: weightUnit.value,
     points: measurements.value.map(({ grams, ...point }) => ({ ...point, value: toDisplayWeight(grams / 1000) })) },
@@ -678,7 +680,8 @@ onUnmounted(() => {
               <button type="button" :aria-pressed="section === 'exercises'" @click="selectSection('exercises')">Exercises</button>
             </template>
             <template v-else>
-              <button type="button" :aria-pressed="section === 'progress'" @click="selectSection('progress')">Training</button>
+              <button type="button" :aria-pressed="section === 'progress'" @click="selectSection('progress')">By exercise</button>
+              <button type="button" :aria-pressed="section === 'overall'" @click="selectSection('overall')">Overall</button>
               <button type="button" :aria-pressed="section === 'weight'" @click="selectSection('weight')">Body weight</button>
             </template>
           </div>
@@ -725,6 +728,13 @@ onUnmounted(() => {
           </div>
         </section>
 
+        <ProgressChart v-if="section === 'overall'" daily-totals title="All exercises" subject="All exercises"
+          :series="overallSeries" singular="training day" plural="training days"
+          empty-message="Log your first set to see progress across all exercises.">
+          <template #empty-action>
+            <button type="button" class="quiet" @click="selectSection('home')">{{ workout ? 'Return to workout' : 'Go to training' }} ›</button>
+          </template>
+        </ProgressChart>
         <KeepAlive>
           <TrainingPanel v-if="section === 'exercises' || section === 'progress'" ref="trainingPanel" v-model:exercise="exercise"
             :progress="section === 'progress'" :running="!!workout" :rows="trainingRows" :busy="busy"

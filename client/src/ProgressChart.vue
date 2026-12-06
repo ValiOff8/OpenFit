@@ -10,6 +10,7 @@ const props = withDefaults(defineProps<{
   series: ChartSeries[];
   subject: string;
   title?: string;
+  dailyTotals?: boolean;
   emptyMessage?: string;
   singular?: string;
   plural?: string;
@@ -19,7 +20,9 @@ const props = withDefaults(defineProps<{
   plural: 'measurements',
 });
 const headingId = useId();
-const metricIndex = ref(0);
+// Start with reps when all logged sets have zero added weight.
+const metricIndex = ref(props.dailyTotals
+  ? Math.max(0, props.series.findIndex(item => item.points.some(point => point.value > 0))) : 0);
 const metric = computed(() => props.series[metricIndex.value]);
 const countUnit = computed(() => metric.value.unit === 'reps' || metric.value.unit === 'sets');
 const heading = computed(() => props.title ?? metric.value.title ?? metric.value.label);
@@ -31,6 +34,7 @@ const selection = ref<string>();
 const exporting = ref(false);
 const exportFailed = ref(false);
 const date = new Intl.DateTimeFormat(displayLocale, { day: '2-digit', month: 'short' });
+const day = new Intl.DateTimeFormat(displayLocale, { dateStyle: 'medium' });
 const datedYear = new Intl.DateTimeFormat(displayLocale, { dateStyle: 'short' });
 const time = new Intl.DateTimeFormat(displayLocale, { hour: '2-digit', minute: '2-digit' });
 const signedNumber = new Intl.NumberFormat(displayLocale, { maximumFractionDigits: 3, signDisplay: 'exceptZero' });
@@ -42,7 +46,13 @@ const model = computed(() => {
   })).sort((a, b) => a.time - b.time);
   if (!ordered.length) return;
   const to = ordered[ordered.length - 1].time;
-  const from = days.value ? to - days.value * millisecondsPerDay : ordered[0].time;
+  let from = ordered[0].time;
+  if (days.value && props.dailyTotals) {
+    // Include the latest local day and keep days whole across clock changes.
+    const first = new Date(to);
+    first.setDate(first.getDate() - days.value + 1);
+    from = first.setHours(0, 0, 0, 0);
+  } else if (days.value) from = to - days.value * millisecondsPerDay;
   const values = ordered.filter(point => point.time >= from);
 
   let min = Infinity;
@@ -62,6 +72,12 @@ const active = computed(() => model.value?.values.find(point => point.id === sel
 const count = computed(() => model.value?.values.length ?? 0);
 const countLabel = computed(() => count.value + ' ' + (count.value === 1 ? props.singular : props.plural));
 const hasPending = computed(() => model.value?.values.some(point => point.pending));
+const totals = computed(() => {
+  const ids = new Set(model.value?.values.map(point => point.id));
+  return props.series.map(item => item.points.reduce((sum, point) => ids.has(point.id) ? sum + point.value : sum, 0));
+});
+const shown = computed(() => active.value ?? model.value?.values.at(-1));
+const changeLabel = computed(() => props.dailyTotals ? 'First to last day' : 'Change in range');
 const change = computed(() => {
   const points = model.value?.values;
   if (!points?.length) return;
@@ -74,6 +90,11 @@ function valueLabel(value: number, signed = false) {
   const unit = metric.value.unit;
   const label = countUnit.value && Math.abs(value) === 1 ? unit.slice(0, -1) : unit;
   return (signed ? signedNumber : decimalNumber).format(value) + ' ' + label;
+}
+
+function totalLabel(index: number) {
+  const unit = props.series[index].unit;
+  return decimalNumber.format(totals.value[index]) + (unit === 'kg' || unit === 'lb' ? ' ' + unit : '');
 }
 
 function niceStep(ideal: number) {
@@ -92,7 +113,7 @@ function choosePeriod(period: (typeof periods)[number]) {
 
 function chooseMetric(index: number) {
   metricIndex.value = index;
-  selection.value = undefined;
+  if (!props.dailyTotals) selection.value = undefined;
 }
 
 function selectRelative(delta: number) {
@@ -215,8 +236,9 @@ async function exportPng() {
   try {
     const style = getComputedStyle(canvas.value);
     const caption = [
-      active.value ? valueLabel(active.value.value) + ' · ' + dateTime.format(active.value.time) : countLabel.value,
-      change.value === undefined ? '' : 'Change in range ' + valueLabel(change.value, true),
+      props.dailyTotals ? 'Total ' + valueLabel(totals.value[metricIndex.value]) : '',
+      active.value ? valueLabel(active.value.value) + ' · ' + (props.dailyTotals ? day : dateTime).format(active.value.time) : countLabel.value,
+      change.value === undefined ? '' : changeLabel.value + ' ' + valueLabel(change.value, true),
       hasPending.value ? '○ Not synced yet' : '',
     ].filter(Boolean).join('   ·   ');
     await exportChartPng({
@@ -252,20 +274,36 @@ watch([model, selection, theme], draw, { flush: 'post' });
       <SelectMenu v-if="count" class="range-select" label="Date range" :model-value="days" :options="periodOptions"
         @update:model-value="choosePeriod" />
     </div>
-    <div v-if="count" class="chart-summary">
-      <p v-if="!title && model" class="metric-value" aria-live="polite">{{ valueLabel((active ?? model.values.at(-1)!).value) }}</p>
+    <template v-if="count && dailyTotals">
+      <p class="chart-description muted">Totals for {{ countLabel }}</p>
+      <div class="chart-totals" role="group" aria-label="Chart metric">
+        <button v-for="(item, index) in series" :key="item.label" type="button" class="quiet"
+          :aria-pressed="metricIndex === index" @click="chooseMetric(index)">
+          {{ item.label }}
+          <strong>{{ totalLabel(index) }}</strong>
+        </button>
+      </div>
+    </template>
+    <div v-if="shown" class="chart-summary">
+      <p v-if="!title || dailyTotals" class="metric-value" aria-live="polite">
+        {{ valueLabel(shown.value) }}
+        <small v-if="dailyTotals">{{ day.format(shown.time) }}</small>
+      </p>
       <p v-if="change !== undefined" class="chart-change" aria-live="polite">
-        <strong>{{ valueLabel(change, true) }}</strong>Change in range
+        <strong>{{ valueLabel(change, true) }}</strong>{{ changeLabel }}
       </p>
     </div>
-    <div v-if="count" class="chart-tools">
+    <div v-if="count && !dailyTotals" class="chart-tools">
       <div class="chart-buttons" role="group" aria-label="Chart metric">
         <button v-for="(item, index) in series" :key="item.label" type="button" class="quiet"
           :aria-pressed="metricIndex === index" @click="chooseMetric(index)">{{ item.label }}</button>
       </div>
     </div>
     <p v-if="count && exportFailed" class="notice error" role="alert">Could not export the chart. Please try again.</p>
-    <p v-if="!count" class="chart-empty muted">{{ emptyMessage }}</p>
+    <div v-if="!count" class="chart-empty muted">
+      <p>{{ emptyMessage }}</p>
+      <slot name="empty-action" />
+    </div>
     <p v-if="count && metric.description" class="chart-description muted">{{ metric.description }}</p>
     <figure v-show="count" class="chart-figure">
       <canvas ref="canvas" class="chart-canvas" tabindex="0"
@@ -273,7 +311,8 @@ watch([model, selection, theme], draw, { flush: 'post' });
         @pointerup="selectAt" @keydown.left.prevent="selectRelative(-1)" @keydown.right.prevent="selectRelative(1)">
       </canvas>
       <figcaption class="chart-caption" aria-live="polite">
-        <span v-if="active"><template v-if="title"><strong>{{ valueLabel(active.value) }}</strong> · </template>{{ dateTime.format(active.time) }}</span>
+        <span v-if="dailyTotals">{{ metric.title }}</span>
+        <span v-else-if="active"><template v-if="title"><strong>{{ valueLabel(active.value) }}</strong> · </template>{{ dateTime.format(active.time) }}</span>
         <span v-else>{{ countLabel }}</span>
         <span v-if="hasPending" class="chart-legend">Not synced yet</span>
         <button type="button" class="quiet" :disabled="exporting" @click="exportPng">Export PNG</button>

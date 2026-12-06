@@ -126,7 +126,7 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .sections button[aria-current] span { background: var(--selected); }
 .sections .running span::after { content: ""; position: absolute; right: 9px; top: 4px; border-radius: 50%; width: 7px; height: 7px; background: var(--recorded); }
 .subnav { display: flex; background: var(--notice-bg); border-radius: 13px; padding: 4px; max-width: 640px; margin: 15px 0; }
-.subnav button { flex: 1; color: var(--muted); background: none; font-size: 14px; }
+.subnav button { flex: 1; color: var(--muted); background: none; font-size: 14px; padding-inline: 4px; }
 .subnav button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px var(--period-shadow); }
 .top-actions button[aria-pressed="true"]:not(.theme-toggle) { background: var(--selected); }
 .summary.day-sync:has(h1) { justify-content: start; margin: 20px 0; }
@@ -172,8 +172,19 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .chart-tools .chart-buttons { gap: 12px; padding: 0; background: transparent; border-radius: 0; border-bottom: 1px solid var(--border); width: 100%; }
 .chart-tools .chart-buttons button { padding: 8px 2px; min-height: 44px; border-bottom: 2px solid transparent; border-radius: 0; }
 .chart-tools .chart-buttons button[aria-pressed="true"] { border-color: var(--accent); box-shadow: none; }
+.chart-totals { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 6px; }
+.chart-totals button.quiet {
+  flex: 1 auto; text-align: start; font-size: 13px; font-weight: 550; color: var(--muted);
+  border-bottom: 2px solid var(--border); border-radius: 9px 9px 0 0;
+}
+.chart-totals strong { display: block; margin-top: 3px; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+.chart-totals button[aria-pressed=true] { color: var(--accent); background: var(--notice-bg); border-color: var(--accent); }
+.chart-totals + .chart-summary { align-items: end; row-gap: 10px; overflow-wrap: anywhere; }
+.chart-totals + .chart-summary .metric-value { font-size: clamp(22px, 7vw, 28px); }
+.metric-value small { display: block; font-size: 14px; font-weight: 400; letter-spacing: normal; }
 .chart-description { margin-top: 8px; font-size: 13px; }
 .chart-empty { display: grid; align-content: center; min-height: 156px; padding-block: 12px; }
+.chart-empty button { justify-self: start; padding-inline: 0; }
 .chart-figure { margin: 11px 0 0; }
 .chart-canvas { display: block; width: 100%; height: 230px; cursor: crosshair; }
 .chart-caption { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); }

@@ -114,7 +114,3 @@ export function isTrainingRecord(value: unknown): value is TrainingRecord {
     Array.isArray(record.sets) && record.sets.length > 0 && record.sets.length <= maxSets &&
     record.sets.every(isSet);
 }
-
-export function highestWeight(entry: TrainingEntry) {
-  return Math.max(...entry.sets.map(set => set.grams));
-}
