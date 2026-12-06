@@ -20,16 +20,20 @@ export interface WorkoutDraft {
   saved: Record<string, { entry: TrainingEntry | null; stamp: string | null; setIds: string[] }>;
 }
 
+export function workoutEntry(exercise: DayExercise, previous?: RecordedExercise): ExerciseDraft {
+  return { ...exercise, workoutId: previous?.id ?? crypto.randomUUID(),
+    sets: previous ? previous.entry.sets.map(editSet) : [blankSet()], cursor: '' };
+}
+
 export function beginWorkout(name: string, exercises: DayExercise[], day?: string, recorded?: RecordedExercise[]): WorkoutDraft {
   const startedAt = recorded?.[0]?.entry.measuredAt ?? new Date().toISOString();
   const local = toDateInput(startedAt);
   const saved: WorkoutDraft['saved'] = {};
   const entries = exercises.map(exercise => {
     const previous = recorded?.find(record => record.entry.exerciseId === exercise.id);
-    const workoutId = previous?.id ?? crypto.randomUUID();
-    const sets = previous ? previous.entry.sets.map(editSet) : [blankSet()];
-    if (previous) saved[workoutId] = { entry: previous.entry, stamp: previous.stamp, setIds: sets.map(set => set.id) };
-    return { ...exercise, workoutId, sets, cursor: '' };
+    const draft = workoutEntry(exercise, previous);
+    if (previous) saved[draft.workoutId] = { entry: previous.entry, stamp: previous.stamp, setIds: draft.sets.map(set => set.id) };
+    return draft;
   });
   return { version: 1, name, startedAt, entries, saved, selected: entries[0].id,
     date: day && day !== local.slice(0, 10) ? day + local.slice(10) : null };

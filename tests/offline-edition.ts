@@ -132,6 +132,43 @@ test('Android Back returns from an exercise to the search results', async ({ pag
   await expect(page.getByRole('dialog', { name: 'Leave OpenFit?' })).toBeVisible();
 });
 
+test('a free workout supports adding custom exercises, cancelling and going back on Android', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const back = await mockAndroidBack(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const start = async () => {
+    await button('Train without a plan').click();
+    await page.getByRole('searchbox').fill('pushup');
+    await button('Push-Up').click();
+  };
+  await start();
+  const add = button('Add exercise');
+  const picker = page.getByRole('dialog', { name: 'Add exercise' });
+  await add.click();
+  await back();
+  await expect(picker).toBeHidden();
+  await expect(page.getByText('Exercise 1 of 1')).toBeVisible();
+  await add.click();
+  await button('New exercise').click();
+  await page.getByLabel('Exercise name').fill('My row');
+  await button('Save exercise').click();
+  await expect(page.getByRole('heading', { name: 'My row' })).toBeVisible();
+  await expect(page.getByText('Exercise 2 of 2')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await back();
+  await expect(page.getByText('Exercise 1 of 2')).toBeVisible();
+  await finishDay(page);
+  await start();
+  await page.getByRole('button', { name: /Overview/ }).click();
+  await add.click();
+  await button('My exercises').click();
+  await picker.getByRole('button', { name: 'My row' }).click();
+  await expect(page.getByText('Exercise 2 of 2')).toBeVisible();
+  await back();
+  await expect(button('Continue workout')).toBeVisible();
+  await expect(page.locator('.workout-list li')).toHaveCount(2);
+});
+
 test('Android Back preserves the current set and cannot reopen a finished workout', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-03T12:00:00'));
   const back = await mockAndroidBack(page);

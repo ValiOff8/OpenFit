@@ -1,4 +1,6 @@
 import { displayLocale } from './format';
+import type { TrainingRecord } from './training';
+import type { ViewRow } from './vault';
 
 export interface ExerciseChoice {
   id: string;
@@ -12,6 +14,13 @@ export interface ExerciseChoice {
 export const catalogExercises: ExerciseChoice[] = __OPENFIT_EXERCISES__;
 export const catalogById = new Map(catalogExercises.map(exercise => [exercise.id, exercise]));
 const catalogNames = new Set(catalogExercises.map(exercise => exercise.name.toLowerCase()));
+
+export function availableExercises(rows: ViewRow<TrainingRecord>[]): ExerciseChoice[] {
+  const personal = rows.flatMap(({ id, local }) =>
+    local?.kind === 'exercise' ? [{ id, name: local.name, muscleGroup: local.muscleGroup }] : []
+  );
+  return [...personal, ...catalogExercises];
+}
 
 export function exerciseOptionLabel(exercise: ExerciseChoice) {
   return !catalogById.has(exercise.id) && catalogNames.has(exercise.name.toLowerCase())

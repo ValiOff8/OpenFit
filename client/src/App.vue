@@ -60,7 +60,7 @@ const category = computed(() => section.value === 'exercises' ? 'plans' : sectio
   : section.value === 'workout' ? 'home' : section.value);
 const exercise = ref('');
 const ready = ref(false);
-const workout = shallowRef<WorkoutDraft>();
+const workout = ref<WorkoutDraft>();
 const justFinished = ref('');
 const workoutPanel = useTemplateRef<InstanceType<typeof DayWorkout>>('workoutPanel');
 const daysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('daysPanel');
@@ -751,7 +751,7 @@ onUnmounted(() => {
         <KeepAlive v-if="workout">
           <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows"
             :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile" :busy="busy"
-            :save="saveWorkout" :finish="finishWorkout" @navigate="rememberPage" />
+            :save="saveWorkout" :save-exercise="saveTraining" :finish="finishWorkout" @navigate="rememberPage" />
         </KeepAlive>
         <DayHistory v-if="section === 'workout' && workout" :exercises="workout.entries" :rows="trainingRows" />
 

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, onActivated, ref, shallowReactive, useTemplateRef, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
-import { catalogById } from './exerciseCatalog';
+import { catalogById, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { entryTime } from './format';
 import SetFields from './SetFields.vue';
 import SetSuggestion from './SetSuggestion.vue';
+import WorkoutExercisePicker from './WorkoutExercisePicker.vue';
 import WorkoutList from './WorkoutList.vue';
-import { maxSetGrams, parseSets, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
-import { blockTitle } from './trainingPlans';
+import { maxDayExercises, maxSetGrams, parseSets, type Exercise, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
+import { blockTitle, dayExercise } from './trainingPlans';
 import { parseWeightGrams, weightInput, weightUnit } from './units';
 import { type ViewRow, WorkoutChangedError } from './vault';
 import { startingWeights, type SaveWeightProfile, type WeightProfile } from './weightSuggestion';
-import type { WorkoutDraft } from './workout';
+import { workoutEntry, type WorkoutDraft } from './workout';
 
 type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: Map<string, TrainingSet> };
 
@@ -20,6 +21,7 @@ const props = defineProps<{
   history: ViewRow<TrainingRecord>[];
   profiles?: Record<string, WeightProfile>;
   saveProfile: SaveWeightProfile;
+  saveExercise: (id: string, value: Exercise) => Promise<boolean>;
   busy: boolean;
   finish: () => Promise<boolean>;
   save: (changes: WorkoutChange[], draft: WorkoutDraft) => Promise<Record<string, string | null>>;
@@ -29,7 +31,9 @@ const date = ref(props.initial.date);
 const startedAt = props.initial.startedAt;
 const workoutTime = computed(() => entryTime(date.value, startedAt));
 const overview = ref(false);
+const adding = ref(false);
 const entries = ref(props.initial.entries);
+const atLimit = computed(() => entries.value.length >= maxDayExercises);
 const selected = ref(props.initial.selected);
 const finishDialog = useTemplateRef<HTMLDialogElement>('finishDialog');
 const editor = useTemplateRef<HTMLFormElement>('editor');
@@ -97,6 +101,12 @@ function selectExercise(id: string, showOverview = false) {
   selected.value = id;
   overview.value = showOverview;
   window.scrollTo(0, 0);
+}
+
+function addExercise(exercise: ExerciseChoice) {
+  if (atLimit.value || entries.value.some(entry => entry.id === exercise.id)) return;
+  entries.value.push(workoutEntry(dayExercise({ id: exercise.id, name: exerciseOptionLabel(exercise) })));
+  selectExercise(exercise.id);
 }
 
 async function persist() {
@@ -196,7 +206,11 @@ defineExpose({ flush, workoutChanged, revealSet });
     <span v-for="item in entries" :key="item.id" :class="{ here: item.id === active.id, recorded: lastSaved.get(item.workoutId)?.entry }"></span>
   </div>
   <form ref="editor" class="day-workout" @submit.prevent="flush">
+    <p v-if="atLimit" class="muted">This workout has reached the limit of {{ maxDayExercises }} exercises.</p>
     <template v-if="overview">
+      <button v-if="!atLimit" type="button" class="workout-add" aria-haspopup="dialog" :disabled="busy" @click="adding = true">
+        <span aria-hidden="true">＋</span> Add exercise
+      </button>
       <WorkoutList class="card" :exercises="entries" :history="history" :time="workoutTime" :profiles="profiles"
         :counts="entries.map(item => lastSaved.get(item.workoutId)?.sets.size ?? 0)"
         :save-profile="saveProfile" :busy="busy" @select="selectExercise" />
@@ -205,12 +219,17 @@ defineExpose({ flush, workoutChanged, revealSet });
     <section v-else-if="active" class="day-exercise" :aria-label="active.name">
       <div class="workout-context">
         <div class="muted workout-name"><h1>{{ initial.name }}</h1> <span>Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span></div>
-        <label v-if="entries.length > 1" class="exercise-switch disclosure">Change
-          <select id="day-workout-exercise" :value="active.id" :disabled="busy" aria-label="Select exercise"
-            @change="selectExercise(($event.target as HTMLSelectElement).value)">
-            <option v-for="entry in entries" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
-          </select>
-        </label>
+        <div class="workout-actions">
+          <label v-if="entries.length > 1" class="exercise-switch disclosure">Change
+            <select id="day-workout-exercise" :value="active.id" :disabled="busy" aria-label="Select exercise"
+              @change="selectExercise(($event.target as HTMLSelectElement).value)">
+              <option v-for="entry in entries" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
+            </select>
+          </label>
+          <button v-if="!atLimit" type="button" class="workout-add" aria-haspopup="dialog" :disabled="busy" @click="adding = true">
+            <span aria-hidden="true">＋</span> Add exercise
+          </button>
+        </div>
       </div>
       <h2>{{ active.name }}</h2>
       <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">{{ target }}</p>
@@ -239,6 +258,8 @@ defineExpose({ flush, workoutChanged, revealSet });
       </div>
     </div>
   </form>
+  <WorkoutExercisePicker v-if="adding" :history="history" :selected-ids="entries.map(entry => entry.id)"
+    :busy="busy" :save-exercise="saveExercise" @add="addExercise" @close="adding = false" />
   <dialog ref="finishDialog" class="sheet" aria-labelledby="finish-title">
     <h2 id="finish-title">Finish workout?</h2>
     <p>Saved sets stay in Progress.</p>

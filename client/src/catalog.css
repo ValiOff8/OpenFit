@@ -66,6 +66,9 @@ html:has(.catalog-dialog[open]) { overflow: hidden; }
 .catalog-dialog::backdrop { background: #030612ab; }
 .catalog-page { display: flex; flex-direction: column; height: min(90dvh, 760px); }
 .catalog-page > header { padding: 16px 18px 0; }
+.catalog-page > .exercise-browser { display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 0 18px 18px; }
+.catalog-page .browser-actions > :last-child { margin-inline-start: auto; }
+.catalog-page .browser-results { max-height: none; overscroll-behavior: contain; }
 .catalog-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .catalog-title h2 { font-size: 28px; margin: 0; letter-spacing: -.035em; }
 .catalog-list { overflow: auto; min-height: 0; padding: 0 18px 18px; overscroll-behavior: contain; scrollbar-width: thin; }

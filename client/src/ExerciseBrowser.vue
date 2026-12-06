@@ -11,6 +11,7 @@ const props = defineProps<{
   selectedIds: string[];
   busy: boolean;
   multiple?: boolean;
+  adding?: boolean;
 }>();
 const emit = defineEmits<{ choose: [id: string]; move: [id: string, offset: number] }>();
 const list = useTemplateRef<HTMLDivElement>('list');
@@ -127,10 +128,11 @@ defineExpose({ focusOverview: () => all.value?.focus({ preventScroll: true }), r
         @click="region = area.key">{{ area.key }}</button>
     </div>
     <span class="visually-hidden" role="status">{{ detail }} {{ countText }}</span>
-    <div v-if="detail || selectedOnly || hasPersonal || multiple" class="browser-actions">
+    <div v-if="detail || selectedOnly || hasPersonal || multiple || $slots.default" class="browser-actions">
       <button v-if="detail || selectedOnly" ref="back" type="button" class="quiet" @click="allGroups"><span aria-hidden="true">←</span> All groups</button>
       <button v-else-if="hasPersonal" type="button" class="quiet" @click="showGroup(custom.key)">My exercises</button>
       <button v-if="multiple" type="button" class="quiet review-selection" :aria-pressed="selectedOnly" @click="toggleSelected">Selected ({{ selectedIds.length }})</button>
+      <slot />
     </div>
     <div ref="list" class="browser-results">
       <h3 v-if="detail" class="muscle-detail">
@@ -142,17 +144,18 @@ defineExpose({ focusOverview: () => all.value?.focus({ preventScroll: true }), r
         <ul>
           <li v-for="(exercise, index) in group.exercises" :key="exercise.id" :class="{ 'ordered-exercise': selectedOnly }">
             <component :is="multiple ? 'label' : 'button'" class="browser-option"
-              :type="multiple ? undefined : 'button'" :disabled="multiple ? undefined : busy"
+              :type="multiple ? undefined : 'button'" :disabled="multiple ? undefined : busy || adding && selected.has(exercise.id)"
               :aria-label="multiple ? undefined : exerciseOptionLabel(exercise)" :aria-pressed="multiple ? undefined : selected.has(exercise.id)"
               @click="!multiple && emit('choose', exercise.id)">
               <span>
                 <template v-for="(part, n) in nameParts(exercise.name)" :key="n"><mark v-if="n % 2">{{ part }}</mark><template v-else>{{ part }}</template></template>
                 <small v-if="!catalogById.has(exercise.id)">Custom</small>
+                <small v-if="adding && selected.has(exercise.id)">In workout</small>
               </span>
               <span class="exercise-mark" :class="{ checked: selected.has(exercise.id) }">
                 <input v-if="multiple" type="checkbox" :aria-label="exerciseOptionLabel(exercise)" :checked="selected.has(exercise.id)"
                   :disabled="busy || !selected.has(exercise.id) && selected.size >= maxDayExercises" @change="emit('choose', exercise.id)">
-                <span aria-hidden="true">{{ selected.has(exercise.id) ? '✓' : multiple ? '+' : '›' }}</span>
+                <span aria-hidden="true">{{ selected.has(exercise.id) ? '✓' : multiple || adding ? '+' : '›' }}</span>
               </span>
             </component>
             <template v-if="selectedOnly">

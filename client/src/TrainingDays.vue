@@ -10,7 +10,7 @@ import PlanTargets from './PlanTargets.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import WorkoutList from './WorkoutList.vue';
 import type { SaveWeightProfile } from './weightSuggestion';
-import { catalogExercises, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
+import { availableExercises, exerciseOptionLabel } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale, toDateInput } from './format';
 import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type TrainingDay, type TrainingRecord } from './training';
@@ -33,10 +33,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ exercises: []; plans: []; home: []; start: [WorkoutDraft] }>();
 const picker = useTemplateRef<InstanceType<typeof TrainingPlanPicker>>('picker');
-const personal = computed<ExerciseChoice[]>(() => props.training.flatMap(({ id, local }) =>
-  local?.kind === 'exercise' ? [{ id, name: local.name, muscleGroup: local.muscleGroup }] : []
-));
-const exercises = computed(() => [...personal.value, ...catalogExercises]);
+const exercises = computed(() => availableExercises(props.training));
 const byId = computed(() => new Map(exercises.value.map(exercise => [exercise.id, { id: exercise.id, name: exerciseOptionLabel(exercise) }])));
 const days = computed(() => props.days.flatMap(row => {
   const day = row.local ?? (row.conflict ? row.remote ?? row.previous : null);

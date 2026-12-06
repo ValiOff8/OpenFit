@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choosePlan } from './day-ui';
+import { choosePlan, dayExercisePicker, enterSets, finishDay, startDay } from './day-ui';
 import { setFields } from './training-ui';
 
 test('reopens the exact exercise and set across midnight, plan changes and partial edits', async ({ page }, info) => {
@@ -81,4 +81,44 @@ test('a free workout survives reopening with only reps, before any completed set
   await page.reload();
   await expect(reps).toHaveValue('12');
   await expect(page.getByRole('heading', { name: 'Push-Up' })).toBeVisible();
+});
+
+test('adds a catalog exercise to the running workout and resumes all sets without changing the plan', async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.clock.setFixedTime(new Date('2026-12-01T16:30:00'));
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/');
+  await button('Settings').click();
+  await button('Dark mode').click();
+  await choosePlan(page, 'bb-body-part');
+  await startDay(page);
+  const original = ['Overhand Lat Pulldown', 'Seated Cable Row', 'Bench-Supported Single-Arm Dumbbell Row'];
+  const options = dayExercisePicker(page).locator('option');
+  await expect(options).toHaveText(original);
+  await page.screenshot({ path: info.outputPath('add-exercise.png') });
+  await enterSets(page, original[0], [['50', '10'], ['52,', '']]);
+  await button('Add exercise').click();
+  const picker = page.getByRole('dialog', { name: 'Add exercise' });
+  const search = picker.getByRole('searchbox');
+  await search.fill('lat pulldown');
+  await expect(button(original[0])).toBeDisabled();
+  await search.fill('Klimmzug');
+  const extra = 'Strict Overhand Pull-Up';
+  await page.screenshot({ path: info.outputPath('search.png') });
+  await button(extra).click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByText('Exercise 4 of 4')).toBeVisible();
+  await expect(options).toHaveText([...original, extra]);
+  await expect(setFields(page, 1).getByLabel('Weight in kg')).toHaveValue('');
+  await enterSets(page, extra, [['0', '8']]);
+  await expect(page.getByText('1 set saved on this device')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: extra })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Entered sets' })).toContainText('0 kg × 8');
+  await dayExercisePicker(page).selectOption({ label: original[0] });
+  await expect(setFields(page, 2).getByLabel('Weight in kg')).toHaveValue('52,');
+  await expect(page.getByRole('list', { name: 'Entered sets' })).toContainText('50 kg × 10');
+  await finishDay(page);
+  await startDay(page);
+  await expect(options).toHaveText(original);
 });
