@@ -268,7 +268,7 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .target-editor legend { padding-inline: 5px; font-weight: 650; }
 .target-fields { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
 .target-fields label { display: grid; gap: 5px; min-width: 0; }
-.workout-target { justify-self: start; color: var(--accent); background: var(--notice-bg); padding: 3px 7px; border-radius: 6px; font-size: 14px; font-weight: 600; }
+.workout-target { justify-self: start; color: var(--accent); background: var(--notice-bg); padding: 3px 7px; border-radius: 6px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ordered-exercise { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; }
 .exercise-control { display: grid; flex: 1 1 260px; max-width: 430px; gap: 7px; min-width: 0; }
 .exercise-actions { display: flex; flex-wrap: wrap; gap: 5px 10px; }
@@ -305,9 +305,8 @@ html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .workout-name { display: flex; flex: 1 1 min-content; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; overflow-wrap: anywhere; }
 .workout-name h1 { font: inherit; font-weight: 650; letter-spacing: normal; }
 .workout-name span { white-space: nowrap; }
-.workout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.workout-add { font-size: 14px; padding-inline: 9px; color: var(--accent); background: var(--selected); }
-.workout-add:hover:not(:disabled) { background: var(--hover); }
+.workout-add { width: 100%; min-height: 50px; border-radius: 14px; background: var(--catalog-blue); color: white; }
+.workout-add:hover:not(:disabled) { filter: brightness(1.08); }
 .exercise-meter { display: flex; gap: min(4px, .45%); margin: 4px 0 8px; }
 .exercise-meter span { flex: 1; height: 4px; border-radius: 5px; background: var(--border); }
 .exercise-meter .recorded { background: var(--recorded); }

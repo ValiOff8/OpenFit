@@ -1,6 +1,10 @@
 import { toDateInput } from './format';
-import { blankSet, editSet, type RecordedExercise, type SetDraft, type TrainingEntry } from './training';
-import type { DayExercise } from './trainingPlans';
+import { blankSet, editSet, type Exercise, type RecordedExercise, type SetDraft, type TrainingDay, type TrainingEntry } from './training';
+import { planCatalog, sessionExercises, type DayExercise } from './trainingPlans';
+import type { ViewRow } from './vault';
+
+type WorkoutSource = { dayId: string } | NonNullable<TrainingDay['template']>;
+export interface WorkoutAddition { permanent: boolean; custom?: Exercise }
 
 export interface ExerciseDraft extends DayExercise {
   workoutId: string;
@@ -12,12 +16,36 @@ export interface ExerciseDraft extends DayExercise {
 // Each saved set is paired with its input id, including when another row is incomplete.
 export interface WorkoutDraft {
   version: 1;
+  source?: WorkoutSource;
   name: string;
   date: string | null;
   startedAt: string;
   selected: string;
   entries: ExerciseDraft[];
   saved: Record<string, { entry: TrainingEntry | null; stamp: string | null; setIds: string[] }>;
+}
+
+// Resolve the original day against the latest edits, never against the current
+// calendar or the workout entries (which may contain one-time additions).
+export function workoutDay(source: WorkoutSource | undefined, days: ViewRow<TrainingDay>[])
+  : { id?: string; day: TrainingDay } | undefined {
+  if (!source) return;
+  if ('dayId' in source) {
+    const row = days.find(item => item.id === source.dayId);
+    if (row?.local && !row.conflict) return { id: row.id, day: row.local };
+    return;
+  }
+  const matches = days.filter(row => [row.local, row.remote, row.previous].some(day =>
+    day?.template?.planId === source.planId && day.template.sessionId === source.sessionId));
+  if (matches.length) {
+    const [row] = matches;
+    if (matches.length === 1 && row.local && !row.conflict) return { id: row.id, day: row.local };
+    return;
+  }
+  const session = planCatalog.sessions[source.sessionId];
+  if (session && planCatalog.plans.some(plan => plan.id === source.planId && plan.sessionIds.includes(source.sessionId))) {
+    return { day: { name: session.name, exerciseIds: sessionExercises(session), template: source } };
+  }
 }
 
 export function workoutEntry(exercise: DayExercise, previous?: RecordedExercise): ExerciseDraft {

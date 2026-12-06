@@ -4,6 +4,12 @@ export const completedExercises = (page: Page) => page.locator('details.day-hist
 export const dayHistory = (page: Page, exercise: string) => page.getByRole('region', { name: 'History for ' + exercise });
 export const dayExercisePicker = (page: Page) => page.getByLabel('Select exercise', { exact: true });
 
+export async function openAddExercise(page: Page) {
+  await dayExercisePicker(page).click();
+  await page.getByRole('dialog', { name: 'Select exercise' }).getByRole('button', { name: 'Add exercise' }).click();
+  return page.getByRole('dialog', { name: 'Add exercise' });
+}
+
 export async function goToDays(page: Page) {
   await page.getByRole('button', { name: 'Plans & exercises', exact: true }).click();
   await showPlan(page);

@@ -170,6 +170,7 @@ defineExpose({ backAction, closePicker });
 function startWorkout(id?: string) {
   if (!members.value.length) return;
   const draft = beginWorkout(currentDay.value!.name, members.value, date.value);
+  draft.source = active.value ? { dayId: active.value.row.id } : currentDay.value!.template;
   if (id) draft.selected = id;
   emit('start', draft);
 }

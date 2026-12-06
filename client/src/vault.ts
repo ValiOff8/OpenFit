@@ -1,8 +1,8 @@
 import { api, ApiError } from './api';
 import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
-import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
+import { maxDayExercises, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
 import type { PlanPreferences } from './trainingPlans';
-import type { WorkoutDraft } from './workout';
+import { workoutDay, type WorkoutAddition, type WorkoutDraft } from './workout';
 
 interface Entry { id: string; version: number; cipher: string | null }
 interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
@@ -224,7 +224,21 @@ export class Vault {
     });
   }
 
-  saveWorkout(changes: WorkoutChange[], workout: WorkoutDraft) {
+  private async appendToDay(next: State, draft: WorkoutDraft) {
+    const target = workoutDay(draft.source, await this.days());
+    if (!target) throw new Error('Training day unavailable. Review it in Plans & exercises.');
+    const { day } = target;
+    if (day.exerciseIds.includes(draft.selected)) return;
+    if (day.exerciseIds.length >= maxDayExercises) throw new Error('This training day has reached its exercise limit.');
+    day.exerciseIds.push(draft.selected);
+    day.targets?.push(null);
+    const id = target.id ?? crypto.randomUUID();
+    const cipher = await sealDay(this.key, this.accountId, id, day);
+    next.dayRows = structuredClone(next.dayRows ?? {});
+    this.setCipher(next.dayRows, id, cipher);
+  }
+
+  saveWorkout(changes: WorkoutChange[], workout: WorkoutDraft, addition?: WorkoutAddition) {
     // Snapshot Vue inputs before any await. History and the cursor with its new
     // revisions must survive or roll back together, even during a cold restart.
     const draft: WorkoutDraft = JSON.parse(JSON.stringify(workout));
@@ -233,7 +247,7 @@ export class Vault {
         id, stamp, cipher: entry ? await sealTraining(this.key, this.accountId, id, entry) : null,
       })));
       const next = { ...this.state };
-      const rows = next.trainingRows = entries.length ? structuredClone(next.trainingRows ?? {}) : next.trainingRows ?? {};
+      const rows = next.trainingRows = entries.length || addition?.custom ? structuredClone(next.trainingRows ?? {}) : next.trainingRows ?? {};
       const stamps: Record<string, string | null> = {};
       for (const { id, cipher, stamp } of entries) {
         const current = rows[id];
@@ -243,6 +257,12 @@ export class Vault {
         this.setCipher(rows, id, cipher);
         draft.saved[id].stamp = stamps[id] = rows[id] ? revision(rows[id]) : null;
       }
+      // Save the new exercise, any plan update and the workout cursor in one transaction.
+      if (addition?.custom) {
+        const cipher = await sealTraining(this.key, this.accountId, draft.selected, addition.custom);
+        this.setCipher(rows, draft.selected, cipher);
+      }
+      if (addition?.permanent) await this.appendToDay(next, draft);
       next.workoutCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(draft)), this.workoutLabel);
       await this.commit(next);
       return stamps;

@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { _android, expect, test, type Page } from '@playwright/test';
 import { goToWeight, deleteWeight, row, save } from './weight-ui';
 import { addExercise, addTraining, goToTraining, progress, history } from './training-ui';
-import { startDay, home, finishDay, choosePlan, createDay, editDay, enterSets, goToDays, showPlan } from './day-ui';
+import { startDay, home, finishDay, choosePlan, createDay, editDay, enterSets, goToDays, openAddExercise, showPlan } from './day-ui';
 
 const packageName = 'org.openfit.offline';
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
@@ -152,13 +152,14 @@ test('a free workout supports adding custom exercises, cancelling and going back
     await button('Push-Up').click();
   };
   await start();
-  const add = button('Add exercise');
-  const picker = page.getByRole('dialog', { name: 'Add exercise' });
-  await add.click();
+  await expect(button('Add exercise')).toHaveCount(0);
+  const picker = await openAddExercise(page);
+  await expect(picker).toContainText('This workout only');
+  await expect(button('Add to plan')).toHaveCount(0);
   await back();
   await expect(picker).toBeHidden();
   await expect(page.getByText('Exercise 1 of 1')).toBeVisible();
-  await add.click();
+  await openAddExercise(page);
   await button('New exercise').click();
   await page.getByLabel('Exercise name').fill('My row');
   await button('Save exercise').click();
@@ -171,7 +172,7 @@ test('a free workout supports adding custom exercises, cancelling and going back
   await finishDay(page);
   await start();
   await page.getByRole('button', { name: /Overview/ }).click();
-  await add.click();
+  await openAddExercise(page);
   await button('My exercises').click();
   await picker.getByRole('button', { name: 'My row' }).click();
   await expect(page.getByText('Exercise 2 of 2')).toBeVisible();
@@ -698,6 +699,19 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     await expect(resumed.getByRole('heading', { name: 'Front squat', exact: true })).toBeVisible();
     await expect(draft(resumed)).toHaveValue('62,');
     await expectEntries(resumed, theme);
+    await home(resumed);
+    const picker = await openAddExercise(resumed);
+    await picker.getByRole('button', { name: 'This workout only' }).click();
+    await back();
+    await picker.getByRole('button', { name: 'Add to plan' }).click();
+    await picker.getByRole('searchbox').fill('ring row');
+    await picker.getByRole('button', { name: 'Ring Row', exact: true }).click();
+    await expect(resumed.getByText('Added to plan · Lower body')).toBeVisible();
+    const updated = await launch();
+    await expect(updated.getByText('Exercise 3 of 3')).toBeVisible();
+    await finishDay(updated);
+    await startDay(updated);
+    await expect(updated.getByLabel('Select exercise').locator('option')).toHaveText(['Calf raise', 'Front squat', 'Ring Row']);
   } finally {
     try {
       if (enabledAirplaneMode) await shell('cmd connectivity airplane-mode disable');

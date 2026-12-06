@@ -24,7 +24,7 @@ import DayWorkout from './DayWorkout.vue';
 import DayHistory from './DayHistory.vue';
 import { exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import type { WeightProfile } from './weightSuggestion';
-import { beginWorkout, type WorkoutDraft } from './workout';
+import { beginWorkout, type WorkoutAddition, type WorkoutDraft } from './workout';
 
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
@@ -523,12 +523,12 @@ function saveWeightProfile(id: string, profile?: WeightProfile) {
   return savePlanPreferences({ ...planPreferences.value, weightProfiles });
 }
 
-async function saveWorkout(changes: WorkoutChange[], draft: WorkoutDraft) {
+async function saveWorkout(changes: WorkoutChange[], draft: WorkoutDraft, addition?: WorkoutAddition) {
   const current = vault.value;
   if (!current) throw new Error(__OPENFIT_OFFLINE__ ? 'Open local storage to save this workout.' : 'Unlock your account to save this workout.');
-  const stamps = await current.saveWorkout(changes, draft);
+  const stamps = await current.saveWorkout(changes, draft, addition);
   if (section.value === 'workout') exercise.value = draft.selected;
-  if (!changes.length) return stamps;
+  if (!changes.length && !addition?.custom && !addition?.permanent) return stamps;
   try { await refresh(); }
   catch (reason) { error.value = describeError(reason); }
   if (!__OPENFIT_OFFLINE__) {
@@ -749,9 +749,9 @@ onUnmounted(() => {
           </TrainingDays>
         </KeepAlive>
         <KeepAlive v-if="workout">
-          <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows"
+          <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows" :days="dayRows"
             :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile" :busy="busy"
-            :save="saveWorkout" :save-exercise="saveTraining" :finish="finishWorkout" @navigate="rememberPage" />
+            :save="saveWorkout" :finish="finishWorkout" @navigate="rememberPage" />
         </KeepAlive>
         <DayHistory v-if="section === 'workout' && workout" :exercises="workout.entries" :rows="trainingRows" />
 

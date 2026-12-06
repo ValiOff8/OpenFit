@@ -8,24 +8,24 @@ import SetFields from './SetFields.vue';
 import SetSuggestion from './SetSuggestion.vue';
 import WorkoutExercisePicker from './WorkoutExercisePicker.vue';
 import WorkoutList from './WorkoutList.vue';
-import { maxDayExercises, maxSetGrams, parseSets, type Exercise, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
-import { blockTitle, dayExercise } from './trainingPlans';
+import { maxDayExercises, maxSetGrams, parseSets, type TrainingDay, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
+import { blockTitle, dayExercise, planCatalog } from './trainingPlans';
 import { parseWeightGrams, weightInput, weightUnit } from './units';
 import { type ViewRow, WorkoutChangedError } from './vault';
 import { startingWeights, type SaveWeightProfile, type WeightProfile } from './weightSuggestion';
-import { workoutEntry, type WorkoutDraft } from './workout';
+import { workoutDay, workoutEntry, type WorkoutAddition, type WorkoutDraft } from './workout';
 
 type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: Map<string, TrainingSet> };
 
 const props = defineProps<{
   initial: WorkoutDraft;
   history: ViewRow<TrainingRecord>[];
+  days: ViewRow<TrainingDay>[];
   profiles?: Record<string, WeightProfile>;
   saveProfile: SaveWeightProfile;
-  saveExercise: (id: string, value: Exercise) => Promise<boolean>;
   busy: boolean;
   finish: () => Promise<boolean>;
-  save: (changes: WorkoutChange[], draft: WorkoutDraft) => Promise<Record<string, string | null>>;
+  save: (changes: WorkoutChange[], draft: WorkoutDraft, addition?: WorkoutAddition) => Promise<Record<string, string | null>>;
 }>();
 const emit = defineEmits<{ navigate: [restore: () => void] }>();
 const date = ref(props.initial.date);
@@ -33,6 +33,8 @@ const startedAt = props.initial.startedAt;
 const workoutTime = computed(() => entryTime(date.value, startedAt));
 const overview = ref(false);
 const adding = ref(false);
+const addedMessage = ref('');
+const sourceDay = computed(() => workoutDay(props.initial.source, props.days)?.day);
 const entries = ref(props.initial.entries);
 const atLimit = computed(() => entries.value.length >= maxDayExercises);
 const selected = ref(props.initial.selected);
@@ -41,7 +43,8 @@ const editor = useTemplateRef<HTMLFormElement>('editor');
 const activeIndex = computed(() => Math.max(0, entries.value.findIndex(entry => entry.id === selected.value)));
 const active = computed(() => entries.value[activeIndex.value]);
 const exerciseOptions = computed(() => entries.value.map(entry => ({
-  value: entry.id, label: entry.name, detail: entry.targets[0]?.text,
+  value: entry.id, label: entry.name, detail: entry.targets[0]?.text
+    ?? (sourceDay.value && !sourceDay.value.exerciseIds.includes(entry.id) ? 'This workout only' : undefined),
 })));
 const activeTargets = computed(() => active.value?.targets.map(({ block, text }) =>
   [block && block.format !== 'sets' && blockTitle(block), text].filter(Boolean).join(' · ')
@@ -98,7 +101,9 @@ function selectExercise(id: string, showOverview = false) {
   const previous = selected.value;
   const wasOverview = overview.value;
   if (id === previous && showOverview === wasOverview) return;
+  addedMessage.value = '';
   emit('navigate', () => {
+    addedMessage.value = '';
     selected.value = previous;
     overview.value = wasOverview;
   });
@@ -107,10 +112,16 @@ function selectExercise(id: string, showOverview = false) {
   window.scrollTo(0, 0);
 }
 
-function addExercise(exercise: ExerciseChoice) {
-  if (atLimit.value || entries.value.some(entry => entry.id === exercise.id)) return;
-  entries.value.push(workoutEntry(dayExercise({ id: exercise.id, name: exerciseOptionLabel(exercise) })));
+async function addExercise(exercise: ExerciseChoice, addition: WorkoutAddition) {
+  if (atLimit.value || entries.value.some(entry => entry.id === exercise.id)) throw new Error('Cannot add this exercise.');
+  if (!await flush()) throw new Error(error.value);
+  const day = addition.permanent ? sourceDay.value : undefined;
+  const entry = workoutEntry(dayExercise({ id: exercise.id, name: exerciseOptionLabel(exercise) },
+    day?.template && planCatalog.sessions[day.template.sessionId], day?.targets?.[day.exerciseIds.indexOf(exercise.id)]));
+  await props.save([], { ...checkpoint(lastSaved), entries: [...entries.value, entry], selected: exercise.id }, addition);
+  entries.value.push(entry);
   selectExercise(exercise.id);
+  addedMessage.value = addition.permanent ? 'Added to plan · ' + (day?.name ?? props.initial.name) : 'Added for this workout only';
 }
 
 async function persist() {
@@ -211,27 +222,30 @@ defineExpose({ flush, workoutChanged, revealSet });
   </div>
   <form ref="editor" class="day-workout" @submit.prevent="flush">
     <p v-if="atLimit" class="muted">This workout has reached the limit of {{ maxDayExercises }} exercises.</p>
+    <div v-if="active" class="workout-context">
+      <div class="muted workout-name">
+        <h1 v-if="!overview">{{ initial.name }}</h1>
+        <span>Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span>
+      </div>
+      <SelectMenu id="day-workout-exercise" label="Select exercise" :caption="atLimit ? 'Change' : 'Change or add'"
+        numbered :options="exerciseOptions" :model-value="active.id" :disabled="busy"
+        @update:model-value="selectExercise" @reselect="selectExercise(active.id)">
+        <template v-if="!atLimit" #footer="{ close }">
+          <button type="button" class="workout-add" aria-haspopup="dialog" :disabled="busy" @click="close(); adding = true">
+            <span aria-hidden="true">＋</span> Add exercise
+          </button>
+        </template>
+      </SelectMenu>
+    </div>
     <template v-if="overview">
-      <button v-if="!atLimit" type="button" class="workout-add" aria-haspopup="dialog" :disabled="busy" @click="adding = true">
-        <span aria-hidden="true">＋</span> Add exercise
-      </button>
       <WorkoutList class="card" :exercises="entries" :history="history" :time="workoutTime" :profiles="profiles"
         :counts="entries.map(item => lastSaved.get(item.workoutId)?.sets.size ?? 0)"
         :save-profile="saveProfile" :busy="busy" @select="selectExercise" />
       <button type="button" @click="selectExercise(selected)">Continue workout</button>
     </template>
     <section v-else-if="active" class="day-exercise" :aria-label="active.name">
-      <div class="workout-context">
-        <div class="muted workout-name"><h1>{{ initial.name }}</h1> <span>Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span></div>
-        <div class="workout-actions">
-          <SelectMenu v-if="entries.length > 1" id="day-workout-exercise" label="Select exercise" caption="Change"
-            numbered :options="exerciseOptions" :model-value="active.id" :disabled="busy" @update:model-value="selectExercise" />
-          <button v-if="!atLimit" type="button" class="workout-add" aria-haspopup="dialog" :disabled="busy" @click="adding = true">
-            <span aria-hidden="true">＋</span> Add exercise
-          </button>
-        </div>
-      </div>
       <h2>{{ active.name }}</h2>
+      <p v-if="addedMessage" class="workout-target" role="status">{{ addedMessage }}</p>
       <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">{{ target }}</p>
       <SetFields v-model:cursor="active.cursor" :key="active.workoutId" v-model="active.sets" :busy="busy" :saved="lastSaved.get(active.workoutId)?.sets ?? noSavedSets"
         :planned="planned" :saving="saving" :failed="!!error">
@@ -259,7 +273,7 @@ defineExpose({ flush, workoutChanged, revealSet });
     </div>
   </form>
   <WorkoutExercisePicker v-if="adding" :history="history" :selected-ids="entries.map(entry => entry.id)"
-    :busy="busy" :save-exercise="saveExercise" @add="addExercise" @close="adding = false" />
+    :busy="busy" :linked="!!initial.source" :day="sourceDay" :add="addExercise" @close="adding = false" />
   <dialog ref="finishDialog" class="sheet" aria-labelledby="finish-title">
     <h2 id="finish-title">Finish workout?</h2>
     <p>Saved sets stay in Progress.</p>

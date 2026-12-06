@@ -12,6 +12,7 @@ const props = defineProps<{
   numbered?: boolean;
 }>();
 const value = defineModel<T>({ required: true });
+const emit = defineEmits<{ reselect: [] }>();
 const trigger = useTemplateRef<HTMLSelectElement>('trigger');
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const titleId = useId();
@@ -56,7 +57,9 @@ onDeactivated(close);
 
 function choose(next: T) {
   close();
-  if (!trigger.value?.matches(':disabled')) value.value = next;
+  if (trigger.value?.matches(':disabled')) return;
+  if (value.value === next) emit('reselect');
+  else value.value = next;
 }
 
 function move(event: KeyboardEvent) {
@@ -111,6 +114,7 @@ function move(event: KeyboardEvent) {
             </button>
           </div>
           <p v-else class="catalog-empty" role="status">No matches</p>
+          <footer v-if="$slots.footer"><slot name="footer" :close="close" /></footer>
         </div>
       </dialog>
     </Teleport>
@@ -129,8 +133,8 @@ function move(event: KeyboardEvent) {
   font-weight: 550; line-height: 1.3; background: var(--field-bg); color: var(--text); overflow-wrap: anywhere;
 }
 .select-field.compact .select-caption {
-  gap: 2px; min-height: 44px; padding-inline: 4px; color: var(--accent); border-color: var(--border);
-  background: transparent; font-size: 14px; font-weight: 650;
+  gap: 6px; min-height: 44px; padding-inline: 12px; color: var(--accent); border-color: transparent;
+  background: var(--notice-bg); font-size: 14px; font-weight: 650;
 }
 .select-field:has(:disabled) { opacity: .6; }
 .select-field:has(:focus-visible) .select-caption { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -144,6 +148,7 @@ svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-line
 }
 .select-body.searchable { height: min(82dvh, 600px); }
 .select-body header { margin-inline: 8px 4px; }
+.select-body footer { margin-top: auto; padding: 12px 4px 0; }
 .select-body h2 { font-size: 22px; }
 .select-body .catalog-close { display: grid; place-items: center; background: var(--hover); }
 .select-body .catalog-search { margin: 0 4px 12px; }
