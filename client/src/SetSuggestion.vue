@@ -2,14 +2,13 @@
 import { computed, ref, useTemplateRef } from 'vue';
 import WeightDetails from './WeightDetails.vue';
 import { displayLocale } from './format';
-import type { SetDraft, TrainingSet } from './training';
+import type { SetDraft } from './training';
 import { convertWeightInput, formatWeight, parseWeightGrams, weightInput, weightUnit, type UnitSystem } from './units';
 import type { SaveWeightProfile, StartingWeights } from './weightSuggestion';
 
 const props = defineProps<{
   set: SetDraft;
   first: boolean;
-  previous?: TrainingSet;
   weights: StartingWeights;
   saveProfile: SaveWeightProfile;
 }>();
@@ -21,27 +20,20 @@ const estimate = computed<Choice | undefined>(() => {
   if (estimate && profile) return { label: 'Estimate', caption: 'For ' + reps + ' reps',
     grams: estimate.rounded, system: profile.stepSystem };
 });
-const choices = computed(() => {
-  const list: Choice[] = [];
-  const match = props.weights.match;
-  if (!props.first) {
-    if (props.previous?.grams) list.push({ label: 'Previous set', grams: props.previous.grams,
-      caption: props.previous.reps + ' reps', system: 'metric' });
-  } else {
-    if (match) list.push({ label: 'Last match', caption: match.set.reps + ' reps · ' + shortDate.format(match.time),
-      grams: match.set.grams, system: 'metric' });
-    if (estimate.value) list.push(estimate.value);
-  }
-  return list;
+const match = computed<Choice | undefined>(() => {
+  const m = props.weights.match;
+  return m && { label: 'Last match', caption: m.set.reps + ' reps · ' + shortDate.format(m.time),
+    grams: m.set.grams, system: 'metric' };
 });
+const expanded = ref(false);
 const details = ref<'view' | 'edit'>();
 const replacement = useTemplateRef<HTMLDialogElement>('replacement');
 const pending = ref<Choice>();
 const picked = ref('');
 const sameWeight = (choice: Choice) => parseWeightGrams(props.set.weight, props.set.weightSystem) === Math.round(choice.grams);
 const selected = computed(() => {
-  const matching = choices.value.filter(sameWeight);
-  return matching.length === 1 ? matching[0] : matching.find(c => c.label === picked.value);
+  const matches = [estimate.value, match.value].filter(choice => choice && sameWeight(choice));
+  return matches.length === 1 ? matches[0] : matches.find(choice => choice?.label === picked.value);
 });
 
 function apply(choice: Choice) {
@@ -62,30 +54,29 @@ function choose(choice: Choice) {
 </script>
 
 <template>
-  <div v-if="choices.length || !set.warmup && weights.canEstimate && (first || weights.profile)" class="set-suggestion" @keydown.enter.stop>
-    <template v-if="choices.length">
-      <strong v-if="first">Choose a starting weight</strong>
-      <div class="weight-choices">
-        <button v-for="choice in choices" :key="choice.label" type="button" class="weight-choice"
-          :class="{ previous: !first }" :aria-pressed="choice === selected"
-          :aria-label="'Use ' + formatWeight(choice.grams) + ' · ' + choice.label"
-          :aria-description="choice.caption" @click="choose(choice)">
-          <span>{{ choice.label }}</span>
-          <strong>{{ formatWeight(choice.grams) }}</strong>
-          <small>{{ choice.caption }}</small>
-          <span aria-hidden="true">{{ choice === selected ? '✓' : '+' }}</span>
-        </button>
-      </div>
-    </template>
-    <button v-if="!set.warmup && weights.profile && weights.canEstimate" type="button" class="quiet weight-info"
-      aria-haspopup="dialog" @click="details = 'view'">
-      <span>{{ estimate ? '1RM · ' + formatWeight(weights.profile.maxGrams) : 'Estimate unavailable' }}</span>
-      Calculation ›
+  <div v-if="estimate || first && (match || weights.canEstimate)" class="set-suggestion" @keydown.enter.stop>
+    <button v-if="estimate && !first" type="button" class="quiet disclosure" :aria-expanded="expanded" @click="expanded = !expanded">
+      Estimate · {{ formatWeight(estimate.grams) }} for {{ weights.reps }} reps
     </button>
-    <div v-else-if="first" class="profile-actions">
-      <button v-if="weights.canEstimate" type="button" class="quiet" aria-haspopup="dialog" @click="details = 'edit'">＋ Add one-rep max</button>
-      <button v-if="weights.match" type="button" class="quiet" aria-haspopup="dialog" @click="details = 'view'">Details ›</button>
-    </div>
+    <section v-if="estimate && (first || expanded)" class="working-weight" aria-label="Estimated working weight">
+      <h3>Estimated working weight</h3>
+      <div>
+        <span><strong>{{ formatWeight(estimate.grams) }}</strong> for {{ weights.reps }} reps</span>
+        <button type="button" :aria-label="'Use ' + formatWeight(estimate.grams) + ' · Estimate'"
+          :aria-pressed="selected === estimate" @click="choose(estimate)">Use</button>
+      </div>
+      <button type="button" class="quiet" aria-haspopup="dialog" @click="details = 'view'">
+        One-rep max · {{ formatWeight(weights.profile!.maxGrams) }} <span aria-hidden="true">›</span>
+      </button>
+    </section>
+    <button v-if="first && match" class="quiet last-match" type="button" :aria-label="'Use ' + formatWeight(match.grams) + ' · Last match'"
+      :aria-pressed="selected === match" :aria-description="match.caption" @click="choose(match)">
+      <span>Last match · {{ match.caption }}</span><strong>Use {{ formatWeight(match.grams) }}</strong>
+    </button>
+    <button v-if="first && !estimate && weights.canEstimate" class="quiet" type="button" aria-haspopup="dialog"
+      @click="details = weights.profile ? 'view' : 'edit'">
+      {{ weights.profile ? 'Estimate unavailable ›' : '＋ Add one-rep max' }}
+    </button>
 
     <WeightDetails v-if="details" :weights="weights" :save-profile="saveProfile" :start-editing="details === 'edit'"
       @close="details = undefined" v-slot="{ close }">
@@ -102,22 +93,12 @@ function choose(choice: Choice) {
 </template>
 
 <style scoped>
-.set-suggestion { margin-bottom: 10px; }
-.weight-choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 7px; }
-.weight-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 3px 4px; text-align: left;
-  color: var(--accent); background: var(--surface); border: 1px solid var(--field-border); border-radius: 14px;
-  padding: 10px clamp(10px, 3vw, 15px); font-size: 14px; font-variant-numeric: tabular-nums; }
-.weight-choice[aria-pressed="true"], .weight-choice:hover { background: var(--notice-bg); border-color: var(--accent); }
-.weight-choice[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
-.weight-choice strong { grid-area: 2 / 1 / 3 / -1; color: var(--text); font-size: clamp(19px, 5.5vw, 24px); letter-spacing: -.035em; }
-.weight-choice small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; font-weight: 500; }
-.weight-choice span:last-child { grid-area: 1 / 2; }
-.weight-choice.previous { grid-template-columns: 1fr auto auto; align-items: center; }
-.previous strong { grid-area: 1 / 2 / 3 / 3; }
-.previous small { grid-column: 1; }
-.previous span:last-child { grid-area: 1 / 3 / 3 / 4; margin-left: 6px; }
-.weight-info.quiet { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; padding-inline: 2px; font-size: 14px; }
-.weight-info span { color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; }
-.profile-actions { display: flex; flex-wrap: wrap; justify-content: space-between; }
-.profile-actions .quiet { padding-inline: 2px; font-size: 14px; }
+.set-suggestion { display: grid; min-width: 0; font-size: 14px; }
+button.quiet { justify-self: start; padding-inline: 2px; font-size: 14px; }
+.working-weight { border-radius: 12px; background: var(--notice-bg); padding: 12px 12px 0; color: var(--accent); }
+.working-weight h3 { font-size: 14px; margin: 0; }
+.working-weight > div, .last-match { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px; width: 100%; }
+.working-weight strong { color: var(--text); font-size: 21px; letter-spacing: -.025em; }
+.working-weight div button { background: var(--surface); color: var(--accent); min-width: 56px; }
+.working-weight button.quiet, .last-match span { font-size: 13px; font-weight: 550; }
 </style>

@@ -58,7 +58,7 @@ watch(completed, list => {
                   <p v-else-if="row.pending" class="entry-status pending">Pending</p>
                   <p v-else-if="!localOnly" class="entry-status">Up to date</p>
                 </div>
-                <SetHistory :sets="session.sets" label="Saved sets" />
+                <SetHistory :sets="session.sets" :planned="session.workout?.plannedSets" label="Saved sets" />
               </article>
             </HistoryList>
           </section>

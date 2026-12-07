@@ -69,6 +69,7 @@ test('unit settings convert existing measurements, charts, and workout drafts', 
   await home(page);
 
   await expect(set.getByLabel('Weight in kg')).toHaveValue('50');
+  await set.getByRole('button', { name: 'Log set' }).click();
   await showHistory(page);
   await page.getByRole('button', { name: 'History for Squat' }).click();
   await expect(dayHistory(page, 'Squat').getByRole('listitem')).toHaveText([/50 kg.*8 reps/, /60 kg.*10 reps/]);

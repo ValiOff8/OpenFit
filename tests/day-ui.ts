@@ -2,11 +2,32 @@ import { expect, type Page } from '@playwright/test';
 
 export const completedExercises = (page: Page) => page.locator('details.day-history');
 export const dayHistory = (page: Page, exercise: string) => page.getByRole('region', { name: 'History for ' + exercise });
-export const dayExercisePicker = (page: Page) => page.getByLabel('Select exercise', { exact: true });
+export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+export const settled = (page: Page) => expect(page.locator('.day-workout')).toHaveAttribute('aria-busy', 'false');
+export const workoutList = (page: Page) => page.getByRole('list', { name: 'Workout exercises' });
+
+export async function overview(page: Page) {
+  const list = workoutList(page);
+  const back = button(page, 'Switch exercise');
+  await expect(list.or(back)).toBeVisible();
+  if (await back.isVisible()) await back.click();
+  return list;
+}
+
+export async function chooseExercise(page: Page, exercise: string | number) {
+  const list = await overview(page);
+  if (typeof exercise === 'string') await list.getByText(exercise, { exact: true }).click();
+  else await list.getByRole('button').nth(exercise).click();
+  await expect(page.locator('.day-exercise')).toBeVisible();
+}
+
+export async function workoutNames(page: Page) {
+  return (await overview(page)).locator('strong');
+}
 
 export async function openAddExercise(page: Page) {
-  await dayExercisePicker(page).click();
-  await page.getByRole('dialog', { name: 'Select exercise' }).getByRole('button', { name: 'Add exercise' }).click();
+  await overview(page);
+  await button(page, 'Add exercise').click();
   return page.getByRole('dialog', { name: 'Add exercise' });
 }
 
@@ -21,15 +42,38 @@ export async function home(page: Page) {
 
 export async function startDay(page: Page) {
   await home(page);
-  const start = page.getByRole('button', { name: /Start workout/ });
-  await expect(start.or(page.getByRole('button', { name: 'Finish', exact: true }))).toBeVisible();
-  if (await start.isVisible()) await start.click();
-  await expect(page.locator('.day-workout')).toBeVisible();
+  const days = page.getByRole('list', { name: 'Training days', exact: true });
+  const workout = page.locator('.day-workout');
+  await expect(days.or(workout)).toBeVisible();
+  if (await days.isVisible()) {
+    const preferred = days.locator('[aria-current=true]');
+    await (await preferred.count() ? preferred : days.getByRole('button').first()).click();
+    await chooseExercise(page, 0);
+  }
+  await expect(workout).toBeVisible();
 }
 
 export async function finishDay(page: Page) {
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.getByRole('button', { name: 'Finish workout' }).click();
+  const list = await overview(page);
+  const empty = button(page, 'Change day').or(button(page, 'Back to training'));
+  if (await empty.isVisible()) {
+    await empty.click();
+  } else {
+    const active = list.getByRole('button').filter({ hasText: /In progress|Target reached|Draft/ });
+    while (await active.count()) {
+      await active.first().click();
+      await button(page, 'Finish exercise').click();
+      await expect(list).toBeVisible();
+    }
+    const finish = button(page, 'Finish workout');
+    if (!await finish.isVisible()) {
+      const skip = button(page, 'Skip unstarted exercises');
+      if (!await skip.isVisible()) await button(page, 'Workout options').click();
+      await skip.click();
+    }
+    await finish.click();
+    await button(page, 'Back to training').click();
+  }
   await expect(page.locator('.day-workout')).toHaveCount(0);
 }
 
@@ -72,14 +116,18 @@ export async function createDay(page: Page, name: string, exercises: string[]) {
 
 export async function enterSets(page: Page, exercise: string, sets: [string, string][]) {
   if (!await page.locator('.day-workout').isVisible()) await startDay(page);
-  const picker = dayExercisePicker(page);
   const editor = page.getByRole('region', { name: exercise, exact: true });
-  await expect(editor.or(picker).first()).toBeVisible({ timeout: 15_000 });
-  if (!await editor.isVisible()) await picker.selectOption({ label: exercise });
+  if (!await editor.isVisible()) await chooseExercise(page, exercise);
+  if (await button(page, 'Reopen exercise').isVisible()) await button(page, 'Reopen exercise').click();
   for (const [index, [weight, reps]] of sets.entries()) {
     const number = index + 1;
     const set = editor.getByRole('group', { name: 'Set ' + number, exact: true });
     const edit = editor.getByRole('button', { name: 'Edit set ' + number, exact: true });
+    if (!await set.isVisible() && !await edit.isVisible()) {
+      const extra = button(page, 'Add extra set');
+      if (await extra.isVisible()) await extra.click();
+      else await editor.getByRole('button', { name: /earlier sets/ }).click();
+    }
     await expect(set.or(edit).first()).toBeVisible();
     if (!await set.isVisible()) await edit.click();
     await set.getByLabel('Weight in kg').fill(weight);

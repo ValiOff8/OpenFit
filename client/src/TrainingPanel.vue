@@ -169,7 +169,7 @@ async function saveEntry() {
   const id = editing.value?.id ?? crypto.randomUUID();
   const measuredAt = measured.toISOString();
   const workout = original?.measuredAt === measuredAt ? original.workout
-    : { id: crypto.randomUUID(), name: original?.workout?.name ?? 'Recorded workout', position: 0 };
+    : { ...original?.workout, id: crypto.randomUUID(), name: original?.workout?.name ?? 'Recorded workout', position: 0 };
   const session: TrainingEntry = { kind: 'session', exerciseId, measuredAt, sets: items, workout };
   if (await props.saveRecord(id, session, editing.value?.stamp)) resetEntry();
 }
@@ -280,12 +280,13 @@ async function acceptServer(row: TrainingRow) {
                     question="Delete this workout?" :disabled="busy" @confirm="remove(row)" />
                 </div>
               </div>
-              <SetHistory v-if="getSession(row.local)" :sets="getSession(row.local)!.sets" label="Local sets" />
+              <SetHistory v-if="getSession(row.local)" :sets="getSession(row.local)!.sets"
+                :planned="getSession(row.local)!.workout?.plannedSets" label="Local sets" />
               <div v-if="row.conflict" class="server-training">
                 <template v-if="getSession(row.remote)">
                   <strong>Server version</strong>
                   <p>{{ dateTime.format(new Date(getSession(row.remote)!.measuredAt)) }}</p>
-                  <SetHistory :sets="getSession(row.remote)!.sets" label="Server sets" />
+                  <SetHistory :sets="getSession(row.remote)!.sets" :planned="getSession(row.remote)!.workout?.plannedSets" label="Server sets" />
                 </template>
                 <p v-else>Server version deleted</p>
                 <button type="button" class="quiet" :disabled="busy" @click="acceptServer(row)">Use server version</button>

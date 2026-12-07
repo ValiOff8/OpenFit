@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import DayHistory from './DayHistory.vue';
-import MuscleMap from './MuscleMap.vue';
-import { beginWorkout, type WorkoutDraft } from './workout';
+import WorkoutSummary from './WorkoutSummary.vue';
+import { beginWorkout, setTarget, type WorkoutDraft } from './workout';
 import ExerciseBrowser from './ExerciseBrowser.vue';
 import ExerciseForm from './ExerciseForm.vue';
 import PlanTargets from './PlanTargets.vue';
 import SelectMenu from './SelectMenu.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
-import WorkoutList from './WorkoutList.vue';
 import WorkoutHistory from './WorkoutHistory.vue';
-import type { SaveWeightProfile } from './weightSuggestion';
 import { availableExercises, exerciseOptionLabel } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale, toDateInput } from './format';
@@ -25,7 +23,6 @@ const props = defineProps<{
   training: ViewRow<TrainingRecord>[];
   busy: boolean;
   planPreferences: PlanPreferences;
-  saveProfile: SaveWeightProfile;
   savePlanPreferences: (preferences: PlanPreferences) => Promise<boolean>;
   saveDay: (id: string, value: TrainingDay | null, stamp?: string) => Promise<boolean>;
   saveExercise: (id: string, value: Exercise) => Promise<boolean>;
@@ -51,17 +48,16 @@ const date = ref(today.value);
 const startDate = computed(() => props.planPreferences.startDates[plan.value?.id ?? ''] ?? today.value);
 const suggested = computed(() => plan.value && suggestedSession(plan.value, date.value, startDate.value));
 const dayOverride = ref('');
-const restPicker = ref<'session' | 'exercise'>();
-const returnDate = ref('');
-const expanded = ref(false);
+const freeWorkout = ref(false);
+const summary = ref<WorkoutDraft>();
+watch(() => props.library, () => { summary.value = undefined; });
 function resetSelection() {
   dayOverride.value = '';
-  expanded.value = false;
-  restPicker.value = undefined;
+  freeWorkout.value = false;
 }
 watch([() => plan.value?.id, date, startDate], () => {
   resetSelection();
-  returnDate.value = '';
+  summary.value = undefined;
 }, { flush: 'sync' });
 const isRest = computed(() => suggested.value === null);
 const sessionId = computed(() => dayOverride.value || suggested.value || '');
@@ -90,38 +86,24 @@ const templateDay = computed<TrainingDay | undefined>(() => plan.value && sessio
 } : undefined);
 const currentDay = computed(() => active.value ? active.value.row.local : templateDay.value);
 const targetSession = computed(() => session.value ?? planCatalog.sessions[currentDay.value?.template?.sessionId ?? '']);
-function exercisesFor(day?: TrainingDay | null, template = targetSession.value) {
+function exercisesFor(day: TrainingDay | null | undefined, template: typeof targetSession.value | undefined) {
   return (day?.exerciseIds ?? []).flatMap((id, index) => {
     const exercise = byId.value.get(id);
     return exercise ? [dayExercise(exercise, template, day?.targets?.[index])] : [];
   });
 }
-const members = computed(() => exercisesFor(currentDay.value));
-const preview = computed(() => {
-  if (!upcoming.value) return;
-  const { date, sessionId } = upcoming.value;
-  const template = planCatalog.sessions[sessionId];
-  const day = personalDay(sessionId)?.day ?? { name: template.name, exerciseIds: sessionExercises(template) };
-  const tomorrow = new Date(today.value);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  return { date, tomorrow: date === tomorrow.toISOString().slice(0, 10),
-    name: day.name, template, exercises: exercisesFor(day, template) };
-});
-const overview = computed(() => currentDay.value
-  ? { name: currentDay.value.name, exercises: members.value, template: targetSession.value }
-  : preview.value);
-const structured = computed(() => overview.value?.template?.blocks.some(block => block.format !== 'sets' || block.sourceUrl));
-function previewTime() {
-  const now = new Date();
-  return date.value === today.value ? now : new Date(date.value + toDateInput(now.toISOString()).slice(10));
-}
-const muscles = computed(() => overview.value?.exercises.flatMap(item =>
-  exercises.value.find(exercise => exercise.id === item.id)?.muscleGroup ?? []) ?? []);
-const totalSets = computed(() => {
-  const counts = overview.value?.exercises.map(member =>
-    member.override?.sets ?? exerciseItems(overview.value?.template, member.id)[0]?.item.sets);
-  return counts?.every(n => n) ? counts.reduce<number>((sum, n) => sum + n!, 0) : 0;
-});
+const members = computed(() => exercisesFor(currentDay.value, targetSession.value));
+const trainingDays = computed(() => dayOptions.value.filter(option => option.value).map(({ value, label }) => {
+  const personal = plan.value ? personalDay(value) : days.value.find(({ row }) => row.id === value);
+  const template = planCatalog.sessions[plan.value ? value : personal?.day.template?.sessionId ?? ''];
+  const day = personal?.day ?? { name: label, exerciseIds: sessionExercises(template) };
+  const items = exercisesFor(day, template);
+  const targets = items.map(setTarget);
+  const sets = targets.every(Boolean) ? targets.reduce<number>((n, count) => n + count!, 0) : 0;
+  return { value, label, sets, size: items.length, disabled: !items.length || !!personal?.row.conflict,
+    scheduled: !!plan.value?.schedule && value === suggested.value,
+    preferred: value === (plan.value ? sessionId.value : selected.value) };
+}));
 const week = computed(() => {
   if (!plan.value?.schedule || !date.value) return [];
   const start = new Date(date.value);
@@ -148,42 +130,39 @@ const creatingExercise = ref(false);
 const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const error = ref('');
 function backToToday() {
-  date.value = returnDate.value || today.value;
+  date.value = today.value;
   resetSelection();
 }
-function closePicker() { restPicker.value = undefined; }
+function closePicker() { freeWorkout.value = false; }
 const backAction = computed(() => {
   if (props.library && form.value && creatingExercise.value) return () => { creatingExercise.value = false; };
   if (browser.value?.backAction) return browser.value.backAction;
   if (props.library) {
     if (form.value) return () => { form.value = undefined; };
   } else {
-    if (restPicker.value) return closePicker;
-    if (returnDate.value || (isRest.value && dayOverride.value)) return backToToday;
+    if (summary.value) return () => { summary.value = undefined; };
+    if (freeWorkout.value) return closePicker;
+    if (date.value !== today.value) return backToToday;
   }
 });
-function afterWorkout(measuredAt?: string) {
+function afterWorkout(measuredAt?: string, completed?: WorkoutDraft) {
   closePicker();
   if (measuredAt) {
     if (isRest.value) resetSelection();
     date.value = toDateInput(measuredAt).slice(0, 10);
+    summary.value = completed;
   }
 }
 defineExpose({ backAction, afterWorkout });
-function startWorkout(id?: string) {
+function startWorkout(id: string) {
+  selectDay(id);
   if (!members.value.length) return;
   const draft = beginWorkout(currentDay.value!.name, members.value, date.value);
   draft.source = active.value ? { dayId: active.value.row.id } : currentDay.value!.template;
-  if (id) draft.selected = id;
   emit('start', draft);
 }
 function logExercise(id: string) {
-  emit('start', beginWorkout('Free workout', [dayExercise(byId.value.get(id)!)], date.value));
-}
-function visitNext(next: string) {
-  const origin = date.value;
-  date.value = next;
-  returnDate.value = origin;
+  emit('start', { ...beginWorkout('Free workout', [dayExercise(byId.value.get(id)!)], date.value), overview: false });
 }
 function selectDay(id: string) {
   resetSelection();
@@ -210,6 +189,7 @@ function followCalendar() {
 }
 onMounted(() => { followCalendar(); document.addEventListener('visibilitychange', updateToday); });
 onActivated(updateToday);
+onDeactivated(() => { summary.value = undefined; });
 onUnmounted(() => { window.clearTimeout(midnight); document.removeEventListener('visibilitychange', updateToday); });
 
 function openForm(edit = false) {
@@ -300,62 +280,49 @@ async function remove() {
 </script>
 
 <template>
-  <section v-if="!library" class="training-home">
+  <WorkoutSummary v-if="!library && summary && !running" :workout="summary" @close="summary = undefined" />
+  <section v-else-if="!library" class="training-home">
     <div class="home-heading">
       <h1>Training</h1>
       <button class="quiet" type="button" @click="planOpen = true; emit('plans')">{{ shortDate.format(new Date(date || today)) }}</button>
     </div>
-    <button v-if="date !== today || dayOverride" class="quiet" type="button" @click="backToToday">‹ Back to {{ returnDate ? shortDate.format(new Date(returnDate)) : 'today' }}</button>
+    <button v-if="date !== today" class="quiet" type="button" @click="backToToday">‹ Back to today</button>
     <button v-if="running" type="button" class="start-workout" @click="emit('home')">Return to workout</button>
-    <template v-if="restPicker === 'exercise'">
+    <template v-if="freeWorkout">
       <button type="button" class="quiet back" @click="closePicker">‹ Back to training</button>
       <div class="card catalog-surface"><h2>Choose an exercise</h2>
         <ExerciseBrowser ref="browser" :exercises="exercises" :selected-ids="[]" :busy="busy || running" @choose="logExercise" />
       </div>
     </template>
     <template v-else>
-      <WorkoutHistory v-if="!running && date" :key="date" :rows="training" :day="date" :busy="busy" @edit="emit('start', $event)" />
-      <div v-if="preview" class="rest-context">
-        <h2>{{ isRest ? 'Rest day' : 'Before plan start' }}</h2>
-        <p class="muted">Next workout · {{ preview.tomorrow ? 'Tomorrow' : shortDate.format(new Date(preview.date)) }}</p>
-      </div>
-      <section v-if="overview" class="card workout-preview">
-        <div class="workout-hero">
-          <div>
-            <p>{{ plan?.name ?? 'My training day' }}</p>
-            <h2>{{ overview.name }}</h2>
-            <small>{{ overview.exercises.length }} {{ overview.exercises.length === 1 ? 'exercise' : 'exercises' }}<template v-if="totalSets"> · {{ totalSets }} {{ totalSets === 1 ? 'set' : 'sets' }}</template></small>
-          </div>
-          <MuscleMap v-if="muscles.length" :group="muscles[0]" :highlight="muscles" />
-        </div>
-        <div class="preview-actions">
-          <WorkoutList v-if="!preview && (!expanded || !structured)" :exercises="expanded ? members : members.slice(0, 3)"
-            :history="training" :time="previewTime()" :profiles="planPreferences.weightProfiles" :save-profile="saveProfile"
-            :busy="busy || running" @select="startWorkout" />
-          <button v-if="preview || members.length > 3 || structured" type="button" class="quiet disclosure" :aria-expanded="expanded" @click="expanded = !expanded">
-            {{ expanded ? 'Show less' : preview ? 'Preview workout' : 'View all exercises' }}
-          </button>
-          <PlanTargets v-if="expanded && (preview || structured)" :exercises="overview.exercises" :session="overview.template" />
-          <button v-if="preview && expanded" class="quiet" type="button" @click="visitNext(preview.date)">Go to {{ shortDate.format(new Date(preview.date)) }} ›</button>
-        </div>
-      </section>
-      <button v-if="currentDay && !running" class="start-workout" type="button" :disabled="busy || !members.length" @click="startWorkout()">▷ Start workout<template v-if="date && date !== today"> · {{ shortDate.format(new Date(date)) }}</template></button>
-      <div v-if="!overview && !running" class="card first-training">
+      <template v-if="trainingDays.length && !running">
+        <h2>{{ !date || date === today ? 'What are you training today?' : 'Choose a workout for ' + shortDate.format(new Date(date)) }}</h2>
+        <p class="plan-label">{{ plan?.name ?? 'My training days' }}</p>
+        <p v-if="isRest" class="muted rest-context">Rest day · You can still choose any workout.<template v-if="upcoming"><br>
+          Next scheduled · {{ shortDate.format(new Date(upcoming.date)) }} · {{ personalDay(upcoming.sessionId)?.day.name ?? planCatalog.sessions[upcoming.sessionId].name }}
+        </template></p>
+        <ul class="card training-choices" aria-label="Training days">
+          <li v-for="(item, index) in trainingDays" :key="item.value">
+            <button type="button" class="quiet" :aria-current="item.preferred || undefined" :disabled="busy || item.disabled" @click="startWorkout(item.value)">
+              <span class="choice-index" aria-hidden="true">{{ index + 1 }}</span>
+              <span>{{ item.label }}
+                <small v-if="item.disabled">Review this day in Plans &amp; exercises</small>
+                <small v-else>{{ item.size }} {{ item.size === 1 ? 'exercise' : 'exercises' }}<template v-if="item.sets"> · {{ item.sets }} {{ item.sets === 1 ? 'set' : 'sets' }}</template><b v-if="item.scheduled"> · Scheduled</b></small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </li>
+        </ul>
+        <p class="muted">Edit your plan in <strong>Plans &amp; exercises</strong>.</p>
+        <button type="button" class="quiet" @click="freeWorkout = true">＋ Train without a plan</button>
+      </template>
+      <div v-else-if="!running" class="card first-training">
         <h2>Start training</h2>
         <p class="muted">Pick an exercise to log your first set.</p>
-        <button type="button" @click="restPicker = 'exercise'">Train without a plan</button>
+        <button type="button" @click="freeWorkout = true">Train without a plan</button>
         <button class="quiet" type="button" @click="emit('plans')">Choose a plan ›</button>
       </div>
-      <template v-else-if="!running">
-        <button v-if="preview" class="quiet disclosure" type="button" :aria-expanded="restPicker === 'session'"
-          @click="restPicker = restPicker ? undefined : 'session'">Train {{ date === today ? 'today' : 'this day' }} anyway</button>
-        <div v-if="restPicker === 'session'" class="card rest-sessions">
-          <button v-for="id in plan!.sessionIds" :key="id" class="quiet" type="button" @click="resetSelection(); dayOverride = id">
-            {{ personalDay(id)?.day.name ?? planCatalog.sessions[id].name }}
-          </button>
-        </div>
-        <button type="button" class="quiet" @click="restPicker = 'exercise'">＋ Train without a plan</button>
-      </template>
+      <WorkoutHistory v-if="!running && date" :key="date" :rows="training" :day="date" :busy="busy" @edit="emit('start', $event)" />
       <slot name="weight" />
     </template>
   </section>
@@ -400,7 +367,7 @@ async function remove() {
           </div>
         </div>
         <PlanTargets v-if="currentDay && showTargets" :key="targetSession?.name ?? active?.row.id" :session="targetSession" :exercises="members" />
-        <button v-if="currentDay || preview" type="button" class="to-training" @click="emit('home')">{{ running ? 'Return to workout' : 'Go to training' }}</button>
+        <button v-if="trainingDays.length" type="button" class="to-training" @click="emit('home')">{{ running ? 'Return to workout' : 'Go to training' }}</button>
       </template>
       <form v-else v-show="!creatingExercise" class="day-form" @submit.prevent="save">
         <h2>{{ form.stamp ? 'Edit training day' : form.template ? 'Customize training day' : 'New training day' }}</h2>

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { estimateWeight, targetReps, weightTarget, type WeightProfile } from '../client/src/weightSuggestion';
-import { startDay, home, choosePlan, dayExercisePicker, finishDay, goToDays } from './day-ui';
+import { startDay, home, choosePlan, chooseExercise, finishDay, goToDays } from './day-ui';
 import { backdate } from './entry-date-ui';
 import { addTraining, goToTraining, setFields } from './training-ui';
 
@@ -31,7 +31,7 @@ test('first set offers both sources, preserves reps and confirms replacements ac
   const first = setFields(page, 1);
   const button = (name: string) => first.getByRole('button', { name, exact: true });
   const details = page.getByRole('dialog');
-  const calculation = first.getByRole('button', { name: /Calculation/ });
+  const calculation = first.getByRole('button', { name: /^One-rep max ·/ });
   const weight = first.getByLabel('Weight in kg');
   const reps = first.getByLabel('Reps', { exact: true });
   await first.getByRole('button', { name: /Add one-rep max/ }).click();
@@ -57,7 +57,7 @@ test('first set offers both sources, preserves reps and confirms replacements ac
   await button('Use 60 kg').click();
   await expect(weight).toHaveValue('60');
   await expect(reps).toBeEmpty();
-  await expect(page.getByText('Complete sets save automatically.')).toBeVisible();
+  await expect(button('Log set')).toBeVisible();
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('radio', { name: 'Imperial' }).check();
   await choosePlan(page, 'bb-full-body');
@@ -79,19 +79,11 @@ test('first set offers both sources, preserves reps and confirms replacements ac
   await reps.fill('9');
   await reps.press('Enter');
   const next = setFields(page, 2);
-  const previous = next.getByRole('button', { name: 'Use 57.5 kg · Previous set' });
-  await expect(previous).toContainText('9 reps');
-  await previous.click();
+  await expect(next.getByLabel('Weight in kg')).toHaveValue('57.5');
   await expect(next.getByLabel('Reps')).toBeEmpty();
-  await expect(page.getByText('1 set saved on this device')).toBeVisible();
+  await expect(next.getByRole('button', { name: /Estimate · 60 kg for 10 reps/ })).toBeVisible();
   await finishDay(page);
-  const preview = page.locator('.workout-list li').first();
-  await expect(preview).toContainText('57.5 kg');
-  await expect(preview).toContainText('Last match');
-  await page.screenshot({ path: info.outputPath('preview.png') });
-  await preview.getByRole('button').click();
-  await expect(details).toContainText('60 kg');
-  await details.getByRole('button', { name: 'Start with this exercise' }).click();
+  await startDay(page);
   const last = button('Use 57.5 kg · Last match');
   await expect(last).toContainText('9 reps');
   await expect(estimate).toBeVisible();
@@ -101,16 +93,16 @@ test('first set offers both sources, preserves reps and confirms replacements ac
   await expect(reps).toBeEmpty();
   await expect(reps).toBeFocused();
   await reps.fill('8');
-  await expect(page.getByText('1 set saved on this device')).toBeVisible();
+  await expect(page.locator('.logged-sets')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('first-set.png') });
   await last.click();
   await details.getByRole('button', { name: 'Replace with 57.5 kg' }).click();
   await expect(weight).toHaveValue('57.5');
   await expect(reps).toHaveValue('8');
-  await page.getByRole('button', { name: /Overview/ }).click();
-  await expect(preview).toContainText('1 set');
-  await page.getByRole('button', { name: 'Continue workout' }).click();
+  await page.getByRole('button', { name: 'Switch exercise' }).click();
+  await expect(page.locator('.training-choices li').first()).toContainText('Draft');
+  await chooseExercise(page, 0);
   await expect(last).toHaveAttribute('aria-pressed', 'true');
   await calculation.click();
   await page.screenshot({ path: info.outputPath('details.png') });
@@ -137,35 +129,31 @@ test('history matches exercise, date and rep range without treating a heavy set 
   await startDay(page);
   const first = setFields(page, 1);
   await expect(first.getByRole('button', { name: 'Use 55 kg' })).toBeVisible();
-  await first.getByRole('button', { name: /Details/ }).click();
-  await expect(first).toContainText('25 Mar 2026');
-  await first.getByRole('button', { name: 'Use a known max' }).click();
+  await expect(first.getByRole('button', { name: /Last match/ })).toContainText('25 Mar');
+  await first.getByRole('button', { name: /Add one-rep max/ }).click();
   await expect(page.getByRole('dialog').getByLabel('One-rep max')).toBeEmpty();
   await first.getByRole('button', { name: 'Close' }).click();
-  await dayExercisePicker(page).selectOption({ index: 1 });
+  await chooseExercise(page, 1);
   await expect(first.getByRole('button', { name: /Add one-rep max/ })).toBeVisible();
 });
 
-test('a profile saved in the preview works immediately but never suggests a maximum from after the workout', async ({ page }) => {
+test('a profile saved for the exercise works immediately but never suggests a maximum from after the workout', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-03-30T12:00:00'));
   await page.goto('/');
   await goToDays(page);
   await choosePlan(page, 'bb-upper-lower');
-  await home(page);
-  const preview = page.locator('.workout-list li').first();
+  await startDay(page);
   const details = page.getByRole('dialog');
-  await preview.getByRole('button').click();
-  await details.getByRole('button', { name: 'Use a known max' }).click();
+  await page.getByRole('button', { name: /Add one-rep max/ }).click();
   await details.getByLabel('One-rep max').fill('100');
   await details.getByLabel('Rep target').fill('10');
   await details.getByRole('button', { name: 'Save estimate' }).click();
-  await expect(preview).toContainText('75 kg');
-  await startDay(page);
+
   const first = setFields(page, 1);
-  await expect(first.getByRole('button', { name: /Estimate$/ })).toContainText('75 kg');
+  await expect(first.locator('.working-weight')).toContainText('75 kg');
   await backdate(page, '2026-03-29T12:00');
   await expect(first.getByRole('button', { name: /Use 75 kg/ })).toHaveCount(0);
-  await first.getByRole('button', { name: /Calculation/ }).click();
+  await first.getByRole('button', { name: /Estimate unavailable/ }).click();
   await expect(details).toContainText('dated after');
 });
 
@@ -188,14 +176,14 @@ test('without a rep range both sources remain distinct even if their weights agr
   await details.getByRole('button', { name: 'Save estimate' }).click();
   const last = first.getByRole('button', { name: 'Use 70 kg · Last match' });
   const estimate = first.getByRole('button', { name: 'Use 70 kg · Estimate' });
-  await expect(estimate).toContainText('10 reps');
+  await expect(first.locator('.working-weight')).toContainText('10 reps');
   await last.click();
   await expect(last).toHaveAttribute('aria-pressed', 'true');
   await expect(estimate).toHaveAttribute('aria-pressed', 'false');
   await estimate.click();
   await expect(estimate).toHaveAttribute('aria-pressed', 'true');
   await expect(last).toHaveAttribute('aria-pressed', 'false');
-  await first.getByRole('button', { name: /Calculation/ }).click();
+  await first.getByRole('button', { name: /^One-rep max ·/ }).click();
   await details.getByRole('button', { name: 'Edit estimate' }).click();
   await details.getByLabel('One-rep max').fill('100');
   await details.getByRole('button', { name: 'Save estimate' }).click();

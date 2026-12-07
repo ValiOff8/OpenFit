@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openTraining, sealTraining } from '../client/src/crypto';
-import { isTrainingRecord, type TrainingEntry } from '../client/src/training';
-import { choosePlan, finishDay, goToDays, home, startDay } from './day-ui';
+import { countSets, editSet, isTrainingRecord, type TrainingEntry } from '../client/src/training';
+import { resumeWorkout } from '../client/src/workout';
+import { chooseExercise, settled, openAddExercise, workoutList, choosePlan, finishDay, goToDays, home, startDay } from './day-ui';
 
 test.use({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Berlin' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const history = (page: Page) => page.getByRole('region', { name: 'Workout history' });
 const records = (page: Page) => history(page).getByRole('button', { name: /View sets/ });
 const detail = (page: Page) => page.getByRole('dialog', { name: 'Recorded workout' });
-const warmup = (page: Page) => button(page, 'Warm-up');
+
 async function startMonday(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-30T17:30:00+01:00'));
   await page.goto('/');
@@ -20,7 +21,8 @@ async function set(page: Page, kg: number, reps: number) {
   const editor = page.locator('.current-set');
   await editor.getByLabel('Weight in kg').fill(String(kg));
   await editor.getByLabel('Reps', { exact: true }).fill(String(reps));
-  await expect(page.getByText(/saved on this device/)).toBeVisible();
+  await button(page, 'Log set').click();
+  await settled(page);
 }
 
 test('old encrypted sets stay working sets and the largest marked entry fits the sync limit', async () => {
@@ -28,7 +30,7 @@ test('old encrypted sets stay working sets and the largest marked entry fits the
   const id = crypto.randomUUID();
   const old: TrainingEntry = { kind: 'session', exerciseId: id, measuredAt: new Date().toISOString(),
     sets: [{ grams: 500000, reps: 1000 }] };
-  const full: TrainingEntry = { ...old, workout: { id, name: '\u0001'.repeat(64), position: 99 },
+  const full: TrainingEntry = { ...old, workout: { id, name: '\u0001'.repeat(64), position: 99, plannedSets: 30 },
     sets: Array.from({ length: 30 }, () => ({ ...old.sets[0], warmup: true })) };
   for (const entry of [old, full]) {
     const cipher = await sealTraining(key, 'device', id, entry);
@@ -41,7 +43,7 @@ test('old encrypted sets stay working sets and the largest marked entry fits the
 test('completion stays on its date after navigation and restart, even with two identical timestamps', async ({ page }, info) => {
   await startMonday(page);
   await set(page, 70, 8);
-  await button(page, 'Next exercise').click();
+  await chooseExercise(page, 1);
   await set(page, 50, 12);
   await finishDay(page);
   const workouts = records(page);
@@ -49,7 +51,7 @@ test('completion stays on its date after navigation and restart, even with two i
   await goToDays(page);
   await page.getByLabel('Training date').fill('2026-12-01');
   await home(page);
-  await expect(page.getByRole('heading', { name: 'Lower Body A' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Lower Body A.*Scheduled/ })).toBeVisible();
   await expect(history(page)).toHaveCount(0);
   await page.reload();
   await expect(workouts).toHaveCount(1);
@@ -77,60 +79,127 @@ test('completion stays on its date after navigation and restart, even with two i
   await expect(detail(page).getByRole('listitem')).toHaveText([/80 kg.*5 reps/]);
 });
 
-test('warm-ups survive restart and edits without meeting targets or influencing progress and suggestions', async ({ page }, info) => {
-  await startMonday(page);
-  await warmup(page).click();
-  await page.locator('.current-set').getByLabel('Weight in kg').fill('20');
-  await expect(page.getByText('Complete sets save automatically.')).toBeVisible();
+test('choose any plan day today, finish short, add an extra and keep a new exercise out of the plan', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T17:30:00+01:00'));
+  await page.goto('/');
+  await goToDays(page);
+  await choosePlan(page, 'bb-body-part');
+  await home(page);
+  const days = page.getByRole('list', { name: 'Training days' });
+  const backDay = days.getByRole('button').nth(1);
+  await expect(backDay).not.toContainText('Scheduled');
+  await page.screenshot({ path: info.outputPath('days.png') });
+  await backDay.click();
+  const list = workoutList(page);
+  const original = ['Overhand Lat Pulldown', 'Seated Cable Row', 'Bench-Supported Single-Arm Dumbbell Row'];
+  await expect(list.locator('strong')).toHaveText(original);
+  await chooseExercise(page, original[1]);
+  await expect(button(page, 'Warm-up')).toHaveCount(0);
+  await set(page, 50, 10);
+  await set(page, 50, 8);
+  await expect(button(page, 'Add extra set')).toHaveCount(0);
+  await button(page, 'Finish exercise').click();
+  await expect(list).toContainText('Finished · 2 of 3 sets');
+  await chooseExercise(page, original[0]);
+  await page.getByRole('button', { name: /Add one-rep max/ }).click();
+  await page.getByRole('dialog').getByLabel('One-rep max').fill('80');
+  await page.getByLabel('Rep target').fill('10');
+  await button(page, 'Save estimate').click();
+  await expect(page.locator('.working-weight')).toContainText('60 kg for 10 reps');
+  await page.screenshot({ path: info.outputPath('estimate.png') });
+  await button(page, 'Use 60 kg · Estimate').click();
+  await expect(page.getByRole('textbox', { name: 'Weight in kg' })).toHaveValue('60');
+  await expect(page.getByLabel('Reps', { exact: true })).toBeEmpty();
+  for (const r of [10, 10, 9, 8]) await set(page, 60, r);
+  await button(page, 'Add extra set').click();
+  await set(page, 40, 10);
+  await button(page, 'Finish exercise').click();
+  await expect(button(page, 'Finish workout')).toHaveCount(0);
+  await chooseExercise(page, 2);
+  await button(page, 'Skip exercise').click();
+  await settled(page);
   await page.reload();
-  await expect(warmup(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.current-set').getByLabel('Weight in kg')).toHaveValue('20');
-  await set(page, 20, 10);
-  await page.screenshot({ path: info.outputPath('warmup.png') });
-  await expect(page.locator('.exercise-meter .recorded')).toHaveCount(0);
-  for (const i of [1, 2, 3]) {
-    await button(page, 'Next set').click();
-    await expect(warmup(page)).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.result-heading')).toContainText('Set ' + i + ' of 3');
-    await set(page, 70, 5);
-  }
-  await expect(button(page, 'Add another set')).toBeVisible();
-  await finishDay(page);
+  await expect(button(page, 'Finish workout')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('ready.png') });
+  const picker = await openAddExercise(page);
+  await expect(picker.getByRole('button', { name: 'Add to plan' })).toHaveCount(0);
+  await picker.getByRole('searchbox').fill('ring row');
+  await button(page, 'Ring Row').click();
+  await expect(page.locator('.day-exercise')).toContainText('No set target');
+  await set(page, 0, 8);
+  await button(page, 'Finish exercise').click();
+  await button(page, 'Finish workout').click();
+  const summary = page.getByRole('region', { name: 'Workout summary' });
+  await expect(summary).toContainText('8 sets including 1 extra');
+  await expect(summary).toContainText('Skipped');
+  await expect(summary).toContainText('30 Nov 2026');
+  await page.screenshot({ path: info.outputPath('summary.png') });
+  await button(page, 'Back to training').click();
+  await page.reload();
   await records(page).click();
-  await expect(detail(page)).toContainText('3 working sets · 1 warm-up');
-  await expect(detail(page).getByRole('listitem').first()).toContainText('Warm-up 1');
-  await page.screenshot({ path: info.outputPath('details.png') });
-  await detail(page).getByRole('button', { name: 'Close' }).click();
-  await page.clock.setFixedTime(new Date('2026-12-07T17:00:00+01:00'));
-  await page.reload();
-  await expect(page.locator('.workout-list li').first()).toContainText('Manual');
-  await button(page, 'Progress').click();
-  await button(page, 'Overall').click();
-  const chart = page.getByRole('region', { name: 'All exercises' });
-  await expect(chart.locator('.chart-totals strong')).toHaveText(['1,050 kg', '15', '3']);
-  await expect(chart).toContainText('1 warm-up excluded');
-  await button(page, 'By exercise').click();
-  await button(page, 'Edit workout').click();
-  await expect(page.getByRole('checkbox', { name: 'Warm-up' }).first()).toBeChecked();
-  await page.getByRole('checkbox', { name: 'Warm-up' }).nth(1).check();
-  await page.getByLabel('Reps', { exact: true }).nth(3).fill('8');
-  await button(page, 'Save workout').click();
-  await button(page, 'Overall').click();
-  await expect(records(page)).toHaveText(/Upper Body A.*2 working sets · 2 warm-ups/);
-  await expect(chart.locator('.chart-totals strong')).toHaveText(['910 kg', '13', '2']);
-  await startDay(page);
-  await warmup(page).click();
-  await set(page, 25, 10);
-  await button(page, 'Next set').click();
-  await expect(button(page, 'Use 70 kg · Last match')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Previous set/ })).toHaveCount(0);
+  await expect(detail(page)).toContainText('2 of 3 sets');
+  await expect(detail(page)).toContainText('4 of 4 sets + 1 extra');
+  await expect(detail(page)).toContainText('Added for this workout');
+  await button(page, 'Close').click();
+  await backDay.click();
+  await expect(list.locator('strong')).toHaveText(original);
+  await chooseExercise(page, 0);
+  await expect(button(page, 'Use 60 kg · Last match')).toBeVisible();
 });
 
-test('failed finish keeps the draft, and only warm-ups never count as a working day', async ({ page }) => {
+test('a complete draft survives a switch, an edit and a restart without counting twice', async ({ page }) => {
   await startMonday(page);
-  await warmup(page).click();
+  await set(page, 50, 9);
+  const weight = page.getByRole('textbox', { name: 'Weight in kg' });
+  const reps = page.getByLabel('Reps', { exact: true });
+  await weight.fill('55');
+  await reps.fill('8');
+  await chooseExercise(page, 1);
+  await chooseExercise(page, 0);
+  await expect(page.locator('.logged-sets li')).toHaveCount(1);
+  await button(page, 'Edit set 1').click();
+  await weight.fill('51');
+  await button(page, 'Save changes').click();
+  await settled(page);
+  await page.reload();
+  await expect(weight).toHaveValue('55');
+  await expect(reps).toHaveValue('8');
+  await button(page, 'Finish exercise').click();
+  await button(page, 'Keep editing').click();
+  await button(page, 'Finish exercise').click();
+  await button(page, 'Log set & finish exercise').click();
+  await expect(workoutList(page)).toContainText('Finished · 2 of 3');
+  await chooseExercise(page, 0);
+  await button(page, 'Reopen exercise').click();
+  await expect(weight).toHaveValue('55');
+  await expect(reps).toBeEmpty();
+  await expect(page.locator('.logged-sets li')).toHaveText([/51 kg × 9/, /55 kg × 8/]);
+});
+
+test('upgrading a workout keeps saved sets, legacy warm-ups and pending edits distinct', () => {
+  const id = crypto.randomUUID(), workoutId = crypto.randomUUID(), startedAt = new Date().toISOString();
+  const sets = [{ grams: 25000, reps: 10, warmup: true as const }, { grams: 50000, reps: 9 }];
+  const entries = sets.map(editSet);
+  entries[1].reps = '';
+  const resumed = resumeWorkout({
+    version: 1, selected: id, name: 'Back', startedAt, date: null,
+    entries: [{ name: 'Row', targets: [], id, workoutId, cursor: entries[1].id, sets: entries }],
+    saved: { [workoutId]: { entry: { kind: 'session', exerciseId: id, measuredAt: startedAt, sets },
+      stamp: 'old', setIds: entries.map(s => s.id) } },
+  });
+  const row = resumed.entries[0];
+  expect(countSets(row.sets)).toEqual({ working: 1, warmups: 1 });
+  expect(row.sets[1].reps).toBe('9');
+  expect(row.inputs).toEqual([entries[1]]);
+});
+
+test('a failed finish keeps the workout ready after restart', async ({ page }) => {
+  await startMonday(page);
   await set(page, 30, 10);
-  await button(page, 'Finish').click();
+  await button(page, 'Finish exercise').click();
+  await button(page, 'Workout options').click();
+  await button(page, 'Skip unstarted exercises').click();
+  await settled(page);
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (...args) {
@@ -143,11 +212,7 @@ test('failed finish keeps the draft, and only warm-ups never count as a working 
   await button(page, 'Finish workout').click();
   await expect(page.getByRole('alert')).toBeVisible();
   await page.reload();
-  await expect(warmup(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Finish workout')).toBeVisible();
   await finishDay(page);
-  await expect(records(page)).toHaveText(/0 working sets · 1 warm-up/);
-  await button(page, 'Progress').click();
-  await button(page, 'Overall').click();
-  await expect(page.getByText('Log a working set to see your progress.')).toBeVisible();
-  await expect(page.getByText(/1 warm-up excluded/)).toBeVisible();
+  await expect(records(page)).toHaveText(/1 set/);
 });

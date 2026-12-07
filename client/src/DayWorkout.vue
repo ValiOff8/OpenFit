@@ -1,128 +1,103 @@
 <script setup lang="ts">
-import { computed, onActivated, ref, shallowReactive, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onActivated, ref, useTemplateRef, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
 import { catalogById, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { dateTime, entryTime } from './format';
-import SelectMenu from './SelectMenu.vue';
-import SetFields from './SetFields.vue';
-import SetSuggestion from './SetSuggestion.vue';
+import WorkoutSets from './WorkoutSets.vue';
 import WorkoutExercisePicker from './WorkoutExercisePicker.vue';
-import WorkoutList from './WorkoutList.vue';
-import { countSets, maxDayExercises, maxSetGrams, parseSets, type TrainingDay, type TrainingEntry, type TrainingRecord, type TrainingSet, type WorkoutChange } from './training';
-import { blockTitle, dayExercise, planCatalog } from './trainingPlans';
-import { parseWeightGrams, weightInput, weightUnit } from './units';
+import { maxDayExercises, parseSets, type TrainingEntry, type TrainingRecord, type WorkoutChange } from './training';
+import { blockTitle, dayExercise } from './trainingPlans';
 import { type ViewRow, WorkoutChangedError } from './vault';
 import { startingWeights, type SaveWeightProfile, type WeightProfile } from './weightSuggestion';
-import { workoutDay, workoutEntry, type WorkoutAddition, type WorkoutDraft } from './workout';
-
-type SavedWorkout = { entry: TrainingEntry | null; stamp: string | null; sets: Map<string, TrainingSet> };
+import { exerciseResult, hasInput, reached, workoutEntry, type ExerciseDraft, type WorkoutAddition, type WorkoutDraft } from './workout';
 
 const props = defineProps<{
   initial: WorkoutDraft;
   history: ViewRow<TrainingRecord>[];
-  days: ViewRow<TrainingDay>[];
   profiles?: Record<string, WeightProfile>;
   saveProfile: SaveWeightProfile;
   busy: boolean;
-  finish: () => Promise<boolean>;
+  finish: (summary?: WorkoutDraft) => Promise<boolean>;
   save: (changes: WorkoutChange[], draft: WorkoutDraft, addition?: WorkoutAddition) => Promise<Record<string, string | null>>;
 }>();
 const emit = defineEmits<{ navigate: [restore: () => void] }>();
 const date = ref(props.initial.date);
 const startedAt = props.initial.startedAt;
 const workoutTime = computed(() => entryTime(date.value, startedAt));
-const overview = ref(false);
+const overview = ref(props.initial.overview);
 const adding = ref(false);
-const addedMessage = ref('');
-const sourceDay = computed(() => workoutDay(props.initial.source, props.days)?.day);
 const entries = ref(props.initial.entries);
-const atLimit = computed(() => entries.value.length >= maxDayExercises);
 const selected = ref(props.initial.selected);
+const editor = useTemplateRef<HTMLElement>('editor');
 const finishDialog = useTemplateRef<HTMLDialogElement>('finishDialog');
-const editor = useTemplateRef<HTMLFormElement>('editor');
-const activeIndex = computed(() => Math.max(0, entries.value.findIndex(entry => entry.id === selected.value)));
-const active = computed(() => entries.value[activeIndex.value]);
-const exerciseOptions = computed(() => entries.value.map(entry => ({
-  value: entry.id, label: entry.name, detail: entry.targets[0]?.text
-    ?? (sourceDay.value && !sourceDay.value.exerciseIds.includes(entry.id) ? 'This workout only' : undefined),
-})));
+const active = computed(() => entries.value.find(entry => entry.id === selected.value) ?? entries.value[0]);
+const finished = computed(() => entries.value.filter(item => item.done && item.sets.length).length);
+const skipped = computed(() => entries.value.filter(item => item.done && !item.sets.length).length);
+const ready = computed(() => entries.value.every(item => item.done));
+const empty = computed(() => !entries.value.some(item => item.sets.length || hasInput(item)));
+const unstarted = computed(() => entries.value.filter(item => !item.done && !item.sets.length && !hasInput(item)));
+const atLimit = computed(() => entries.value.length >= maxDayExercises);
 const activeTargets = computed(() => active.value?.targets.map(({ block, text }) =>
   [block && block.format !== 'sets' && blockTitle(block), text].filter(Boolean).join(' · ')
 ) ?? []);
 const weights = computed(() => active.value && startingWeights(active.value, catalogById.get(active.value.id),
   props.history, props.profiles?.[active.value.id], workoutTime.value));
-const planned = computed(() => {
-  const item = active.value;
-  const block = item?.targets[0]?.block;
-  if (item?.targets.length > 1 || block && block.format !== 'sets') return;
-  return item?.override?.sets ?? block?.items.find(row => row.exerciseId === item.id)?.sets;
-});
+function status(entry: ExerciseDraft) {
+  const label = entry.done ? (entry.sets.length ? 'Finished' : 'Skipped')
+    : hasInput(entry) ? 'Draft' : reached(entry) ? 'Target reached' : entry.sets.length ? 'In progress' : '';
+  const detail = entry.sets.length ? exerciseResult(entry.sets, entry.plannedSets)
+    : !label ? entry.targets[0]?.text : '';
+  return [label, detail, entry.added ? 'Added for this workout' : ''].filter(Boolean).join(' · ');
+}
+
 const error = ref('');
 const workoutChanged = ref(false);
 
 const saving = ref(false);
 const finishing = ref(false);
 const busy = computed(() => props.busy || finishing.value);
-const lastSaved = shallowReactive(new Map<string, SavedWorkout>());
-const counts = computed(() => entries.value.map(item => countSets(lastSaved.get(item.workoutId)?.entry?.sets ?? [])));
-const drafts = computed(() => entries.value.map(({ id, workoutId, name, sets }) => ({
-  id, workoutId, name,
-  sets: sets.filter(set => set.weight || set.reps || lastSaved.get(workoutId)?.sets.has(set.id))
-    .map(set => ({ id: set.id, value: parseSets([set])?.[0] })),
-})));
-const incomplete = computed(() => drafts.value.find(entry => entry.sets.some(set => {
-  if (set.value) return false;
-  // A valid first field is normal between sets, including a trailing decimal separator.
-  const draft = entry.id === active.value?.id && active.value.sets.find(item => item.id === set.id);
-  if (!draft || lastSaved.get(entry.workoutId)?.sets.has(set.id)) return true;
-  if (draft.reps) return !!draft.weight || !/^\d+$/.test(draft.reps) || +draft.reps < 1 || +draft.reps > 1000;
-  const grams = parseWeightGrams(draft.weight.replace(/[.,]$/, ''), draft.weightSystem);
-  return !(grams >= 0 && grams <= maxSetGrams);
-})));
-const noSavedSets: ReadonlyMap<string, TrainingSet> = new Map();
+let lastSaved = props.initial.saved;
 const optionsOpen = ref(false);
 let dirty = false;
 let writing: Promise<boolean> | undefined;
-for (const [id, { entry, stamp, setIds }] of Object.entries(props.initial.saved)) {
-  lastSaved.set(id, { entry, stamp, sets: new Map(entry?.sets.map((set, index) => [setIds[index], set])) });
-}
 
-function checkpoint(saved: Map<string, SavedWorkout>): WorkoutDraft {
-  return { ...props.initial, date: date.value, selected: selected.value, entries: entries.value,
-    saved: Object.fromEntries([...saved].map(([id, { entry, stamp, sets }]) =>
-      [id, { entry, stamp, setIds: [...sets.keys()] }])) };
-}
-
-function moveExercise(offset: number) {
-  const entry = entries.value[activeIndex.value + offset];
-  if (entry) selectExercise(entry.id);
+function checkpoint(saved = lastSaved): WorkoutDraft {
+  return { ...props.initial, date: date.value, selected: selected.value, overview: overview.value, entries: entries.value, saved };
 }
 
 function selectExercise(id: string, showOverview = false) {
   const previous = selected.value;
   const wasOverview = overview.value;
-  if (id === previous && showOverview === wasOverview) return;
-  addedMessage.value = '';
   emit('navigate', () => {
-    addedMessage.value = '';
-    selected.value = previous;
-    overview.value = wasOverview;
+    const exists = entries.value.some(item => item.id === previous);
+    selected.value = exists ? previous : entries.value[0].id;
+    overview.value = !exists || wasOverview;
   });
   selected.value = id;
   overview.value = showOverview;
+  optionsOpen.value = false;
   window.scrollTo(0, 0);
+}
+
+function finishExercise() {
+  const entry = active.value;
+  entry.done = true;
+  entry.inputs = [];
+  entry.extraOpen = false;
+  if (entry.added && !entry.sets.length && entries.value.length > 1) {
+    entries.value.splice(entries.value.indexOf(entry), 1);
+  }
+  selectExercise(active.value.id, true);
 }
 
 async function addExercise(exercise: ExerciseChoice, addition: WorkoutAddition) {
   if (atLimit.value || entries.value.some(entry => entry.id === exercise.id)) throw new Error('Cannot add this exercise.');
   if (!await flush()) throw new Error(error.value);
-  const day = addition.permanent ? sourceDay.value : undefined;
-  const entry = workoutEntry(dayExercise({ id: exercise.id, name: exerciseOptionLabel(exercise) },
-    day?.template && planCatalog.sessions[day.template.sessionId], day?.targets?.[day.exerciseIds.indexOf(exercise.id)]));
-  await props.save([], { ...checkpoint(lastSaved), entries: [...entries.value, entry], selected: exercise.id }, addition);
+  const entry = workoutEntry(dayExercise({ id: exercise.id, name: exerciseOptionLabel(exercise) }));
+  entry.added = true;
+  await props.save([], { ...checkpoint(), entries: [...entries.value, entry], selected: exercise.id, overview: false }, addition);
   entries.value.push(entry);
   selectExercise(exercise.id);
-  addedMessage.value = addition.permanent ? 'Added to plan · ' + (day?.name ?? props.initial.name) : 'Added for this workout only';
 }
 
 async function persist() {
@@ -136,26 +111,30 @@ async function persist() {
     return false;
   }
   const changes: WorkoutChange[] = [];
-  const snapshot = new Map<string, SavedWorkout>();
+  const snapshot: WorkoutDraft['saved'] = {};
   const measuredAt = measured.toISOString();
-  for (const { id, workoutId, sets } of drafts.value) {
-    const previous = lastSaved.get(workoutId);
-    const valid = new Map<string, TrainingSet>();
-    for (const set of sets) {
-      const value = set.value ?? previous?.sets.get(set.id);
-      if (value) valid.set(set.id, value);
-    }
-    const entry: TrainingEntry | null = valid.size ? { kind: 'session', exerciseId: id, measuredAt,
-      sets: [...valid.values()], workout: previous?.entry?.workout } : null;
-    if (!entry && !previous) continue;
+  for (const { id, workoutId, sets } of entries.value) {
+    const previous = lastSaved[workoutId];
+    if (!sets.length && !previous) continue;
+    const parsed = parseSets(sets);
+    if (sets.length && !parsed) throw new Error('Could not read a logged set. Check this exercise before finishing.');
+    const entry: TrainingEntry | null = parsed ? { kind: 'session', exerciseId: id, measuredAt,
+      sets: parsed, workout: previous?.entry?.workout } : null;
     const stamp = previous?.stamp ?? null;
-    snapshot.set(workoutId, { entry, stamp, sets: valid });
+    snapshot[workoutId] = { entry, stamp, setIds: sets.map(set => set.id) };
     if (JSON.stringify(entry) !== JSON.stringify(previous?.entry ?? null)) changes.push({ id: workoutId, entry, stamp });
+  }
+  // Removing an added exercise after deleting its last set must delete its history row too.
+  for (const [id, saved] of Object.entries(lastSaved)) {
+    if (!snapshot[id] && saved.entry) {
+      snapshot[id] = { entry: null, stamp: saved.stamp, setIds: [] };
+      changes.push({ id, entry: null, stamp: saved.stamp });
+    }
   }
   try {
     const stamps = await props.save(changes, checkpoint(snapshot));
-    for (const { id } of changes) snapshot.get(id)!.stamp = stamps[id];
-    for (const [id, workout] of snapshot) lastSaved.set(id, workout);
+    for (const { id } of changes) snapshot[id].stamp = stamps[id];
+    lastSaved = snapshot;
     return true;
   } catch (reason) {
     if (!(reason instanceof WorkoutChangedError)) throw reason;
@@ -193,19 +172,21 @@ function flush() {
 }
 
 // Start writing on the input tick. A second input during a write joins the next snapshot.
-watch([date, entries, selected], () => { dirty = true; void flush(); }, { deep: true, immediate: true });
+watch([date, entries, selected, overview], () => { dirty = true; void flush(); }, { deep: true, immediate: true });
 
 async function finish() {
   finishing.value = true;
   const discard = workoutChanged.value;
   try {
-    if (await flush() || discard && workoutChanged.value) await props.finish();
+    await nextTick();
+    if (await flush() || discard && workoutChanged.value) {
+      await props.finish(!discard && finished.value ? checkpoint() : undefined);
+    }
   } finally {
     finishing.value = false;
     finishDialog.value?.close();
   }
 }
-const unfinished = computed(() => drafts.value.some(entry => entry.sets.some(set => !set.value)));
 function revealSet() {
   editor.value?.querySelector('.current-inputs')?.scrollIntoView({ block: 'nearest' });
 }
@@ -214,76 +195,70 @@ defineExpose({ flush, workoutChanged, revealSet });
 </script>
 
 <template>
-  <div class="workout-title">
-    <h1 v-if="overview">{{ initial.name }}</h1>
-    <button v-else class="quiet" type="button" @click="selectExercise(selected, true)">‹ Overview</button>
-    <button type="button" class="quiet" :disabled="busy" @click="finishDialog?.showModal()">Finish</button>
-  </div>
-  <div class="exercise-meter" aria-hidden="true">
-    <span v-for="(item, index) in entries" :key="item.id" :class="{ here: item.id === active.id, recorded: counts[index].working }"></span>
-  </div>
-  <form ref="editor" class="day-workout" @submit.prevent="flush">
-    <p v-if="atLimit" class="muted">This workout has reached the limit of {{ maxDayExercises }} exercises.</p>
-    <div v-if="active" class="workout-context">
-      <div class="muted workout-name">
-        <h1 v-if="!overview">{{ initial.name }}</h1>
-        <span>Exercise {{ activeIndex + 1 }} of {{ entries.length }}</span>
-        <time v-if="Number.isFinite(workoutTime.valueOf())" :datetime="workoutTime.toISOString()">{{ dateTime.format(workoutTime) }}</time>
-      </div>
-      <SelectMenu id="day-workout-exercise" label="Select exercise" :caption="atLimit ? 'Change' : 'Change or add'"
-        numbered :options="exerciseOptions" :model-value="active.id" :disabled="busy"
-        @update:model-value="selectExercise" @reselect="selectExercise(active.id)">
-        <template v-if="!atLimit" #footer="{ close }">
-          <button type="button" class="workout-add" aria-haspopup="dialog" :disabled="busy" @click="close(); adding = true">
-            <span aria-hidden="true">＋</span> Add exercise
-          </button>
-        </template>
-      </SelectMenu>
-    </div>
+  <section ref="editor" class="day-workout" :aria-label="initial.name" :aria-busy="saving || busy">
     <template v-if="overview">
-      <WorkoutList class="card" :exercises="entries" :history="history" :time="workoutTime" :profiles="profiles"
-        :counts="counts"
-        :save-profile="saveProfile" :busy="busy" @select="selectExercise" />
-      <button type="button" @click="selectExercise(selected)">Continue workout</button>
-    </template>
-    <section v-else-if="active" class="day-exercise" :aria-label="active.name">
-      <h2>{{ active.name }}</h2>
-      <p v-if="addedMessage" class="workout-target" role="status">{{ addedMessage }}</p>
-      <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">{{ target }}</p>
-      <SetFields v-model:cursor="active.cursor" :key="active.workoutId" v-model="active.sets" :busy="busy" :saved="lastSaved.get(active.workoutId)?.sets ?? noSavedSets"
-        :planned="planned" :saving="saving" :failed="!!error">
-        <template #suggestion="{ draft, number, previous, focusReps }">
-          <SetSuggestion v-if="weights" :key="draft.id" :set="draft" :first="!draft.warmup && number === 1" :previous="previous"
-            :weights="weights" :save-profile="saveProfile" @applied="focusReps" />
-        </template>
-      </SetFields>
-      <div v-if="entries.length > 1" class="exercise-steps">
-        <button type="button" class="quiet" aria-label="Previous exercise" :disabled="busy || activeIndex === 0" @click="moveExercise(-1)">‹ Previous</button>
-        <button type="button" :class="{ quiet: !planned || counts[activeIndex].working < planned }"
-          aria-label="Next exercise" :disabled="busy || activeIndex === entries.length - 1" @click="moveExercise(1)">Next exercise ›</button>
+      <div class="home-heading">
+        <h1>{{ initial.name }}</h1>
+        <button v-if="empty" type="button" class="quiet" :disabled="busy" @click="finish">{{ initial.source ? 'Change day' : 'Back to training' }}</button>
       </div>
-    </section>
-    <p v-else class="muted">No exercises are available for this training day.</p>
+      <p class="muted">{{ finished }} of {{ entries.length }} exercises finished<template v-if="skipped"> · {{ skipped }} skipped</template></p>
+      <div class="exercise-meter" aria-hidden="true">
+        <span v-for="item in entries" :key="item.id" :class="item.done ? (item.sets.length ? 'recorded' : 'skipped') : item.sets.length || hasInput(item) ? 'here' : ''"></span>
+      </div>
+      <h2>{{ ready ? (finished ? 'Ready to finish' : 'No sets logged') : empty ? 'Choose an exercise' : 'Choose your next exercise' }}</h2>
+      <ul class="card training-choices" aria-label="Workout exercises">
+        <li v-for="(item, index) in entries" :key="item.id">
+          <button type="button" class="quiet" :disabled="busy" @click="selectExercise(item.id)">
+            <span class="choice-index" :class="{ recorded: item.done && item.sets.length }" aria-hidden="true">
+              {{ item.done ? (item.sets.length ? '✓' : '–') : index + 1 }}
+            </span>
+            <span><strong>{{ item.name }}</strong><small v-if="status(item)">{{ status(item) }}</small></span>
+            <span aria-hidden="true">›</span>
+          </button>
+        </li>
+      </ul>
+      <button v-if="ready && finished && !workoutChanged" type="button" :disabled="busy" @click="finish">Finish workout</button>
+      <button v-if="!atLimit" type="button" class="secondary" aria-haspopup="dialog" :disabled="busy" @click="adding = true">
+        <span aria-hidden="true">＋ </span>Add exercise
+      </button>
+      <p v-else class="muted">This workout has reached the limit of {{ maxDayExercises }} exercises.</p>
+    </template>
+    <template v-else>
+      <div class="workout-title">
+        <button type="button" class="quiet" :disabled="busy" @click="selectExercise(selected, true)">
+          <span aria-hidden="true">‹ </span>Switch exercise
+        </button>
+        <h1>{{ initial.name }}</h1>
+      </div>
+      <section class="day-exercise" :aria-label="active.name">
+        <h2>{{ active.name }}</h2>
+        <p v-if="active.added" class="muted">Added for this workout · No set target</p>
+        <p v-for="(target, index) in activeTargets" :key="index" class="workout-target">{{ target }}</p>
+        <WorkoutSets :key="active.workoutId" :entry="active" :busy="busy" :weights="weights"
+          :save-profile="saveProfile" @finish="finishExercise" />
+      </section>
+    </template>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-    <p v-if="incomplete && !saving" class="muted workout-save-status">
-      {{ incomplete.name }} needs 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps in each set.
-    </p>
-    <div v-if="active" class="workout-options">
+    <button v-if="workoutChanged" type="button" class="quiet" @click="finishDialog?.showModal()">Close changed workout</button>
+    <button v-else-if="error" type="button" class="quiet" :disabled="busy || saving" @click="flush">Retry save</button>
+    <div class="workout-options">
       <button class="quiet disclosure" type="button" :aria-expanded="optionsOpen" aria-controls="workout-options" @click="optionsOpen = !optionsOpen">Workout options</button>
       <div v-show="optionsOpen" id="workout-options" class="workout-option-fields">
+        <p class="workout-name muted">
+          <time v-if="Number.isFinite(workoutTime.valueOf())" :datetime="workoutTime.toISOString()">{{ dateTime.format(workoutTime) }}</time>
+        </p>
         <EntryDate v-model="date" id="day-workout-date" label="Workout date and time" :busy="busy" :current-time="startedAt" />
+        <button v-if="overview && !empty && unstarted.length" type="button" class="quiet" :disabled="busy"
+          @click="unstarted.forEach(item => item.done = true); optionsOpen = false">Skip unstarted exercises</button>
       </div>
     </div>
-  </form>
+  </section>
   <WorkoutExercisePicker v-if="adding" :history="history" :selected-ids="entries.map(entry => entry.id)"
-    :busy="busy" :linked="!!initial.source" :day="sourceDay" :add="addExercise" @close="adding = false" />
+    :busy="busy" :add="addExercise" @close="adding = false" />
   <dialog ref="finishDialog" class="sheet" aria-labelledby="finish-title">
-    <h2 id="finish-title">Finish workout?</h2>
-    <p v-if="Number.isFinite(workoutTime.valueOf())">{{ initial.name }} · {{ dateTime.format(workoutTime) }}</p>
-    <p>Saved sets stay in Progress.</p>
-    <p v-if="workoutChanged">This workout changed elsewhere. Finishing discards your unsaved changes.</p>
-    <p v-else-if="unfinished">Unfinished inputs will be discarded.</p>
-    <button type="button" :disabled="busy" @click="finish">Finish workout</button>
+    <h2 id="finish-title">Close changed workout?</h2>
+    <p>This workout changed elsewhere. Closing discards unsaved changes and keeps the latest saved sets in Progress.</p>
+    <button type="button" :disabled="busy" @click="finish">Close workout</button>
     <button type="button" class="quiet" autofocus @click="finishDialog?.close()">Keep training</button>
   </dialog>
 </template>

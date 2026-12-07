@@ -5,7 +5,7 @@ import { _android, expect, test as base, type Page } from '@playwright/test';
 import { goToWeight, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 import { progress, addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
-import { startDay, createDay, dayExercisePicker, dayHistory, enterSets, goToDays, showHistory, showPlan } from './day-ui';
+import { startDay, createDay, settled, workoutNames, dayHistory, enterSets, goToDays, showHistory, showPlan } from './day-ui';
 import { backdate } from './entry-date-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
@@ -124,7 +124,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
     await showPlan(phone);
     await phone.getByLabel('Select training day').selectOption({ label: 'Legday' });
     await startDay(phone);
-    const exercises = (await dayExercisePicker(phone).locator('option').allTextContents()).slice(0, 2);
+    const exercises = (await (await workoutNames(phone)).allTextContents()).slice(0, 2);
     expect(exercises).toHaveLength(2);
     const sets: [string, string][][] = [[['62.5', '8'], ['67.5', '6']], [['105', '10']]];
     let workoutTime: string | null;
@@ -162,7 +162,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
       await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
       await Promise.all([bridgeReply(0), syncNow.click()]);
       for (const [i, name] of exercises.entries()) await enterSets(phone, name, sets[i]);
-      await expect(phone.getByText('1 set saved on this device')).toBeVisible();
+      await settled(phone);
       const firstExercise = exercises[0]!;
       await showHistory(phone);
       await phone.getByRole('button', { name: 'History for ' + firstExercise, exact: true }).click();
@@ -224,7 +224,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await backdate(phone, '2026-03-19T10:00');
   await enterSets(phone, 'Squat', [['60', '8'], ['65', '6']]);
   await enterSets(phone, 'Calf raise', [['25', '12']]);
-  await expect(phone.getByText('1 set saved on this device')).toBeVisible();
+  await settled(phone);
   await expect(phone.getByText('3 pending changes')).toBeVisible();
   await expect(web.getByLabel('Select training day')).toHaveCount(0);
 
@@ -249,7 +249,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await backdate(web, '2026-03-26T10:00');
   await enterSets(web, 'Squat', [['67.5', '7']]);
   await enterSets(web, 'Calf raise', [['27.5', '10']]);
-  await expect(web.getByText('1 set saved on this device')).toBeVisible();
+  await settled(web);
   await expect(web.getByText('2 pending changes')).toBeVisible();
   await web.context().setOffline(false);
   await expect(web.getByText('Synced', { exact: true })).toBeVisible();

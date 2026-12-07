@@ -7,7 +7,7 @@ import SetHistory from './SetHistory.vue';
 import { countSets, describeSets, type TrainingRecord } from './training';
 import { dayExercise } from './trainingPlans';
 import type { ViewRow } from './vault';
-import { beginWorkout, recordedWorkouts, type RecordedWorkout, type WorkoutDraft } from './workout';
+import { beginWorkout, exerciseResult, recordedWorkouts, type RecordedWorkout, type WorkoutDraft } from './workout';
 
 const props = defineProps<{
   rows: ViewRow<TrainingRecord>[];
@@ -76,7 +76,10 @@ function edit(item: RecordedWorkout) {
         <div class="saved-exercises">
           <article v-for="{ id, entry } in selected.exercises" :key="id">
             <h3>{{ exerciseName(entry.exerciseId) }}</h3>
-            <SetHistory :sets="entry.sets" label="Saved sets" />
+            <small v-if="entry.workout?.plannedSets || entry.workout?.added" class="muted">
+              {{ exerciseResult(entry.sets, entry.workout.plannedSets) }}{{ entry.workout.added ? ' · Added for this workout' : '' }}
+            </small>
+            <SetHistory :sets="entry.sets" :planned="entry.workout?.plannedSets" label="Saved sets" />
           </article>
         </div>
         <p v-if="active" class="muted">Finish the current workout before editing another.</p>

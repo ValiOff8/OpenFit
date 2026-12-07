@@ -4,13 +4,14 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 ## Features
 
-- **Start from Training.** See today’s exercises, set targets and suggested starting weights, start the scheduled workout or train without a plan. Tap **Log body weight** to record a measurement from the same screen.
-- **Pick up where you left off.** After a restart, Training reopens the active exercise and set, even if you only entered the weight or reps. The encrypted draft stays on that device. In the self-hosted edition, unlock the same account to resume. Tap **Finish** to end the workout and keep completed sets in your history.
+- **Start from Training.** Choose any day in your active plan or personal training days. The scheduled day is labelled. Choose exercises in any order, or train without a plan. **Log body weight** is also available here.
+- **Pick up where you left off.** After a restart, Training reopens the active exercise and set, even if you only entered the weight or reps. The encrypted draft stays on that device. In the self-hosted edition, unlock the same account to resume. **Switch exercise** leaves the set open so you can come back to it.
 - **Plan your training.** In **Plans & exercises**, search 12 training plans and 3 CrossFit benchmark workouts. Filter plans by days per week, then preview the schedule and exercises before choosing. Change the plan or start date in Settings.
-- **Customize each day.** Reorder exercises, set targets for sets, reps and rest, or build your own training days. On a planned rest day, preview the next workout or train without shifting the schedule.
+- **Customize each day.** Reorder exercises, set targets for sets, reps and rest, or build your own training days. On a planned rest day, see what is scheduled next or train without shifting the schedule.
 - **Find exercises.** Browse 222 exercises and activities by illustrated muscle group, search by name or muscle, or add your own exercises and assign their target muscles.
-- **Log sets.** For the first working set, tap **Last match** to reuse the latest working weight in your planned rep range or **Estimate** to use a weight based on your one-rep max. Check the rep target, reserve and equipment increment under **Calculation**. Only the weight is filled in. Enter the reps you completed and reuse the previous weight in later sets. Completed sets save automatically and remain editable.
-- **Mark warm-ups.** Tap **Warm-up** on a set to log it separately. Only working sets count toward the plan, starting weights and progress charts. Older sets count as working sets until you mark them.
+- **Log sets.** If you have a saved one-rep max, **Estimated working weight** appears above the inputs. Tap **Use** to apply just the weight or tap **One-rep max** to see the calculation. **Last match** shows a previous weight in your rep range. Enter the actual reps and tap **Log set**. The next set starts with the previous weight and blank reps. Use **Edit** to change a logged set.
+- **Finish at your own pace.** Tap **Finish exercise** even if you do fewer sets, or **Add extra set** when you reach the target. Use **Skip exercise** if you leave one out. **Add exercise** applies only to this workout. Once all exercises are finished or skipped, add another exercise or tap **Finish workout** to see the summary. Permanent changes belong in **Plans & exercises**.
+- **Keep earlier records.** Warm-ups from older versions stay in history and remain excluded from working-set totals and estimates. There is no warm-up control for new sets.
 - **Open a finished workout.** On **Training**, tap **View sets** next to a workout on the selected date. Under **Progress → Overall**, the workout history includes all dates. Choose **Add or edit sets** to update that workout. Older records without a workout ID are grouped by exact timestamp where possible and shown as recorded.
 - **Review your history.** In **Progress → Overall**, see training days, volume (weight × reps), reps and sets across all exercises for the selected period. Tap a total to chart it by day. Use **By exercise** to track your heaviest set or edit past workouts. **Body weight** includes a rolling 7-day average. Export any chart and date range as a PNG.
 - **Set your preferences.** Switch between kilograms and pounds or light and dark mode. Log measurements and workouts for today or a past date.
@@ -18,19 +19,19 @@ OpenFit tracks body weight and strength training on Android and the web.
 
 ## Screenshots
 
-The training and workout screenshots show the OpenFit Offline 0.2.14 frontend in a mobile browser viewport. The plan and exercise browser screenshots were taken in an Android emulator running OpenFit Offline 0.2.13. The desktop screenshots show the same frontend in a browser. All screenshots use sample data.
+The training and workout screenshots show the OpenFit Offline frontend in a mobile browser viewport. The plan and exercise browser screenshots were taken in an Android emulator running OpenFit Offline 0.2.13. The desktop screenshots show the same frontend in a browser. All screenshots use sample data.
 
 ### Training and quick weight entry
 
-| Today’s workout | Log body weight |
+| Choose a training day | Log body weight |
 | --- | --- |
-| <img src="docs/screenshots/training.png" width="300" alt="Upper Body A with a 70 kg last match for bench press, a 45 kg estimate for cable rows and manual entry for pulldowns"> | <img src="docs/screenshots/log-weight.png" width="300" alt="Body weight entry open over the Training screen with 74.0 kg ready to save"> |
+| <img src="docs/screenshots/training.png" width="300" alt="Five training days with exercise and set counts. Chest is scheduled and Back can be selected today."> | <img src="docs/screenshots/log-weight.png" width="300" alt="Body weight entry open over the Training screen with 74.0 kg ready to save"> |
 
 ### Logging and resuming a workout
 
 | Starting weight · Dark mode | Resumed set · Light mode |
 | --- | --- |
-| <img src="docs/screenshots/android-dark.png" width="300" alt="First bench press set with a 70 kg last match and a selected 75 kg estimate based on a 100 kg one-rep max"> | <img src="docs/screenshots/android-light.png" width="300" alt="After reopening OpenFit, the first bench press set is saved at 75 kg for 8 reps and set two shows 75 kg with reps left blank"> |
+| <img src="docs/screenshots/android-dark.png" width="300" alt="Overhand lat pulldown with an estimated 60 kg for 10 reps based on an 80 kg one-rep max"> | <img src="docs/screenshots/android-light.png" width="300" alt="After reopening OpenFit, the first pulldown set is logged at 60 kg for 10 reps and set two shows 60 kg with reps left blank"> |
 
 ### Choosing a plan and finding exercises
 

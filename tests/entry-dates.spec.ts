@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { createDay, dayHistory, enterSets, goToDays, newWorkout, showHistory } from './day-ui';
+import { settled, createDay, dayHistory, enterSets, goToDays, newWorkout, showHistory } from './day-ui';
 import { backdate } from './entry-date-ui';
 import { logPast, addExercise, goToTraining, history, saveTraining, setFields } from './training-ui';
 import { register, row } from './weight-ui';
@@ -46,10 +46,10 @@ test('new entries use the current time and a training day keeps its time across 
   await expect(workoutDate).toBeHidden();
   await page.clock.setFixedTime(new Date(dayTime));
   await enterSets(page, 'Squat', [['60', '8']]);
-  await expect(page.getByText('1 set saved on this device')).toBeVisible();
+  await settled(page);
   await page.clock.setFixedTime(new Date('2026-12-01T12:45:00.000Z'));
   await enterSets(page, 'Lunge', [['20', '10']]);
-  await expect(page.getByText('1 set saved on this device')).toBeVisible();
+  await settled(page);
   await showHistory(page);
   for (const exercise of ['Squat', 'Lunge']) {
     await page.getByRole('button', { name: 'History for ' + exercise }).click();

@@ -1,57 +1,89 @@
 import { toDateInput } from './format';
-import { blankSet, editSet, maxDayExercises, type Exercise, type RecordedExercise, type SetDraft, type TrainingDay, type TrainingEntry, type TrainingRecord } from './training';
-import { planCatalog, sessionExercises, type DayExercise } from './trainingPlans';
+import { countSets, describeSets, editSet, maxDayExercises, parseSets, type Exercise, type RecordedExercise, type SetDraft, type TrainingDay, type TrainingEntry, type TrainingRecord } from './training';
+import type { DayExercise } from './trainingPlans';
 import type { ViewRow } from './vault';
 
 type WorkoutSource = { dayId: string } | NonNullable<TrainingDay['template']>;
-export interface WorkoutAddition { permanent: boolean; custom?: Exercise }
+export interface WorkoutAddition { custom?: Exercise }
 
 export interface ExerciseDraft extends DayExercise {
   workoutId: string;
+  plannedSets?: number;
+  added?: boolean;
+  done: boolean;
   sets: SetDraft[];
-  cursor: string;
+  // Only logged sets enter history. An edit has the id of its original set
+  // and can be staged in front of an unfinished new set.
+  inputs: SetDraft[];
+  extraOpen?: boolean;
 }
 
-// Keep the original exercise order/targets independently of later template edits.
-// Each saved set is paired with its input id, including when another row is incomplete.
 export interface WorkoutDraft {
-  version: 1;
+  version: 2;
   completedId?: string;
   source?: WorkoutSource;
   name: string;
   date: string | null;
   startedAt: string;
   selected: string;
+  overview: boolean;
   entries: ExerciseDraft[];
   saved: Record<string, { entry: TrainingEntry | null; stamp: string | null; setIds: string[] }>;
 }
 
-// Resolve the original day against the latest edits, never against the current
-// calendar or the workout entries (which may contain one-time additions).
-export function workoutDay(source: WorkoutSource | undefined, days: ViewRow<TrainingDay>[])
-  : { id?: string; day: TrainingDay } | undefined {
-  if (!source) return;
-  if ('dayId' in source) {
-    const row = days.find(item => item.id === source.dayId);
-    if (row?.local && !row.conflict) return { id: row.id, day: row.local };
-    return;
-  }
-  const matches = days.filter(row => [row.local, row.remote, row.previous].some(day =>
-    day?.template?.planId === source.planId && day.template.sessionId === source.sessionId));
-  if (matches.length) {
-    const [row] = matches;
-    if (matches.length === 1 && row.local && !row.conflict) return { id: row.id, day: row.local };
-    return;
-  }
-  const session = planCatalog.sessions[source.sessionId];
-  if (session && planCatalog.plans.some(plan => plan.id === source.planId && plan.sessionIds.includes(source.sessionId))) {
-    return { day: { name: session.name, exerciseIds: sessionExercises(session), template: source } };
-  }
+export function setTarget(exercise: DayExercise) {
+  const block = exercise.targets[0]?.block;
+  if (exercise.targets.length > 1 || block && block.format !== 'sets') return;
+  return exercise.override?.sets ?? block?.items.find(row => row.exerciseId === exercise.id)?.sets;
+}
+
+export function exerciseResult(sets: readonly { warmup?: boolean }[], planned?: number) {
+  const { working, warmups } = countSets(sets);
+  if (!planned) return describeSets({ working, warmups });
+  return Math.min(working, planned) + ' of ' + planned + (planned === 1 ? ' set' : ' sets') +
+    (working > planned ? ' + ' + (working - planned) + ' extra' : '') +
+    (warmups ? ' · ' + warmups + (warmups === 1 ? ' warm-up' : ' warm-ups') : '');
+}
+
+export function reached(entry: ExerciseDraft) {
+  return !!entry.plannedSets && countSets(entry.sets).working >= entry.plannedSets;
+}
+
+export function hasInput(entry: ExerciseDraft) {
+  return entry.inputs.some(input => input.weight || input.reps || entry.sets.some(set => set.id === input.id));
 }
 
 export function workoutEntry(exercise: DayExercise, previous?: RecordedExercise): ExerciseDraft {
   return { ...exercise, workoutId: previous?.id ?? crypto.randomUUID(),
-    sets: previous ? previous.entry.sets.map(editSet) : [blankSet()], cursor: '' };
+    plannedSets: previous?.entry.workout?.plannedSets ?? setTarget(exercise),
+    added: previous?.entry.workout?.added, done: !!previous, inputs: [],
+    sets: previous ? previous.entry.sets.map(editSet) : [] };
+}
+
+type LegacyDraft = Omit<WorkoutDraft, 'entries' | 'overview' | 'version'> & {
+  version: 1;
+  entries: (DayExercise & { workoutId: string; sets: SetDraft[]; cursor: string })[];
+};
+
+// Version 1 auto-saved complete inputs. Resume with their saved values intact
+// and keep incomplete inputs (including edits) outside history until confirmed.
+export function resumeWorkout(draft: WorkoutDraft | LegacyDraft): WorkoutDraft {
+  if (draft.version === 2) return draft;
+  if (draft.version !== 1) throw new Error('Unknown workout version. Update OpenFit to resume.');
+  const entries = draft.entries.map(({ cursor, sets, ...entry }) => {
+    const previous = draft.saved[entry.workoutId];
+    const logged = previous?.entry?.sets.map((set, i) => ({ ...editSet(set), id: previous.setIds[i] })) ?? [];
+    const inputs = sets.filter(set => {
+      const old = previous?.entry?.sets[previous.setIds.indexOf(set.id)];
+      if (!old) return set.weight || set.reps;
+      const value = parseSets([set])?.[0];
+      return value?.grams !== old.grams || value?.reps !== old.reps || value?.warmup !== old.warmup;
+    });
+    const pinned = inputs.findIndex(set => set.id === cursor);
+    if (pinned > 0) inputs.unshift(...inputs.splice(pinned, 1));
+    return { ...entry, plannedSets: setTarget(entry), done: false, sets: logged, inputs };
+  });
+  return { ...draft, version: 2, overview: false, entries };
 }
 
 export function beginWorkout(name: string, exercises: DayExercise[], day?: string, recorded?: RecordedExercise[]): WorkoutDraft {
@@ -64,7 +96,7 @@ export function beginWorkout(name: string, exercises: DayExercise[], day?: strin
     if (previous) saved[draft.workoutId] = { entry: previous.entry, stamp: previous.stamp, setIds: draft.sets.map(set => set.id) };
     return draft;
   });
-  return { version: 1, name, startedAt, entries, saved, selected: entries[0].id,
+  return { version: 2, overview: true, name, startedAt, entries, saved, selected: entries[0].id,
     completedId: recorded?.[0]?.entry.workout?.id,
     date: day && day !== local.slice(0, 10) ? day + local.slice(10) : null };
 }

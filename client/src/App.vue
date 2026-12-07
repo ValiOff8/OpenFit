@@ -496,19 +496,20 @@ function startWorkout(draft: WorkoutDraft) {
 }
 
 function startExercise(item: ExerciseChoice) {
-  return startWorkout(beginWorkout('Free workout', [dayExercise({ id: item.id, name: exerciseOptionLabel(item) })]));
+  return startWorkout({ ...beginWorkout('Free workout', [dayExercise({ id: item.id, name: exerciseOptionLabel(item) })]), overview: false });
 }
 
-function finishWorkout() {
+function finishWorkout(summary?: WorkoutDraft) {
   return action(async () => {
-    const measuredAt = await vault.value!.finishWorkout();
+    const result = await vault.value!.finishWorkout();
     workout.value = undefined;
     // A completed workout must never be reopened by Back.
     previousPages.value = previousPages.value.filter(page => page.section !== 'workout');
     if (previousPages.value.at(-1)?.section === 'home') previousPages.value.pop();
     section.value = 'home';
     await nextTick();
-    daysPanel.value?.afterWorkout(measuredAt);
+    daysPanel.value?.afterWorkout(result?.measuredAt, result?.changed ? undefined : summary);
+    if (result?.changed) error.value = 'This workout changed elsewhere. Check Progress for the latest saved sets.';
     window.scrollTo(0, 0);
     await refresh();
   }, true);
@@ -526,7 +527,7 @@ async function saveWorkout(changes: WorkoutChange[], draft: WorkoutDraft, additi
   if (!current) throw new Error(__OPENFIT_OFFLINE__ ? 'Open local storage to save this workout.' : 'Unlock your account to save this workout.');
   const stamps = await current.saveWorkout(changes, draft, addition);
   if (section.value === 'workout') exercise.value = draft.selected;
-  if (!changes.length && !addition?.custom && !addition?.permanent) return stamps;
+  if (!changes.length && !addition?.custom) return stamps;
   try { await refresh(); }
   catch (reason) { error.value = describeError(reason); }
   if (!__OPENFIT_OFFLINE__) {
@@ -740,7 +741,7 @@ onUnmounted(() => {
         </KeepAlive>
         <KeepAlive>
           <TrainingDays v-if="section === 'home' || section === 'plans'" ref="daysPanel" :library="section === 'plans'" :running="!!workout"
-            :days="dayRows" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences" :save-profile="saveWeightProfile"
+            :days="dayRows" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences"
             :save-plan-preferences="savePlanPreferences" :save-day="saveDay" :save-exercise="saveTraining" :use-server="useDayServer"
             @exercises="selectSection('exercises')" @home="selectSection('home')" @plans="selectSection('plans')" @start="startWorkout">
             <template #weight>
@@ -750,7 +751,7 @@ onUnmounted(() => {
           </TrainingDays>
         </KeepAlive>
         <KeepAlive v-if="workout">
-          <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows" :days="dayRows"
+          <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows"
             :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile" :busy="busy"
             :save="saveWorkout" :finish="finishWorkout" @navigate="rememberPage" />
         </KeepAlive>

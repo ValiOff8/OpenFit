@@ -1,8 +1,8 @@
 import { api, ApiError } from './api';
 import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
-import { maxDayExercises, type TrainingDay, type TrainingRecord, type WorkoutChange } from './training';
+import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 import type { PlanPreferences } from './trainingPlans';
-import { workoutDay, type WorkoutAddition, type WorkoutDraft } from './workout';
+import { resumeWorkout, type WorkoutAddition, type WorkoutDraft } from './workout';
 
 interface Entry { id: string; version: number; cipher: string | null }
 interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
@@ -211,9 +211,7 @@ export class Vault {
   async activeWorkout(): Promise<WorkoutDraft | undefined> {
     if (!this.state.workoutCipher) return;
     const bytes = await open(this.key, this.state.workoutCipher, this.workoutLabel);
-    const draft: WorkoutDraft = JSON.parse(new TextDecoder().decode(bytes));
-    if (draft.version !== 1) throw new Error('Unknown workout version. Update OpenFit to resume.');
-    return draft;
+    return resumeWorkout(JSON.parse(new TextDecoder().decode(bytes)));
   }
 
   finishWorkout() {
@@ -224,37 +222,29 @@ export class Vault {
       const rows = next.trainingRows = structuredClone(next.trainingRows ?? {});
       const id = draft.completedId ?? crypto.randomUUID();
       let measuredAt: string | undefined;
-      for (const [position, { workoutId }] of draft.entries.entries()) {
+      let changed = false;
+      for (const [position, { workoutId, plannedSets, added }] of draft.entries.entries()) {
         const saved = draft.saved[workoutId];
         const current = rows[workoutId];
         // Finish never replaces a newer edit, deletion or pending conflict.
-        if (!saved?.entry || !current || current.conflict || revision(current) !== saved.stamp) continue;
+        if (!saved?.entry) continue;
+        if (!current || current.conflict || revision(current) !== saved.stamp) {
+          changed = true;
+          continue;
+        }
         measuredAt = saved.entry.measuredAt;
-        const workout = { id, name: draft.name, position };
+        const workout = { id, name: draft.name, position, plannedSets, added: added ? true as const : undefined };
         const previous = saved.entry.workout;
-        if (previous?.id === id && previous.position === position && previous.name === workout.name) continue;
+        if (previous?.id === id && previous.position === position && previous.name === workout.name &&
+            previous.plannedSets === plannedSets && previous.added === workout.added) continue;
         const cipher = await sealTraining(this.key, this.accountId, workoutId, { ...saved.entry, workout });
         this.setCipher(rows, workoutId, cipher);
       }
       // Completion and removal of the active cursor are one durable write.
       delete next.workoutCipher;
       await this.commit(next);
-      return measuredAt;
+      return { measuredAt, changed };
     });
-  }
-
-  private async appendToDay(next: State, draft: WorkoutDraft) {
-    const target = workoutDay(draft.source, await this.days());
-    if (!target) throw new Error('Training day unavailable. Review it in Plans & exercises.');
-    const { day } = target;
-    if (day.exerciseIds.includes(draft.selected)) return;
-    if (day.exerciseIds.length >= maxDayExercises) throw new Error('This training day has reached its exercise limit.');
-    day.exerciseIds.push(draft.selected);
-    day.targets?.push(null);
-    const id = target.id ?? crypto.randomUUID();
-    const cipher = await sealDay(this.key, this.accountId, id, day);
-    next.dayRows = structuredClone(next.dayRows ?? {});
-    this.setCipher(next.dayRows, id, cipher);
   }
 
   saveWorkout(changes: WorkoutChange[], workout: WorkoutDraft, addition?: WorkoutAddition) {
@@ -276,12 +266,11 @@ export class Vault {
         this.setCipher(rows, id, cipher);
         draft.saved[id].stamp = stamps[id] = rows[id] ? revision(rows[id]) : null;
       }
-      // Save the new exercise, any plan update and the workout cursor in one transaction.
+      // New exercises and the active workout are one transaction. Plan days are never written here.
       if (addition?.custom) {
         const cipher = await sealTraining(this.key, this.accountId, draft.selected, addition.custom);
         this.setCipher(rows, draft.selected, cipher);
       }
-      if (addition?.permanent) await this.appendToDay(next, draft);
       next.workoutCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(draft)), this.workoutLabel);
       await this.commit(next);
       return stamps;

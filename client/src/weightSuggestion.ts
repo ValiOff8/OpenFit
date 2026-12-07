@@ -71,9 +71,11 @@ export function lastMatchingSet(rows: ViewRow<TrainingRecord>[], exerciseId: str
     if (conflict || id === workoutId || local?.kind !== 'session' || local.exerciseId !== exerciseId) continue;
     const time = Date.parse(local.measuredAt);
     if (!(time <= before) || (match && time <= match.time)) continue;
-    for (let i = local.sets.length - 1; i >= 0; i--) {
-      const set = local.sets[i];
-      if (!set.warmup && set.grams > 0 && (!range || set.reps >= range[0] && set.reps <= range[1])) {
+    // A lighter extra set must not replace the last planned starting weight.
+    const working = local.sets.filter(set => !set.warmup);
+    for (let i = Math.min(working.length, local.workout?.plannedSets ?? working.length) - 1; i >= 0; i--) {
+      const set = working[i];
+      if (set.grams > 0 && (!range || set.reps >= range[0] && set.reps <= range[1])) {
         match = { set, time };
         break;
       }

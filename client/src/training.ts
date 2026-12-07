@@ -17,6 +17,8 @@ export interface CompletedWorkout {
   id: string;
   name: string;
   position: number;
+  plannedSets?: number;
+  added?: true;
 }
 
 export interface TrainingEntry {
@@ -64,7 +66,7 @@ export function editSet(set: TrainingSet): SetDraft {
   return { ...blankSet(), weight: weightInput(set.grams, 'metric'), reps: String(set.reps), warmup: set.warmup };
 }
 
-export function countSets(sets: readonly TrainingSet[]) {
+export function countSets(sets: readonly { warmup?: boolean }[]) {
   const warmups = sets.filter(set => set.warmup).length;
   return { working: sets.length - warmups, warmups };
 }
@@ -143,6 +145,9 @@ export function isTrainingRecord(value: unknown): value is TrainingRecord {
     (record.workout === undefined || !!record.workout && typeof record.workout.id === 'string' &&
       uuid.test(record.workout.id) && typeof record.workout.name === 'string' &&
       record.workout.name.length > 0 && record.workout.name.length <= maxExerciseName &&
+      (record.workout.plannedSets === undefined || Number.isInteger(record.workout.plannedSets) &&
+        record.workout.plannedSets >= 1 && record.workout.plannedSets <= maxSets) &&
+      (record.workout.added === undefined || record.workout.added === true) &&
       Number.isInteger(record.workout.position) && record.workout.position >= 0 && record.workout.position < maxDayExercises) &&
     typeof record.measuredAt === 'string' && Number.isFinite(Date.parse(record.measuredAt)) &&
     Array.isArray(record.sets) && record.sets.length > 0 && record.sets.length <= maxSets &&

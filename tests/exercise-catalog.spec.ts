@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { startDay, dayExercisePicker, enterSets, goToDays } from './day-ui';
+import { startDay, settled, workoutNames, enterSets, goToDays } from './day-ui';
 import { progress, goToTraining, history } from './training-ui';
 import { register, signIn } from './weight-ui';
 
@@ -49,12 +49,11 @@ test('catalog and custom exercises share search, training days and synced histor
   await expect(page.getByLabel('Training day name')).toHaveValue('Push and pull');
   await page.getByRole('button', { name: 'Save training day' }).click();
   await startDay(page);
-  await expect(dayExercisePicker(page).locator('option')).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
-  await expect(dayExercisePicker(page)).toHaveValue(benchId);
+  await expect(await workoutNames(page)).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await page.context().setOffline(true);
   await enterSets(page, bench, [['50', '8']]);
-  await expect(page.getByText('1 set saved on this device')).toBeVisible();
+  await settled(page);
   await page.reload();
   await signIn(page, account);
   await progress(page);
@@ -77,8 +76,7 @@ test('catalog and custom exercises share search, training days and synced histor
     await signIn(other, account);
     await goToDays(other);
     await startDay(other);
-    await expect(dayExercisePicker(other).locator('option')).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
-    await expect(dayExercisePicker(other)).toHaveValue(benchId);
+    await expect(await workoutNames(other)).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
     await progress(other);
     await other.getByLabel('Select exercise', { exact: true }).selectOption(benchId);
     await expect(history(other).getByText('50 kg', { exact: true })).toBeVisible();
