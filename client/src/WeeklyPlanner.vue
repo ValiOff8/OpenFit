@@ -9,7 +9,7 @@ import { availableExercises } from './exerciseCatalog';
 import { blockTitle, localToday, scheduleIndex, type PlanPreferences, type PlanTemplate } from './trainingPlans';
 import { weekdays, type TrainingDayChoice } from './trainingDayChoices';
 import type { Exercise, TrainingDay, TrainingRecord, WeekSchedule } from './training';
-import { useDayReorder } from './useDayReorder';
+import { useListReorder } from './useListReorder';
 import type { ViewRow } from './vault';
 
 const props = defineProps<{
@@ -75,9 +75,9 @@ async function move(from: number, to: number) {
     notice.value = name + ' moved to ' + weekdays[to] + '.';
   }
 }
-const { from, boundary, fingerY, touchStart, pointerStart, suppressClick, cancel } = useDayReorder(list, (source, edge) => {
+const { from, boundary, fingerY, touchStart, pointerStart, suppressClick, cancel } = useListReorder(list, (source, destination) => {
   const first = visible.value.findIndex(day => day.slot);
-  void move(source, Math.max(first, edge > source ? edge - 1 : edge));
+  void move(source, Math.max(first, destination));
 });
 watch([stamp, date], cancel);
 watch(() => props.preferences.activeId, () => { expanded.value = 0; editing.value = undefined; notice.value = ''; });
@@ -104,7 +104,7 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
         expanded: expanded === i, 'rest-slot': slot?.day.rest, lifted: from === i,
         'insert-before': from >= 0 && boundary === i, 'insert-after': from >= 0 && boundary === 7 && i === 6,
       }">
-        <button type="button" class="weekday-toggle" :data-week-position="i" :aria-expanded="expanded === i" :aria-controls="'weekday-panel-' + i"
+        <button type="button" class="weekday-toggle" data-reorder-item :aria-expanded="expanded === i" :aria-controls="'weekday-panel-' + i"
           :disabled="!slot" @touchstart.passive="slot && !blocked && touchStart($event, i)" @pointerdown="slot && !blocked && pointerStart($event, i)"
           @contextmenu.prevent @click="!suppressClick() && (expanded = expanded === i ? -1 : i)">
           <DayIcon :icon="slot ? dayIcon(slot.day) : 'rest'" />
@@ -131,7 +131,7 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
         </div>
       </article>
     </div>
-    <div v-if="from >= 0" class="drag-day-label" :style="{ top: Math.max(4, fingerY - 46) + 'px' }" aria-hidden="true">
+    <div v-if="from >= 0" class="reorder-label" :style="{ top: Math.max(4, fingerY - 46) + 'px' }" aria-hidden="true">
       {{ visible[from].slot?.day.rest ? 'Rest day' : visible[from].slot?.day.name }}
     </div>
     <p class="visually-hidden" role="status">{{ notice }}</p>
@@ -140,7 +140,7 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
       <input id="weekly-date" v-model="date" type="date">
     </details>
     <button v-if="!preferences.activeId" class="quiet" type="button" @click="emit('savedDays')">Saved training days ›</button>
-    <dialog ref="moveDialog" class="sheet move-weekday" aria-labelledby="move-weekday-title" @click.self="moveDialog?.close()">
+    <dialog ref="moveDialog" class="sheet move-destination" aria-labelledby="move-weekday-title" @click.self="moveDialog?.close()">
       <h2 id="move-weekday-title">Move {{ weekdays[moveFrom] }} to</h2>
       <button v-for="({ label, slot }, i) in visible" :key="label" class="quiet" type="button" :disabled="!slot || i === moveFrom" @click="chooseDestination(i)">{{ label }}</button>
       <button type="button" class="quiet" @click="moveDialog?.close()">Cancel</button>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import DayIconPicker from './DayIconPicker.vue';
 import ExerciseBrowser from './ExerciseBrowser.vue';
 import ExerciseForm from './ExerciseForm.vue';
@@ -7,6 +7,7 @@ import { exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { editTargets, parseTargets } from './exerciseTargets';
 import { maxDayExercises, maxExerciseName, type Exercise, type TrainingDay } from './training';
 import { exerciseItems, planCatalog, type PlanItem } from './trainingPlans';
+import { useListReorder } from './useListReorder';
 
 const props = defineProps<{
   weekday: string; initial: TrainingDay; exercises: ExerciseChoice[]; busy: boolean;
@@ -51,10 +52,32 @@ async function addCustom(exercise: Exercise) {
   const id = crypto.randomUUID();
   if (await props.saveExercise(id, exercise)) add(id);
 }
-function move(index: number, direction: number) {
-  const next = index + direction;
-  if (next < 0 || next >= rows.value.length) return;
-  rows.value.splice(next, 0, rows.value.splice(index, 1)[0]);
+const list = useTemplateRef<HTMLOListElement>('list');
+const moveDialog = useTemplateRef<HTMLDialogElement>('moveDialog');
+const moveFrom = ref(0);
+const notice = ref('');
+function move(source: number, destination: number) {
+  if (props.busy || !rows.value[source] || !rows.value[destination] || source === destination) return;
+  const [row] = rows.value.splice(source, 1);
+  rows.value.splice(destination, 0, row);
+  notice.value = title(row.id) + ' moved to position ' + (destination + 1) + ' of ' + rows.value.length + '.';
+}
+const { from, boundary, fingerY, touchStart, pointerStart, cancel, suppressClick } = useListReorder(list, move);
+watch([rest, () => props.busy, () => rows.value.length], cancel);
+function canHold(event: Event) {
+  return !props.busy && rows.value.length > 1 && event.target instanceof Element &&
+    !event.target.closest('label, input, button:not(.exercise-grip)');
+}
+function openPositions(index: number) {
+  if (suppressClick()) return;
+  moveFrom.value = index;
+  moveDialog.value?.showModal();
+}
+async function choosePosition(index: number) {
+  moveDialog.value?.close();
+  move(moveFrom.value, index);
+  await nextTick();
+  list.value?.querySelectorAll<HTMLButtonElement>('.exercise-grip')[index]?.focus();
 }
 function changeType() {
   if (!rest.value) { confirmRest.value?.showModal(); return; }
@@ -99,8 +122,12 @@ async function save() {
       <DayIconPicker v-model="icon" :day="{ rest: rest || undefined, template: initial.template }" :busy="busy" />
       <template v-if="!rest">
         <h3>Exercises</h3>
-        <ol class="weekly-exercises" aria-label="Exercise order">
-          <li v-for="(row, i) in rows" :key="row.id">
+        <p v-if="rows.length > 1" class="week-hint">Hold and drag an exercise to change the order.</p>
+        <ol ref="list" class="weekly-exercises" aria-label="Exercise order">
+          <li v-for="(row, i) in rows" :key="row.id" data-reorder-item
+            :class="{ lifted: from === i, 'insert-before': boundary === i, 'insert-after': boundary === rows.length && i === rows.length - 1 }"
+            @touchstart.passive="canHold($event) && touchStart($event, i)" @pointerdown="canHold($event) && pointerStart($event, i)"
+            @contextmenu="canHold($event) && $event.preventDefault()">
             <div class="weekly-exercise-heading">
               <span class="week-ordinal" aria-hidden="true">{{ i + 1 }}</span><strong>{{ title(row.id) }}</strong>
               <button type="button" class="quiet danger" :aria-label="'Remove ' + title(row.id)" :disabled="busy" @click="rows.splice(i, 1)">Remove</button>
@@ -111,13 +138,13 @@ async function save() {
                 :aria-label="'Reps for ' + title(row.id)" :disabled="busy" placeholder="8–12"></label>
               <label v-if="showDuration(row.id, base(row.id))">Duration (s)<input v-model="row.fields.duration" inputmode="numeric"
                 :aria-label="'Duration in seconds for ' + title(row.id)" :placeholder="base(row.id)?.durationSecondsRange?.join('–')" :disabled="busy"></label>
-              <div class="exercise-order">
-                <button type="button" class="secondary" :aria-label="'Move ' + title(row.id) + ' up'" :disabled="busy || i === 0" @click="move(i, -1)">↑</button>
-                <button type="button" class="secondary" :aria-label="'Move ' + title(row.id) + ' down'" :disabled="busy || i === rows.length - 1" @click="move(i, 1)">↓</button>
-              </div>
+              <button v-if="rows.length > 1" type="button" class="quiet exercise-grip" :aria-label="'Move ' + title(row.id)"
+                aria-haspopup="dialog" :disabled="busy" @click="openPositions(i)"><span aria-hidden="true"></span></button>
             </div>
           </li>
         </ol>
+        <div v-if="from >= 0" class="reorder-label" :style="{ top: Math.max(4, fingerY - 46) + 'px' }" aria-hidden="true">{{ title(rows[from].id) }}</div>
+        <p class="visually-hidden" role="status">{{ notice }}</p>
         <p v-if="!rows.length" class="muted">No exercises yet.</p>
         <button type="button" class="week-add" :disabled="busy || rows.length >= maxDayExercises" @click="openPicker">＋ Add exercise</button>
       </template>
@@ -127,6 +154,12 @@ async function save() {
         <button type="button" class="quiet" :disabled="busy" @click="emit('close')">Cancel</button><button :disabled="busy">Save day</button>
       </div>
     </form>
+    <dialog ref="moveDialog" class="sheet move-destination" aria-labelledby="move-exercise-title" @click.self="moveDialog?.close()">
+      <h2 id="move-exercise-title">Move {{ rows[moveFrom] ? title(rows[moveFrom].id) : 'exercise' }} to</h2>
+      <button v-for="(row, i) in rows" :key="row.id" type="button" class="quiet" :disabled="busy || i === moveFrom"
+        @click="choosePosition(i)">{{ i + 1 }} · {{ title(row.id) }}</button>
+      <button type="button" class="quiet" @click="moveDialog?.close()">Cancel</button>
+    </dialog>
     <dialog ref="confirmRest" class="sheet week-confirm" aria-labelledby="rest-question" @click.self="confirmRest?.close()">
       <h2 id="rest-question">Make {{ weekday }} a rest day?</h2>
       <p>{{ rows.length ? 'Your exercises will be kept for when you switch back to a training day.' : 'No exercises will be scheduled for this day.' }}</p>

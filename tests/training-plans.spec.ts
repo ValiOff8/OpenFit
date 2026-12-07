@@ -28,7 +28,10 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await page.getByLabel('Sets for ' + original[0]).fill('4');
   await page.getByLabel('Reps for ' + original[0]).fill('6-10');
   await page.getByRole('button', { name: 'Remove ' + original[4], exact: true }).click();
-  await page.getByRole('button', { name: 'Move ' + original[1] + ' up' }).click();
+  const moveExercise = page.getByRole('button', { name: 'Move ' + original[1], exact: true });
+  await moveExercise.press('Enter');
+  await page.getByRole('dialog', { name: 'Move ' + original[1] + ' to' }).getByRole('button', { name: '1 · ' + original[0] }).press('Enter');
+  await expect(moveExercise).toBeFocused();
   await page.getByRole('button', { name: /Add exercise/ }).click();
   await page.getByRole('searchbox').fill('ring row');
   await page.getByRole('button', { name: 'Ring Row', exact: true }).click();

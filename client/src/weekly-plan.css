@@ -6,7 +6,7 @@
 .starting-template .catalog-trigger { border: 0; color: inherit; background: transparent; padding: 3px 2px; font-size: clamp(18px, 4vw, 23px); font-weight: 720; letter-spacing: -.035em; }
 .starting-template .catalog-chevron { transform: rotate(135deg); margin-right: 5px; }
 .starting-template .catalog-trigger:focus-visible { outline-color: #b6d5ff; }
-.template-feedback, .week-heading, .week-detail-actions, .week-footer, .weekly-exercise-heading, .weekly-exercise-fields, .exercise-order {
+.template-feedback, .week-heading, .week-detail-actions, .week-footer, .weekly-exercise-heading, .weekly-exercise-fields {
   display: flex; align-items: center; gap: 8px;
 }
 .template-feedback, .week-heading, .week-detail-actions { justify-content: space-between; }
@@ -47,11 +47,12 @@
 .week-targets :is(span,small,a) { display: block; }
 .week-targets tbody tr:last-child td { border-bottom: 0; }
 .week-detail-actions { margin-top: 5px; }
-.weekday.insert-before::before, .weekday.insert-after::after { content: ''; pointer-events: none; position: absolute; z-index: 1;
+:is(.weekday-list, .weekly-exercises) > .insert-before::before,
+:is(.weekday-list, .weekly-exercises) > .insert-after::after { content: ''; pointer-events: none; position: absolute; z-index: 1;
   inset: -2px 5px auto; height: 4px; background: var(--focus); border-radius: 3px; }
-.weekday.insert-after::after { inset: auto 5px -2px; }
-.weekday.lifted .weekday-toggle { opacity: .48; }
-.drag-day-label { position: fixed; z-index: 8; left: 50%; transform: translateX(-50%); pointer-events: none; max-width: 85%;
+:is(.weekday-list, .weekly-exercises) > .insert-after::after { inset: auto 5px -2px; }
+.weekday.lifted .weekday-toggle, .weekly-exercises .lifted > div { opacity: .48; }
+.reorder-label { position: fixed; z-index: 8; left: 50%; transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 85%; overflow-wrap: anywhere;
   background: var(--button-bg); color: var(--button-text); border-radius: 10px; padding: 8px 16px; box-shadow: 0 4px 14px var(--period-shadow); }
 .week-date-options { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .week-date-options summary { cursor: pointer; min-height: 44px; padding: 10px 3px; }
@@ -71,7 +72,8 @@
 .icon-options button[aria-pressed=true] { border-color: var(--accent); background: var(--selected); }
 .icon-options .day-icon { width: 43px; height: 43px; }
 .weekly-exercises { list-style: none; display: grid; gap: 8px; padding: 0; margin: 0; }
-.weekly-exercises li { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px 12px; background: var(--surface); }
+.weekly-exercises li { position: relative; min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px 12px; background: var(--surface); }
+.weekly-exercise-heading { user-select: none; -webkit-touch-callout: none; }
 .weekly-exercise-heading strong { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
 .week-ordinal { flex: none; border-radius: 5px; background: var(--notice-bg); color: var(--accent); font-size: 13px; font-weight: 700; min-width: 23px; text-align: center; padding: 2px 3px; }
 .weekly-exercise-heading button { margin-left: auto; font-size: 13px; }
@@ -79,15 +81,16 @@
 .weekly-exercise-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 .weekly-exercise-fields input { width: 5.3rem; text-align: center; }
 .weekly-exercise-fields label:first-child input { width: 3.6rem; }
-.exercise-order { margin-left: auto; gap: 3px; }
-.exercise-order button { padding: 6px; min-width: 44px; font-size: 18px; }
+.exercise-grip { margin-inline-start: auto; min-width: 44px; display: grid; place-items: center; cursor: grab; -webkit-touch-callout: none; }
+.exercise-grip span { width: 14px; height: 21px; background: radial-gradient(circle, currentColor 1.8px, transparent 2px) 0 0 / 7px 7px; }
+.weekly-exercises .lifted, .lifted .exercise-grip { cursor: grabbing; }
 .week-add { background: var(--field-bg); border: 1px dashed var(--field-border); color: var(--accent); }
 .week-footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
 .day-type { border-top: 1px solid var(--border); padding-top: 4px; margin-top: 6px; }
 .rest-day-info { padding: 16px; background: var(--surface); border-radius: 12px; }
 .rest-day-info small { display: block; margin-top: 4px; }
 .week-confirm p { color: var(--muted); }
-.move-weekday > button { display: block; width: 100%; text-align: start; }
+.move-destination > button { display: block; width: 100%; text-align: start; }
 @media (max-width: 360px) {
   .weekday-toggle { gap: 8px; padding-inline: 10px; }
   .weekday-detail { padding-inline: 10px; }

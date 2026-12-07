@@ -1,7 +1,32 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { choosePlan, expandWeekday, goToDays, home } from './day-ui';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+async function dragExercise(page: Page, from: number, to: number) {
+  const list = page.getByRole('list', { name: 'Exercise order' });
+  const cards = list.getByRole('listitem');
+  await list.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 100));
+  const name = cards.nth(from).locator('strong');
+  const label = await name.innerText();
+  const start = (await name.boundingBox())!;
+  const x = Math.round(start.x + start.width / 2);
+  const y = Math.round(start.y + start.height / 2);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await expect(cards.nth(from)).toHaveClass(/lifted/);
+    const target = (await cards.nth(to).boundingBox())!;
+    const endY = Math.round(target.y + target.height * (to < from ? 0.25 : 0.75));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: endY }] });
+    const edge = to < from ? to : to + 1;
+    if (edge === await cards.count()) await expect(cards.last()).toHaveClass(/insert-after/);
+    else await expect(cards.nth(edge)).toHaveClass(/insert-before/);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(cards.nth(to).locator('strong')).toHaveText(label);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } finally { await cdp.detach(); }
+}
 
 test('a held Sunday inserts before Friday, carrying its icon and saved exercises through restart', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-12-11T12:00:00'));
@@ -101,7 +126,7 @@ test('the editor keeps each occurrence independent and preserves a confirmed res
   await page.getByRole('dialog', { name: 'Choose day icon' }).getByRole('button', { name: 'Triceps', exact: true }).click();
   await page.getByLabel('Reps for Flat Barbell Bench Press').fill('5-7');
   await page.getByLabel('Sets for Flat Barbell Bench Press').fill('4');
-  await page.getByRole('button', { name: 'Move Flat Barbell Bench Press down' }).click();
+  await dragExercise(page, 0, 1);
   await page.getByRole('button', { name: 'Remove Standing Cable Chest Fly' }).click();
   await page.getByRole('button', { name: /Add exercise/ }).click();
   const picker = page.getByRole('dialog', { name: 'Add exercise' });
@@ -132,4 +157,66 @@ test('the editor keeps each occurrence independent and preserves a confirmed res
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(day.locator('.weekday-title strong')).toHaveText('Heavy push');
   await page.screenshot({ path: info.outputPath('weekly-plan.png'), fullPage: true });
+});
+
+test('exercise cards move across the list and keep their targets through cancel, save and restart', async ({ page }) => {
+  await page.goto('/');
+  await goToDays(page);
+  await choosePlan(page, 'bb-body-part');
+  const monday = await expandWeekday(page, 0);
+  const edit = monday.getByRole('button', { name: 'Edit day for Monday' });
+  const original = await monday.locator('tbody td:first-child').allTextContents();
+  expect(original).toHaveLength(3);
+  const cards = page.getByRole('list', { name: 'Exercise order' }).getByRole('listitem');
+  await edit.tap();
+  await dragExercise(page, 0, 2);
+  await expect(cards.locator('strong')).toHaveText([original[1], original[2], original[0]]);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await expect(monday.locator('tbody td:first-child')).toHaveText(original);
+
+  await edit.tap();
+  await page.getByLabel('Sets for ' + original[2]).fill('5');
+  await page.getByLabel('Reps for ' + original[2]).fill('6-8');
+  await dragExercise(page, 2, 0);
+  await expect(cards.first().getByLabel('Sets for ' + original[2])).toHaveValue('5');
+  await expect(cards.first().getByLabel('Reps for ' + original[2])).toHaveValue('6-8');
+  await page.getByRole('button', { name: 'Save day' }).tap();
+  await expect(monday.locator('tbody tr').first()).toContainText('5 × 6–8');
+  await page.reload();
+  await goToDays(page);
+  await expect(monday.locator('tbody td:first-child')).toHaveText([original[2], original[0], original[1]]);
+  await expect(monday.locator('tbody tr').first()).toContainText('5 × 6–8');
+});
+
+test('a stationary hold at the edge keeps the exercise in place and a quick swipe scrolls', async ({ page }) => {
+  await page.goto('/');
+  await goToDays(page);
+  await choosePlan(page, 'bb-body-part');
+  await (await expandWeekday(page, 0)).getByRole('button', { name: 'Edit day for Monday' }).tap();
+  const cards = page.getByRole('list', { name: 'Exercise order' }).getByRole('listitem');
+  const names = await cards.locator('strong').allTextContents();
+  const grip = cards.last().getByRole('button', { name: 'Move ' + names[2], exact: true });
+  await grip.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const bottom = document.querySelector('.sections')!.getBoundingClientRect().top;
+    window.scrollBy(0, box.top + box.height / 2 - (bottom - 24));
+  });
+  const box = (await grip.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  const startScroll = await page.evaluate(() => scrollY);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await expect(cards.last()).toHaveClass(/lifted/);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(await page.evaluate(() => scrollY)).toBe(startScroll);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 25 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 120 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(startScroll);
+    await expect(cards.locator('strong')).toHaveText(names);
+  } finally { await cdp.detach(); }
 });

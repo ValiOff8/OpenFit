@@ -1,20 +1,20 @@
 import { onDeactivated, onUnmounted, ref, type Ref } from 'vue';
 
-export function useDayReorder(list: Ref<HTMLElement | null>, drop: (from: number, boundary: number) => void) {
+export function useListReorder(list: Ref<HTMLElement | null>, moveTo: (from: number, to: number) => void) {
   const from = ref(-1);
   const boundary = ref(-1);
   const fingerY = ref(0);
   let press: { id: number; x: number; y: number } | undefined;
   let hold = 0;
-  let frame = 0;
+  let frame: number | undefined;
   let suppressClickUntil = 0;
 
   function locate() {
-    const buttons = list.value?.querySelectorAll<HTMLElement>('[data-week-position]');
-    if (!buttons?.length) return;
-    boundary.value = buttons.length;
-    for (const [i, button] of buttons.entries()) {
-      const box = button.getBoundingClientRect();
+    const items = list.value?.querySelectorAll<HTMLElement>('[data-reorder-item]');
+    if (!items?.length) return;
+    boundary.value = items.length;
+    for (const [i, item] of items.entries()) {
+      const box = item.getBoundingClientRect();
       if (fingerY.value < box.top + box.height / 2) { boundary.value = i; break; }
     }
   }
@@ -28,7 +28,8 @@ export function useDayReorder(list: Ref<HTMLElement | null>, drop: (from: number
   }
   function cancel() {
     window.clearTimeout(hold);
-    cancelAnimationFrame(frame);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
     if (from.value >= 0) suppressClickUntil = performance.now() + 500;
     press = undefined;
     from.value = boundary.value = -1;
@@ -50,8 +51,7 @@ export function useDayReorder(list: Ref<HTMLElement | null>, drop: (from: number
       from.value = index;
       fingerY.value = y;
       boundary.value = index;
-      frame = requestAnimationFrame(scroll);
-    }, 420);
+    }, 350);
     if (touch) {
       window.addEventListener('touchmove', touchMove, { passive: false });
       window.addEventListener('touchend', touchEnd, { passive: false });
@@ -75,12 +75,18 @@ export function useDayReorder(list: Ref<HTMLElement | null>, drop: (from: number
   }
   function move(x: number, y: number, event: Event) {
     if (!press) return;
+    const distance = Math.hypot(x - press.x, y - press.y);
     if (from.value < 0) {
       // A swipe before the hold threshold remains ordinary page scrolling.
-      if (Math.hypot(x - press.x, y - press.y) > 8) cancel();
+      if (distance > 8) cancel();
       return;
     }
     if (event.cancelable) event.preventDefault();
+    if (frame === undefined) {
+      // Holding a stationary item near the edge must not scroll it into another position.
+      if (distance < 4) return;
+      frame = requestAnimationFrame(scroll);
+    }
     fingerY.value = y;
     locate();
   }
@@ -95,12 +101,13 @@ export function useDayReorder(list: Ref<HTMLElement | null>, drop: (from: number
   function finish(y: number, event: Event) {
     if (from.value < 0) { cancel(); return; }
     if (event.cancelable) event.preventDefault();
+    if (frame === undefined) { cancel(); return; }
     fingerY.value = y;
     locate();
     const source = from.value;
-    const target = boundary.value;
+    const target = boundary.value > source ? boundary.value - 1 : boundary.value;
     cancel();
-    if (target !== source && target !== source + 1) drop(source, target);
+    if (target !== source) moveTo(source, target);
   }
   function touchEnd(event: TouchEvent) {
     const point = Array.from(event.changedTouches).find(touch => touch.identifier === press?.id);
