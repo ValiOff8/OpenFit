@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choosePlan, goToDays, showPlan, startDay } from './day-ui';
+import { choosePlan, expandWeekday, goToDays, startDay } from './day-ui';
 import { addExercise, goToTraining, progress } from './training-ui';
 
 test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
@@ -9,12 +9,9 @@ test('day and workout menus show the current choice, wrap long names and keep th
   await page.goto('/');
   await goToDays(page);
   await choosePlan(page, 'bb-body-part');
-  const day = page.getByRole('combobox', { name: 'Select training day' });
-  const menu = page.getByRole('dialog');
-  await day.tap();
-  await expect(menu.getByRole('option', { selected: true })).toHaveText('Chest');
+  const day = await expandWeekday(page, 0);
+  await expect(day.locator('.weekday-title strong')).toHaveText('Back');
   await page.screenshot({ path: info.outputPath('day-light.png'), animations: 'disabled' });
-  await menu.getByRole('option', { name: 'Back' }).tap();
   await startDay(page);
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Dark mode' }).click();
@@ -97,19 +94,17 @@ test('previewing a plan leaves the current plan untouched until confirmed', asyn
   await page.getByRole('button', { name: 'Dark mode' }).click();
   await choosePlan(page, 'bb-upper-lower');
   await goToDays(page);
-  await showPlan(page);
-  await page.getByRole('button', { name: 'Customize day' }).click();
+  await page.getByRole('button', { name: 'Edit day for Monday' }).click();
   await page.getByLabel('Training day name').fill('My Monday');
-  await page.getByRole('button', { name: 'Save training day' }).click();
-  await showPlan(page);
-  const trigger = page.getByLabel('Training plan', { exact: true });
+  await page.getByRole('button', { name: 'Save day' }).click();
+  const trigger = page.getByLabel('Starting template', { exact: true });
   await trigger.click();
   const picker = page.getByRole('dialog', { name: 'Training plans' });
   const current = picker.locator('.current');
   await expect(current.locator('.train')).toHaveText(['Mon', 'Tue', 'Thu', 'Fri']);
   await page.screenshot({ path: info.outputPath('plans.png') });
   await current.click();
-  await expect(page.locator('.plan-session summary').first()).toContainText('My Monday');
+  await expect(page.locator('.plan-session summary').first()).toContainText('Upper Body A');
   await page.keyboard.press('Escape');
   await expect(current).toBeFocused();
   await picker.getByRole('button', { name: '3 days per week' }).click();

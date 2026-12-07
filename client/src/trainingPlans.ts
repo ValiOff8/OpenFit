@@ -80,16 +80,20 @@ function dayNumber(date: string) {
 
 const weekday = (day: number) => (new Date(day * millisecondsPerDay).getUTCDay() + 6) % 7;
 
-export function suggestedSession(plan: PlanTemplate, date: string, startDate: string): string | null | undefined {
-  const schedule = plan.schedule;
-  if (!schedule) return plan.sessionIds[0];
+export function scheduleIndex(schedule: NonNullable<PlanTemplate['schedule']>, date: string, startDate: string) {
   const day = dayNumber(date);
   if (!Number.isFinite(day)) return undefined;
-  if (schedule.kind === 'calendar' && schedule.days.length === 7) return schedule.days[weekday(day)];
+  if (schedule.kind === 'calendar' && schedule.days.length === 7) return weekday(day);
   const start = dayNumber(startDate);
   const offset = day - (schedule.kind === 'calendar' ? start - weekday(start) : start);
   if (!Number.isFinite(offset) || offset < 0) return undefined;
-  return schedule.days[offset % schedule.days.length];
+  return offset % schedule.days.length;
+}
+
+export function suggestedSession(plan: PlanTemplate, date: string, startDate: string): string | null | undefined {
+  if (!plan.schedule) return plan.sessionIds[0];
+  const index = scheduleIndex(plan.schedule, date, startDate);
+  return index === undefined ? undefined : plan.schedule.days[index];
 }
 
 export function nextTrainingDay(plan: PlanTemplate, date: string, startDate: string) {
@@ -145,8 +149,9 @@ export function itemTarget(item: PlanItem, override?: ExerciseTargets | null) {
   const details: string[] = [];
   const reps = repetitionText(override) || repetitionText(item);
   if (reps) details.push(reps + (reps === '1' ? ' rep' : ' reps'));
-  if (item.durationSeconds) details.push(duration(item.durationSeconds));
-  if (item.durationSecondsRange) details.push(item.durationSecondsRange.join('–') + ' s');
+  const seconds = override?.durationSeconds ?? item.durationSeconds;
+  if (seconds) details.push(duration(seconds));
+  else if (item.durationSecondsRange) details.push(item.durationSecondsRange.join('–') + ' s');
   if (item.distanceMeters) details.push(item.distanceMeters + ' m');
   const sets = override?.sets ?? item.sets;
   if (sets) {
@@ -155,8 +160,6 @@ export function itemTarget(item: PlanItem, override?: ExerciseTargets | null) {
   }
   if (item.perSide && details.length) details[0] += ' per side';
   if (item.alternating) details.push('alternating sides');
-  const rest = override?.restSeconds ?? item.restSeconds;
-  if (rest !== undefined) details.push(duration(rest) + ' rest');
   if (item.loadLbByDivision) details.push('Women ' + item.loadLbByDivision.women + ' lb / Men ' + item.loadLbByDivision.men + ' lb');
   return details.join(' · ');
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { startDay, settled, workoutNames, enterSets, goToDays } from './day-ui';
+import { startDay, settled, workoutNames, enterSets, goToSavedDays } from './day-ui';
 import { progress, goToTraining, history } from './training-ui';
 import { register, signIn } from './weight-ui';
 
@@ -27,7 +27,7 @@ test('catalog and custom exercises share search, training days and synced histor
   expect(benchId).toBe('f4c7beba-2aef-5858-8588-651f73ae1c37');
   await expect(page.getByRole('button', { name: 'Rename exercise' })).toHaveCount(0);
 
-  await goToDays(page);
+  await goToSavedDays(page);
   await page.getByRole('button', { name: 'New training day' }).click();
   await page.getByLabel('Training day name').fill('Push and pull');
   await chest.click();
@@ -74,7 +74,7 @@ test('catalog and custom exercises share search, training days and synced histor
   try {
     const other = await peer.newPage();
     await signIn(other, account);
-    await goToDays(other);
+    await goToSavedDays(other);
     await startDay(other);
     await expect(await workoutNames(other)).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
     await progress(other);

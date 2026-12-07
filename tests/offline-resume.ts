@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choosePlan, createDay, settled, workoutNames, chooseExercise, editDay, enterSets, finishDay, goToDays, openAddExercise, startDay } from './day-ui';
+import { choosePlan, createDay, settled, workoutNames, chooseExercise, editDay, enterSets, finishDay, goToSavedDays, openAddExercise, startDay } from './day-ui';
 import { addExercise, setFields } from './training-ui';
 
 test('reopens the exact exercise and set across midnight, plan changes and partial edits', async ({ page }, info) => {
@@ -81,7 +81,7 @@ test('a free workout survives reopening with only reps, before any completed set
 
 test('adds a catalog exercise to the running workout and resumes all sets without changing the plan', async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.clock.setFixedTime(new Date('2026-12-01T16:30:00'));
+  await page.clock.setFixedTime(new Date('2026-11-30T16:30:00'));
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.goto('/');
   await button('Settings').click();
@@ -123,11 +123,11 @@ test('adds a catalog exercise to the running workout and resumes all sets withou
 test('a workout-only addition respects an edited personal day and rolls back cleanly if storage fails', async ({ page }) => {
   await page.goto('/');
   await addExercise(page, 'My squat');
-  await goToDays(page);
+  await goToSavedDays(page);
   await createDay(page, 'Legs', ['My squat']);
   await startDay(page);
   await setFields(page, 1).getByLabel('Weight in kg').fill('72,');
-  await goToDays(page);
+  await goToSavedDays(page);
   await editDay(page);
   await page.getByLabel('Training day name').fill('Legs B');
   await page.getByLabel('Sets', { exact: true }).fill('5');
@@ -152,7 +152,7 @@ test('a workout-only addition respects an edited personal day and rolls back cle
   await expect(options).toHaveText(['My squat']);
   await chooseExercise(page, 0);
   await expect(setFields(page, 1).getByLabel('Weight in kg')).toHaveValue('72,');
-  await goToDays(page);
+  await goToSavedDays(page);
   await expect(page.locator('.plan-targets li')).toHaveCount(1);
   await startDay(page);
   await openAddExercise(page);
@@ -171,10 +171,10 @@ test('a workout-only addition respects an edited personal day and rolls back cle
 test('a deleted day is never replaced by a different day of the same name', async ({ page }) => {
   await page.goto('/');
   await addExercise(page, 'My squat');
-  await goToDays(page);
+  await goToSavedDays(page);
   await createDay(page, 'Legs', ['My squat']);
   await startDay(page);
-  await goToDays(page);
+  await goToSavedDays(page);
   await editDay(page);
   await page.getByRole('button', { name: 'Delete day' }).click();
   await page.getByRole('button', { name: 'Confirm deletion' }).click();

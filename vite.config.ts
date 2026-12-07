@@ -30,7 +30,7 @@ function compileBlock(block: { format: string; items: PlanItem[]; sourceId?: str
   return {
     ...fields, format: block.format as PlanBlock['format'],
     ...(sourceId ? { sourceUrl: sources[sourceId].url } : {}),
-    items: items.map(item => {
+    items: items.map(({ restSeconds, ...item }) => {
       const id = exerciseIds.get(defaults[item.exerciseId] ?? item.exerciseId);
       if (!id) throw new Error('Missing catalog exercise for ' + item.exerciseId);
       return { ...item, exerciseId: id };

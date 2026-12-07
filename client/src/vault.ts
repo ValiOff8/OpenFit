@@ -1,6 +1,6 @@
 import { api, ApiError } from './api';
 import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
-import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
+import { scheduleId, type DayChange, type TrainingDay, type TrainingRecord, type WeekSchedule, type WorkoutChange } from './training';
 import type { PlanPreferences } from './trainingPlans';
 import { resumeWorkout, type WorkoutAddition, type WorkoutDraft } from './workout';
 
@@ -184,7 +184,13 @@ export class Vault {
 
   training() { return this.viewCollection('trainingRows', openTraining); }
 
-  days() { return this.viewCollection('dayRows', openDay); }
+  async days() {
+    const records = await this.viewCollection('dayRows', openDay);
+    return {
+      days: records.filter(row => row.id !== scheduleId) as ViewRow<TrainingDay>[],
+      schedule: records.find(row => row.id === scheduleId) as ViewRow<WeekSchedule> | undefined,
+    };
+  }
 
   async planPreferences(): Promise<PlanPreferences> {
     const cipher = this.state.planPreferencesCipher;
@@ -204,6 +210,29 @@ export class Vault {
   async saveDay(id: string, day: TrainingDay | null, stamp?: string) {
     const cipher = day ? await sealDay(this.key, this.accountId, id, day) : null;
     await this.saveCipher('dayRows', id, cipher, stamp);
+  }
+
+  async saveWeek(layout: WeekSchedule | undefined, stamp: string | null, changes: DayChange[]) {
+    const records = await Promise.all(changes.map(async ({ id, day, stamp }) => ({
+      id, stamp, cipher: day ? await sealDay(this.key, this.accountId, id, day) : null,
+    })));
+    if (layout) records.push({ id: scheduleId, stamp, cipher: await sealDay(this.key, this.accountId, scheduleId, layout) });
+    await this.serial(async () => {
+      const next = structuredClone(this.state);
+      const rows = next.dayRows ??= {};
+      const currentStamp = (id: string) => rows[id] ? revision(rows[id]) : null;
+      if (currentStamp(scheduleId) !== stamp || records.some(record => currentStamp(record.id) !== record.stamp))
+        throw new Error('Your plan changed. Reopen the day and try again.');
+      for (const record of records) this.setCipher(rows, record.id, record.cipher);
+      if (layout) {
+        const preferences = await this.planPreferences();
+        preferences.activeId = layout.planId;
+        if (layout.planId) preferences.startDates[layout.planId] = layout.startDate;
+        next.planPreferencesCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(preferences)),
+          'openfit-v1:plan-preferences:' + this.accountId);
+      }
+      await this.commit(next);
+    });
   }
 
   private get workoutLabel() { return 'openfit-v1:active-workout:' + this.accountId; }

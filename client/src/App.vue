@@ -15,12 +15,12 @@ import EntryDate from './EntryDate.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import { trainingSeries, weeklyWeightAverage, type ChartSeries } from './progress';
-import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
+import type { DayChange, TrainingDay, TrainingRecord, WeekSchedule, WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
 import { dayExercise, localToday, planCatalog, type PlanPreferences } from './trainingPlans';
-import { trainingDayChoices } from './trainingDayChoices';
+import { templateDays, trainingPlanView } from './trainingDayChoices';
 import DayWorkout from './DayWorkout.vue';
 import DayHistory from './DayHistory.vue';
 import WorkoutHistory from './WorkoutHistory.vue';
@@ -55,9 +55,15 @@ const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
+const scheduleRow = ref<ViewRow<WeekSchedule>>();
+const layout = computed(() => scheduleRow.value?.local ?? scheduleRow.value?.remote ?? undefined);
 const planPreferences = ref<PlanPreferences>({ activeId: '', startDates: {} });
-const dayChoices = computed(() => trainingDayChoices(planCatalog.plans.find(plan => plan.id === planPreferences.value.activeId),
-  dayRows.value, trainingRows.value));
+const planView = computed(() => trainingPlanView(planCatalog.plans.find(plan => plan.id === planPreferences.value.activeId),
+  layout.value, dayRows.value, trainingRows.value));
+interface WeekCopy { planId: string; startDate: string; days: TrainingDay[] }
+const previousWeek = shallowRef<{ copy: WeekCopy; stamp: string; dayStamps: (string | undefined)[] }>();
+const canUndoTemplate = computed(() => !!previousWeek.value && previousWeek.value.stamp === scheduleRow.value?.stamp &&
+  planView.value.slots.every((slot, i) => slot.personal?.row.stamp === previousWeek.value!.dayStamps[i]));
 const section = ref<Section>('home');
 const previousPages = ref<VisitedPage[]>([]);
 const category = computed(() => section.value === 'exercises' ? 'plans'
@@ -107,7 +113,7 @@ const weightSeries = computed<ChartSeries[]>(() => [
     description: 'Each point averages measurements from the previous seven days, including that reading.' },
 ]);
 const latest = computed(() => measurements.value[0]);
-const syncRows = computed(() => [...rows.value, ...trainingRows.value, ...dayRows.value]);
+const syncRows = computed(() => [...rows.value, ...trainingRows.value, ...dayRows.value, ...(scheduleRow.value ? [scheduleRow.value] : [])]);
 const pendingCount = computed(() => syncRows.value.filter(row => row.pending && !row.conflict).length);
 const conflictCount = computed(() => syncRows.value.filter(row => row.conflict).length);
 const syncStatus = computed(() => {
@@ -193,12 +199,15 @@ async function refresh() {
   const current = vault.value;
   const [weights, training, days, preferences] = current
     ? await Promise.all([current.view(), current.training(), current.days(), current.planPreferences()])
-    : [[], [], [], { activeId: '', startDates: {} }];
+    : [[], [], { days: [], schedule: undefined }, { activeId: '', startDates: {} }];
   if (incoming === refreshId && current === vault.value) {
     rows.value = weights;
     trainingRows.value = training;
-    dayRows.value = days;
-    planPreferences.value = preferences;
+    dayRows.value = days.days;
+    scheduleRow.value = days.schedule;
+    const active = layout.value;
+    planPreferences.value = active ? { ...preferences, activeId: active.planId,
+      startDates: { ...preferences.startDates, [active.planId]: active.startDate } } : preferences;
   }
 }
 
@@ -391,6 +400,8 @@ async function lock() {
   trainingRows.value = [];
   dayRows.value = [];
   planPreferences.value = { activeId: '', startDates: {} };
+  scheduleRow.value = undefined;
+  previousWeek.value = undefined;
   previousPages.value = [];
   section.value = 'home';
   ready.value = false;
@@ -489,6 +500,92 @@ function savePlanPreferences(preferences: PlanPreferences) {
   });
 }
 
+function currentWeek(): WeekCopy {
+  const { activeId, startDates } = planPreferences.value;
+  return { planId: activeId, startDate: startDates[activeId] ?? localToday(), days: planView.value.slots.map(slot => slot.day) };
+}
+
+function writeWeek(schedule: WeekSchedule | undefined, changes: DayChange[], stamp: string | null) {
+  return action(async () => {
+    await vault.value!.saveWeek(schedule, stamp, changes);
+    await refresh();
+  }, true);
+}
+
+function scheduleFor(planId: string, startDate: string, slots: string[]): WeekSchedule {
+  const current = layout.value;
+  const inactiveSlots = { ...current?.inactiveSlots };
+  if (current && current.planId !== planId) inactiveSlots[current.planId] = current.slots;
+  delete inactiveSlots[planId];
+  return { planId, startDate, slots, inactiveSlots };
+}
+
+function replaceWeek(copy: WeekCopy, stamp: string | null) {
+  const current = layout.value;
+  const existing = current?.planId === copy.planId ? current.slots : current?.inactiveSlots?.[copy.planId] ?? [];
+  const rows = new Map(dayRows.value.map(row => [row.id, row]));
+  for (const id of [...(current?.slots ?? []), ...existing]) {
+    const row = rows.get(id);
+    if (!row?.local || row.conflict) {
+      error.value = row?.conflict ? 'Resolve the training day conflict before changing templates.' : 'Your training days are still syncing. Try again after sync.';
+      return Promise.resolve(false);
+    }
+  }
+  const slots = copy.days.map((_, i) => existing[i] ?? crypto.randomUUID());
+  const changes: DayChange[] = copy.days.map((day, i) => ({ id: slots[i], day: { ...day, weekly: true }, stamp: rows.get(slots[i])?.stamp ?? null }));
+  return writeWeek(scheduleFor(copy.planId, copy.startDate, slots), changes, stamp);
+}
+
+async function chooseTemplate(preferences: PlanPreferences, apply = true) {
+  if (scheduleRow.value?.conflict) return false;
+  const planId = preferences.activeId;
+  const startDate = preferences.startDates[planId] ?? localToday();
+  const stamp = scheduleRow.value?.stamp ?? null;
+  if (!apply) {
+    if (!layout.value) return savePlanPreferences(preferences);
+    return writeWeek({ ...layout.value, startDate }, [], stamp);
+  }
+  const previous = currentWeek();
+  const template = planCatalog.plans.find(item => item.id === planId);
+  if (!await replaceWeek({ planId, startDate, days: templateDays(template) }, stamp)) return false;
+  previousWeek.value = { copy: previous, stamp: scheduleRow.value!.stamp,
+    dayStamps: planView.value.slots.map(slot => slot.personal?.row.stamp) };
+  return true;
+}
+
+async function undoTemplate() {
+  const previous = previousWeek.value;
+  if (!previous || !canUndoTemplate.value) return;
+  const { planId, startDate } = previous.copy;
+  const retained = layout.value?.inactiveSlots?.[planId];
+  const restored = retained ? await writeWeek(scheduleFor(planId, startDate, retained), [], previous.stamp)
+    : await replaceWeek(previous.copy, previous.stamp);
+  if (restored) previousWeek.value = undefined;
+}
+
+async function saveWeekday(index: number, day: TrainingDay, dayStamp: string | null, stamp: string | null) {
+  const slot = planView.value.slots[index];
+  if (!slot || (slot.personal?.row.stamp ?? null) !== dayStamp || (scheduleRow.value?.stamp ?? null) !== stamp) {
+    error.value = 'Your plan changed. Reopen the day and try again.';
+    return false;
+  }
+  if (layout.value) return writeWeek(undefined, [{ id: slot.value, day, stamp: dayStamp }], stamp);
+  const copy = currentWeek();
+  copy.days[index] = day;
+  return replaceWeek(copy, stamp);
+}
+
+function rearrangeWeek(order: number[], stamp: string | null) {
+  const size = planView.value.slots.length;
+  if (order.length !== size || new Set(order).size !== size || order.some(i => !Number.isInteger(i) || i < 0 || i >= size)) {
+    error.value = 'Your plan changed. Try moving the day again.';
+    return Promise.resolve(false);
+  }
+  if (layout.value) return writeWeek({ ...layout.value, slots: order.map(i => layout.value!.slots[i]) }, [], stamp);
+  const copy = currentWeek();
+  return replaceWeek({ ...copy, days: order.map(i => copy.days[i]) }, stamp);
+}
+
 function startWorkout(draft: WorkoutDraft) {
   if (workout.value) return selectSection('home');
   return action(async () => {
@@ -546,7 +643,7 @@ async function saveWorkout(changes: WorkoutChange[], draft: WorkoutDraft, additi
   return stamps;
 }
 
-async function useDayServer(row: ViewRow<TrainingDay>) {
+async function useDayServer(row: Pick<ViewRow<TrainingDay>, 'id' | 'stamp'>) {
   if (__OPENFIT_OFFLINE__) return false;
   const current = vault.value;
   if (!(current instanceof AccountVault)) return false;
@@ -719,7 +816,7 @@ onUnmounted(() => {
               <small :id="'unit-symbol-' + option.value">{{ option.unit }}</small>
             </label>
           </fieldset>
-          <TrainingPlanPicker :preferences="planPreferences" :busy="busy" :save="savePlanPreferences" :days="dayRows" :training="trainingRows" />
+          <TrainingPlanPicker :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="dayRows" :training="trainingRows" />
           <div v-if="!localOnly" class="password-setting">
             <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
               @click="changePassword = !changePassword">Change password</button>
@@ -750,8 +847,10 @@ onUnmounted(() => {
         </KeepAlive>
         <KeepAlive>
           <TrainingDays v-if="section === 'home' || section === 'plans'" ref="daysPanel" :library="section === 'plans'" :running="!!workout"
-            :days="dayRows" :choices="dayChoices" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences"
-            :save-plan-preferences="savePlanPreferences" :save-day="saveDay" :save-exercise="saveTraining" :use-server="useDayServer"
+            :days="dayRows" :view="planView" :schedule-row="scheduleRow" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences"
+            :choose-template="chooseTemplate" :can-undo="canUndoTemplate" :save-weekday="saveWeekday" :rearrange="rearrangeWeek"
+            :save-day="saveDay" :save-exercise="saveTraining" :use-server="useDayServer" @undo="undoTemplate"
+            @keep-schedule="layout && scheduleRow && writeWeek(layout, [], scheduleRow.stamp)"
             @exercises="selectSection('exercises')" @home="selectSection('home')" @plans="selectSection('plans')" @start="startWorkout">
             <template #weight>
               <button type="button" class="quiet quick-weight" @click="openWeight">＋ Log body weight<template
@@ -761,7 +860,7 @@ onUnmounted(() => {
         </KeepAlive>
         <KeepAlive v-if="workout" :key="workoutKey">
           <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows"
-            :days="dayChoices"
+            :days="planView.choices"
             :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile" :busy="busy"
             :save="saveWorkout" :finish="finishWorkout" @navigate="rememberPage" />
         </KeepAlive>

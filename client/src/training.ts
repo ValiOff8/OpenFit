@@ -49,15 +49,31 @@ export interface ExerciseTargets {
   repRange?: number[];
   repsByRound?: number[];
   restSeconds?: number;
+  durationSeconds?: number;
 }
 
 export interface TrainingDay {
   name: string;
   exerciseIds: string[];
+  icon?: string;
+  rest?: true;
+  weekly?: true;
   // Each entry belongs to the exercise at the same position in this saved day.
   targets?: (ExerciseTargets | null)[];
   template?: { planId: string; sessionId: string };
 }
+
+// The schedule and its individually editable days share the encrypted day collection.
+// Each occurrence of a workout has its own ID, including repeated template sessions.
+export const scheduleId = '006b3dd3-35dd-4f58-bf38-51aef6b641e5';
+export interface WeekSchedule {
+  planId: string;
+  slots: string[];
+  startDate: string;
+  // Reuse a template's day records on its next application. Another device may still reference its last schedule.
+  inactiveSlots?: Record<string, string[]>;
+}
+export interface DayChange { id: string; day: TrainingDay | null; stamp: string | null }
 
 export interface SetDraft { id: string; weight: string; weightSystem: UnitSystem; reps: string; warmup?: boolean }
 export const blankSet = (): SetDraft => ({ id: crypto.randomUUID(), weight: '', weightSystem: 'metric', reps: '' });
@@ -110,9 +126,10 @@ export function parseSets(drafts: SetDraft[]): TrainingSet[] | null {
 
 export function isExerciseTarget(value: unknown): value is ExerciseTargets {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const { sets, reps, repRange, repsByRound, restSeconds } = value as ExerciseTargets;
+  const { sets, reps, repRange, repsByRound, restSeconds, durationSeconds } = value as ExerciseTargets;
   const validReps = (n: number) => Number.isInteger(n) && n >= 1 && n <= maxReps;
-  return [sets, reps, repRange, repsByRound, restSeconds].some(field => field !== undefined) &&
+  return [sets, reps, repRange, repsByRound, restSeconds, durationSeconds].some(field => field !== undefined) &&
+    (durationSeconds === undefined || Number.isSafeInteger(durationSeconds) && durationSeconds > 0) &&
     (sets === undefined || Number.isInteger(sets) && sets >= 1 && sets <= maxSets) &&
     (restSeconds === undefined || Number.isSafeInteger(restSeconds) && restSeconds >= 0) &&
     (reps === undefined || validReps(reps)) &&
@@ -123,14 +140,34 @@ export function isExerciseTarget(value: unknown): value is ExerciseTargets {
 
 export function isTrainingDay(value: unknown): value is TrainingDay {
   if (!value || typeof value !== 'object') return false;
-  const { name, exerciseIds, targets, template } = value as TrainingDay;
+  const { name, exerciseIds, targets, template, weekly, rest, icon } = value as TrainingDay;
   return typeof name === 'string' && name.trim() === name && name.length > 0 && name.length <= maxExerciseName &&
+    (weekly === undefined || weekly === true) && (rest === undefined || rest === true) &&
+    (icon === undefined || typeof icon === 'string' && /^[a-z-]{1,32}$/.test(icon)) &&
     (template === undefined || !!template && typeof template.planId === 'string' && /^[a-z0-9-]{1,64}$/.test(template.planId) &&
       typeof template.sessionId === 'string' && /^[a-z0-9-]{1,64}$/.test(template.sessionId)) &&
-    Array.isArray(exerciseIds) && exerciseIds.length > 0 && exerciseIds.length <= maxDayExercises &&
+    Array.isArray(exerciseIds) && (weekly || exerciseIds.length > 0) && exerciseIds.length <= maxDayExercises &&
     exerciseIds.every(id => typeof id === 'string' && uuid.test(id)) && new Set(exerciseIds).size === exerciseIds.length &&
     (targets === undefined || Array.isArray(targets) && targets.length === exerciseIds.length &&
       targets.every(target => target === null || isExerciseTarget(target)));
+}
+
+export function isWeekSchedule(value: unknown): value is WeekSchedule {
+  if (!value || typeof value !== 'object') return false;
+  const { planId, slots, startDate, inactiveSlots } = value as WeekSchedule;
+  const validPlan = (id: string) => typeof id === 'string' && /^[a-z0-9-]{0,64}$/.test(id);
+  const validSlots = (ids: string[]) => Array.isArray(ids) && ids.length <= 31 &&
+    ids.every(id => typeof id === 'string' && uuid.test(id) && id !== scheduleId);
+  if (!validPlan(planId) || !validSlots(slots)) return false;
+  if (typeof startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return false;
+  const date = new Date(startDate + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== startDate) return false;
+  if (inactiveSlots !== undefined) {
+    if (!inactiveSlots || typeof inactiveSlots !== 'object' || Array.isArray(inactiveSlots)) return false;
+    if (!Object.entries(inactiveSlots).every(([id, ids]) => id !== planId && validPlan(id) && validSlots(ids))) return false;
+  }
+  const ids = [...slots, ...Object.values(inactiveSlots ?? {}).flat()];
+  return new Set(ids).size === ids.length;
 }
 
 export function isTrainingRecord(value: unknown): value is TrainingRecord {

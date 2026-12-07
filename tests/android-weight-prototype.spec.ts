@@ -5,7 +5,7 @@ import { _android, expect, test as base, type Page } from '@playwright/test';
 import { goToWeight, password, pull, register, resetPassword, row, save, signIn } from './weight-ui';
 import { progress, addExercise, addTraining, goToTraining, history, saveTraining, setFields, trainingChart } from './training-ui';
 import { addBaselineExercise, queueBaselineChanges, registerBaseline } from './upgrade-ui';
-import { startDay, createDay, settled, workoutNames, dayHistory, enterSets, goToDays, showHistory, showPlan } from './day-ui';
+import { startDay, createDay, settled, workoutNames, dayHistory, enterSets, goToSavedDays, showHistory } from './day-ui';
 import { backdate } from './entry-date-ui';
 
 const serial = process.env.OPENFIT_EMULATOR_SERIAL;
@@ -120,8 +120,7 @@ test.describe('Android airplane mode against an HTTPS test deployment', () => {
     const phone = await emulator.launch();
     await signIn(phone, username!, pass!, false);
     await expect(phone.getByText('Synced', { exact: true })).toBeVisible({ timeout: 20_000 });
-    await goToDays(phone);
-    await showPlan(phone);
+    await goToSavedDays(phone);
     await phone.getByLabel('Select training day').selectOption({ label: 'Legday' });
     await startDay(phone);
     const exercises = (await (await workoutNames(phone)).allTextContents()).slice(0, 2);
@@ -209,7 +208,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await addExercise(web, 'Squat');
   await addExercise(web, 'Calf raise');
   await expect(web.getByText('Synced', { exact: true })).toBeVisible();
-  await goToDays(web);
+  await goToSavedDays(web);
 
   let phone = await emulator.launch();
   await signIn(phone, account, password, false);
@@ -218,7 +217,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   phone = await emulator.launch();
   await signIn(phone, account, password, false);
   await expect(phone.getByText('Offline', { exact: true })).toBeVisible();
-  await goToDays(phone);
+  await goToSavedDays(phone);
   await createDay(phone, 'Legday', ['Squat', 'Calf raise']);
   await startDay(phone);
   await backdate(phone, '2026-03-19T10:00');
@@ -230,7 +229,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
 
   phone = await emulator.launch();
   await signIn(phone, account, password, false);
-  await goToDays(phone);
+  await goToSavedDays(phone);
   await expect(phone.getByLabel('Select training day').locator('option:checked')).toHaveText('Legday');
   await expect(phone.getByText('3 pending changes')).toBeVisible();
   await emulator.openTunnel();
@@ -243,7 +242,7 @@ test('Android and Chrome log the same reusable training day offline in both dire
   await web.getByLabel('Select exercise').selectOption({ label: 'Calf raise' });
   await expect(history(web).getByRole('listitem')).toHaveText([/25 kg.*12 reps/]);
 
-  await goToDays(web);
+  await goToSavedDays(web);
   await web.context().setOffline(true);
   await startDay(web);
   await backdate(web, '2026-03-26T10:00');

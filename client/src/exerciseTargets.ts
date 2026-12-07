@@ -3,7 +3,7 @@ import { isExerciseTarget, maxReps, maxSets, type ExerciseTargets } from './trai
 export interface TargetDraft {
   sets: string;
   reps: string;
-  restSeconds: string;
+  duration: string;
 }
 
 export function repetitionText(target?: ExerciseTargets | null) {
@@ -14,7 +14,7 @@ export function editTargets(base?: ExerciseTargets, saved?: ExerciseTargets | nu
   return {
     sets: (saved?.sets ?? base?.sets)?.toString() ?? '',
     reps: repetitionText(saved) || repetitionText(base),
-    restSeconds: (saved?.restSeconds ?? base?.restSeconds)?.toString() ?? '',
+    duration: (saved?.durationSeconds ?? base?.durationSeconds)?.toString() ?? '',
   };
 }
 
@@ -46,11 +46,10 @@ export function parseTargets(draft: TargetDraft, base?: ExerciseTargets): Exerci
     if (!isExerciseTarget(target)) throw new Error('Use 1 to ' + maxReps + ' reps. Enter ranges from low to high.');
     if (repetitionText(target) !== repetitionText(base)) Object.assign(saved, target);
   }
-  const rest = draft.restSeconds.trim();
-  if (rest) {
-    const value = wholeNumber(rest);
-    if (!isExerciseTarget({ restSeconds: value })) throw new Error('Enter the rest in whole seconds, starting at 0.');
-    if (value !== base?.restSeconds) saved.restSeconds = value;
+  if (draft.duration.trim()) {
+    const value = wholeNumber(draft.duration.trim());
+    if (!isExerciseTarget({ durationSeconds: value })) throw new Error('Enter the exercise duration in whole seconds.');
+    if (value !== base?.durationSeconds) saved.durationSeconds = value;
   }
   return Object.keys(saved).length ? saved : null;
 }

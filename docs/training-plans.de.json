@@ -72,7 +72,7 @@
       "goal": "Brust, Rücken, Beine, Schultern und Arme an jeweils einem festen Wochentag schwerpunktmäßig trainieren.",
       "schedule": {
         "kind": "calendar",
-        "days": ["gym-chest", "gym-back", "gym-legs", null, "gym-shoulders", "gym-arms", null]
+        "days": ["gym-back", "gym-chest", "gym-legs", null, "gym-shoulders", "gym-arms", null]
       },
       "progression": "Jede Übung mit ihrem Wert aus der Vorwoche vergleichen. Bei stabiler Ausführung zuerst Wiederholungen, danach das Gewicht erhöhen.",
       "sourceIds": ["nsca-splits", "hackett-2022", "acsm-strength"]

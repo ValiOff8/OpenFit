@@ -33,7 +33,6 @@ export async function openAddExercise(page: Page) {
 
 export async function goToDays(page: Page) {
   await page.getByRole('button', { name: 'Plans & exercises', exact: true }).click();
-  await showPlan(page);
 }
 
 export async function home(page: Page) {
@@ -63,21 +62,39 @@ export async function finishDay(page: Page) {
   if (await summary.isVisible()) await summary.getByRole('button', { name: 'Back to training' }).click();
 }
 
-export async function showPlan(page: Page) {
-  const toggle = page.locator('button[aria-controls="plan-details"][aria-expanded="false"]');
-  if (await toggle.isVisible()) await toggle.click();
-}
-
 export async function choosePlan(page: Page, id: string) {
-  await page.getByLabel('Training plan', { exact: true }).click();
+  const back = page.getByRole('button', { name: '← Your week', exact: true });
+  if (await back.isVisible()) await back.click();
+  await page.getByLabel(/^(Training plan|Starting template)$/).click();
   const picker = page.getByRole('dialog', { name: 'Training plans' });
   await picker.locator('button[value="' + id + '"]').click();
-  await page.getByRole('button', { name: /^(Choose this plan|Choose this workout|Use my training days)$/ }).click();
+  await page.getByRole('button', { name: /^(Use template|Choose this plan|Choose this workout|Use my training days)$/ }).click();
   await expect(picker).toBeHidden();
 }
 
+export async function savedDays(page: Page) {
+  const link = page.getByRole('button', { name: /Saved training days/ });
+  if (await link.isVisible()) await link.click();
+}
+export async function goToSavedDays(page: Page) {
+  await goToDays(page);
+  await savedDays(page);
+}
+
+export async function expandWeekday(page: Page, index: number) {
+  const day = page.locator('.weekday').nth(index);
+  const toggle = day.locator('.weekday-toggle');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  return day;
+}
+
+export async function trainingDate(page: Page, value: string) {
+  const options = page.locator('.week-date-options');
+  if (!await options.locator('input').isVisible()) await options.locator('summary').click();
+  await page.getByLabel('Training date', { exact: true }).fill(value);
+}
+
 export async function editDay(page: Page) {
-  await showPlan(page);
   await page.getByRole('button', { name: 'Edit day' }).click();
 }
 
@@ -92,7 +109,7 @@ export async function newWorkout(page: Page) {
 }
 
 export async function createDay(page: Page, name: string, exercises: string[]) {
-  await showPlan(page);
+  await savedDays(page);
   await page.getByRole('button', { name: 'New training day' }).click();
   await page.getByLabel('Training day name').fill(name);
   for (const exercise of exercises) await page.getByRole('checkbox', { name: exercise, exact: true }).check();

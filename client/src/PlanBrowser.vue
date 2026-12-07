@@ -9,6 +9,7 @@ import type { ViewRow } from './vault';
 
 const props = defineProps<{
   plan?: PlanTemplate;
+  applyTemplate?: boolean;
   days: ViewRow<TrainingDay>[];
   training: ViewRow<TrainingRecord>[];
   choose: (id: string) => Promise<boolean>;
@@ -24,6 +25,14 @@ const saving = ref(false);
 const saveFailed = ref(false);
 const personal: PlanTemplate = { id: '', name: 'My training days', category: 'personal', sessionIds: [] };
 const active = computed(() => props.plan ?? personal);
+const chooseLabel = computed(() => {
+  const item = preview.value;
+  if (saving.value || !item) return 'Saving…';
+  if (!props.applyTemplate && item.id === active.value.id) return 'Done';
+  if (!item.id) return 'Use my training days';
+  if (!item.schedule) return 'Choose this workout';
+  return props.applyTemplate ? 'Use template' : 'Choose this plan';
+});
 const categories = [{ key: 'personal', name: 'Personal' }, ...planGroups];
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const catalog = [...planCatalog.plans, personal];
@@ -63,7 +72,7 @@ const strip = computed(() => {
   }));
 });
 
-const personalDays = computed(() => props.days.flatMap(({ local }) => local ?? [])
+const personalDays = computed(() => props.days.flatMap(({ local }) => local && !local.weekly ? [local] : [])
   .sort((a, b) => a.name.localeCompare(b.name, displayLocale)));
 const exerciseNames = computed(() => {
   const names = new Map(Array.from(catalogById, ([id, item]) => [id, item.name]));
@@ -81,8 +90,7 @@ const sessions = computed(() => {
     const label = !schedule ? '' : schedule.kind === 'rolling' ? 'Day ' + (index + 1) : weekdays[index % 7];
     const week = schedule?.kind === 'calendar' && schedule.days.length > 7 && index % 7 === 0 ? index / 7 + 1 : 0;
     const session = id && planCatalog.sessions[id];
-    const customized = personalDays.value.find(day => day.template?.planId === plan.id && day.template.sessionId === id);
-    const day = customized ?? (session ? { name: session.name, exerciseIds: sessionExercises(session) } : null);
+    const day = session ? { name: session.name, exerciseIds: sessionExercises(session) } : null;
     return { week, label, day };
   });
 });
@@ -96,7 +104,7 @@ async function inspect(item: PlanTemplate) {
 }
 async function confirm() {
   if (saving.value || !preview.value) return;
-  if (preview.value.id === active.value.id) { sheet.value?.close(); return; }
+  if (!props.applyTemplate && preview.value.id === active.value.id) { sheet.value?.close(); return; }
   saving.value = true;
   try {
     if (!await props.choose(preview.value.id)) { saveFailed.value = true; return; }
@@ -128,7 +136,7 @@ async function confirm() {
           <button v-for="item in group.plans" :key="item.id" type="button" class="plan-option" :value="item.id"
             :class="{ current: item.id === active.id }" aria-haspopup="dialog" @click="inspect(item)">
             <span v-if="item.id === active.id" class="plan-caption">
-              <span aria-hidden="true">✓</span> {{ !item.id ? 'Current selection' : item.schedule ? 'Current plan' : 'Current workout' }}
+              <span aria-hidden="true">✓</span> {{ !item.id ? 'Current selection' : !item.schedule ? 'Current workout' : applyTemplate ? 'Starting template' : 'Current plan' }}
               <span class="catalog-chevron" aria-hidden="true"></span>
             </span>
             <span><strong>{{ item.name }}</strong><small>{{ description(item) }}</small></span>
@@ -173,10 +181,8 @@ async function confirm() {
         </template>
       </div>
       <footer>
-        <p v-if="saveFailed" role="alert" class="notice error">Could not switch plans. Check your current workout and try again.</p>
-        <button type="button" :disabled="saving" @click="confirm">
-          {{ saving ? 'Saving…' : preview.id === active.id ? 'Done' : !preview.id ? 'Use my training days' : preview.schedule ? 'Choose this plan' : 'Choose this workout' }}
-        </button>
+        <p v-if="saveFailed" role="alert" class="notice error">Could not apply this template. Close the preview for details.</p>
+        <button type="button" :disabled="saving" @click="confirm">{{ chooseLabel }}</button>
       </footer>
     </div>
   </dialog>

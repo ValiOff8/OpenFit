@@ -1,0 +1,95 @@
+.weekly-planner, .plan-day-editor { max-width: 640px; }
+.weekly-planner .plan-controls { margin: 0; grid-template-columns: minmax(0, 1fr); }
+.starting-template { gap: 1px; border-radius: 15px; padding: 14px 18px; background: #24487d; color: #fff; }
+.starting-template > label, .starting-template > p { color: #d7e5fc; font-size: 13px; }
+.starting-template > p { margin: 2px 0 0; }
+.starting-template .catalog-trigger { border: 0; color: inherit; background: transparent; padding: 3px 2px; font-size: clamp(18px, 4vw, 23px); font-weight: 720; letter-spacing: -.035em; }
+.starting-template .catalog-chevron { transform: rotate(135deg); margin-right: 5px; }
+.starting-template .catalog-trigger:focus-visible { outline-color: #b6d5ff; }
+.template-feedback, .week-heading, .week-detail-actions, .week-footer, .weekly-exercise-heading, .weekly-exercise-fields, .exercise-order {
+  display: flex; align-items: center; gap: 8px;
+}
+.template-feedback, .week-heading, .week-detail-actions { justify-content: space-between; }
+.template-feedback { padding-inline: 5px; font-size: 14px; color: var(--muted); }
+.week-heading { flex-wrap: wrap; margin: 20px 1px 3px; }
+.week-heading h2, .plan-day-editor h2 { margin: 0; font-size: 22px; }
+.week-heading small, .weekday-toggle small { color: var(--muted); font-size: 13px; }
+.week-hint { color: var(--muted); font-size: 13px; margin: 0 1px 10px; }
+.weekday-list { border: 1px solid var(--border); border-radius: 15px; background: var(--surface); }
+.weekday { position: relative; }
+.weekday:first-child { border-radius: 14px 14px 0 0; }
+.weekday:last-child { border-radius: 0 0 14px 14px; }
+.weekday + .weekday { border-top: 1px solid var(--border); }
+.weekday.expanded { background: var(--periods); }
+.weekday-toggle { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; color: var(--text); background: transparent;
+  padding: 10px 15px; border-radius: inherit; user-select: none; -webkit-touch-callout: none; }
+.weekday-toggle > small { font-weight: 500; white-space: nowrap; }
+.weekday-title { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.weekday-title strong { font-size: 17px; overflow-wrap: anywhere; letter-spacing: -.025em; }
+.weekday-title small { font-weight: 550; }
+.rest-slot .weekday-title strong { color: var(--muted); font-weight: 550; }
+.week-chevron { flex: none; width: 9px; height: 9px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; transform: translateY(-2px) rotate(45deg); }
+.expanded .week-chevron { transform: translateY(3px) rotate(225deg); }
+.day-icon { flex: none; display: grid; position: relative; place-items: center; width: 43px; height: 43px;
+  overflow: hidden; border-radius: 10px; background: var(--catalog-tile); color: var(--accent); }
+.day-icon .muscle-map { width: 100%; height: 91%; right: 0; bottom: 0; }
+.day-icon .day-symbol { width: 26px; height: 26px; }
+.day-icon[data-icon="rest"] { color: var(--muted); background: var(--page); }
+.weekday-detail { padding: 0 15px 12px; }
+.weekday-detail > .muted { font-size: 14px; padding: 4px 0; }
+.week-targets { border-collapse: collapse; width: 100%; font-size: 14px; }
+.week-targets th { font-size: 12px; font-weight: 600; color: var(--muted); }
+.week-targets :is(th,td) { text-align: start; padding: 7px 6px 7px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.week-targets :is(th,td):last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.week-targets th:last-child { white-space: nowrap; }
+.week-targets.reps-only td:last-child { width: 1%; white-space: nowrap; }
+.week-targets td:last-child { font-weight: 600; }
+.week-targets :is(span,small,a) { display: block; }
+.week-targets tbody tr:last-child td { border-bottom: 0; }
+.week-detail-actions { margin-top: 5px; }
+.weekday.insert-before::before, .weekday.insert-after::after { content: ''; pointer-events: none; position: absolute; z-index: 1;
+  inset: -2px 5px auto; height: 4px; background: var(--focus); border-radius: 3px; }
+.weekday.insert-after::after { inset: auto 5px -2px; }
+.weekday.lifted .weekday-toggle { opacity: .48; }
+.drag-day-label { position: fixed; z-index: 8; left: 50%; transform: translateX(-50%); pointer-events: none; max-width: 85%;
+  background: var(--button-bg); color: var(--button-text); border-radius: 10px; padding: 8px 16px; box-shadow: 0 4px 14px var(--period-shadow); }
+.week-date-options { margin-top: 12px; color: var(--muted); font-size: 14px; }
+.week-date-options summary { cursor: pointer; min-height: 44px; padding: 10px 3px; }
+.week-date-options label { display: block; margin: 2px 0 5px; }
+.week-date-options input { width: 11rem; }
+.week-back { margin-bottom: 8px; }
+.plan-day-editor form { margin-top: 16px; }
+.plan-day-editor h3 { margin: 12px 0 0; font-size: 17px; }
+.day-icon-field { display: grid; gap: 6px; margin-top: 5px; }
+.day-icon-field .catalog-trigger { justify-content: flex-start; gap: 9px; }
+.day-icon-field .catalog-chevron { margin-left: auto; }
+.day-icon-field .day-icon { width: 30px; height: 30px; }
+.day-icon-field .day-symbol { width: 21px; height: 21px; }
+.icon-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; }
+.icon-options button { display: grid; justify-items: center; align-content: start; gap: 5px; background: var(--periods); color: var(--text);
+  border: 2px solid transparent; font-size: 13px; padding: 7px 4px; }
+.icon-options button[aria-pressed=true] { border-color: var(--accent); background: var(--selected); }
+.icon-options .day-icon { width: 43px; height: 43px; }
+.weekly-exercises { list-style: none; display: grid; gap: 8px; padding: 0; margin: 0; }
+.weekly-exercises li { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px 12px; background: var(--surface); }
+.weekly-exercise-heading strong { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.week-ordinal { flex: none; border-radius: 5px; background: var(--notice-bg); color: var(--accent); font-size: 13px; font-weight: 700; min-width: 23px; text-align: center; padding: 2px 3px; }
+.weekly-exercise-heading button { margin-left: auto; font-size: 13px; }
+.weekly-exercise-fields { align-items: end; flex-wrap: wrap; }
+.weekly-exercise-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+.weekly-exercise-fields input { width: 5.3rem; text-align: center; }
+.weekly-exercise-fields label:first-child input { width: 3.6rem; }
+.exercise-order { margin-left: auto; gap: 3px; }
+.exercise-order button { padding: 6px; min-width: 44px; font-size: 18px; }
+.week-add { background: var(--field-bg); border: 1px dashed var(--field-border); color: var(--accent); }
+.week-footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+.day-type { border-top: 1px solid var(--border); padding-top: 4px; margin-top: 6px; }
+.rest-day-info { padding: 16px; background: var(--surface); border-radius: 12px; }
+.rest-day-info small { display: block; margin-top: 4px; }
+.week-confirm p { color: var(--muted); }
+.move-weekday > button { display: block; width: 100%; text-align: start; }
+@media (max-width: 360px) {
+  .weekday-toggle { gap: 8px; padding-inline: 10px; }
+  .weekday-detail { padding-inline: 10px; }
+  .weekly-exercises li { padding-inline: 9px; }
+}

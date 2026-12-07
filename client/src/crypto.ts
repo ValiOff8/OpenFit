@@ -1,4 +1,4 @@
-import { isTrainingDay, isTrainingRecord, type TrainingDay, type TrainingRecord } from './training';
+import { isTrainingDay, isTrainingRecord, isWeekSchedule, scheduleId, type TrainingDay, type TrainingRecord, type WeekSchedule } from './training';
 
 const utf8 = new TextEncoder();
 const decode = new TextDecoder('utf-8', { fatal: true });
@@ -88,13 +88,25 @@ export async function openTraining(key: CryptoKey, accountId: string, id: string
 
 const dayLabel = (accountId: string, id: string) => 'openfit-v1:training-day:' + accountId + ':' + id;
 
-export async function sealDay(key: CryptoKey, accountId: string, id: string, day: TrainingDay) {
-  if (!isTrainingDay(day)) throw new Error('Invalid training day.');
+export async function sealDay(key: CryptoKey, accountId: string, id: string, day: TrainingDay | WeekSchedule) {
+  if (!(id === scheduleId ? isWeekSchedule(day) : isTrainingDay(day))) throw new Error('Invalid training day or schedule.');
   return seal(key, utf8.encode(JSON.stringify(day)), dayLabel(accountId, id));
 }
 
-export async function openDay(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingDay> {
+export async function openDay(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingDay | WeekSchedule> {
   const day: unknown = JSON.parse(decode.decode(await open(key, cipher, dayLabel(accountId, id))));
+  if (id === scheduleId) {
+    if (!isWeekSchedule(day)) throw new Error('Invalid encrypted schedule.');
+    return day;
+  }
   if (!isTrainingDay(day)) throw new Error('Invalid encrypted training day.');
+  if (day.targets?.some(target => target?.restSeconds !== undefined)) {
+    // Older versions saved a rest interval per exercise. Keep the remaining targets when copying or editing a day.
+    day.targets = day.targets.map(target => {
+      if (!target) return null;
+      const { restSeconds, ...targets } = target;
+      return Object.keys(targets).length ? targets : null;
+    });
+  }
   return day;
 }

@@ -42,9 +42,9 @@ const hasDrafts = computed(() => entries.value.some(hasInput));
 const empty = computed(() => !hasSets.value && !hasDrafts.value);
 const otherDays = computed(() => {
   const source = props.initial.source;
-  return props.days.filter(({ disabled, personal, day }) => {
+  return props.days.filter(({ value, disabled, personal, day }) => {
     if (disabled || !source) return !disabled;
-    if ('dayId' in source) return personal?.row.id !== source.dayId;
+    if ('dayId' in source) return value !== source.dayId && personal?.row.id !== source.dayId;
     return day.template?.planId !== source.planId || day.template.sessionId !== source.sessionId;
   });
 });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openTraining, sealTraining } from '../client/src/crypto';
 import { countSets, editSet, isTrainingRecord, type TrainingEntry } from '../client/src/training';
 import { resumeWorkout } from '../client/src/workout';
-import { chooseExercise, settled, openAddExercise, overview, workoutList, choosePlan, finishDay, goToDays, home, startDay } from './day-ui';
+import { chooseExercise, settled, openAddExercise, overview, workoutList, choosePlan, finishDay, goToDays, trainingDate, home, startDay } from './day-ui';
 
 test.use({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Berlin' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -61,7 +61,7 @@ test('completion stays on its date after navigation and restart, even with two i
   const workouts = records(page);
   await expect(workouts).toHaveText(/Workout complete.*17:30.*Upper Body A.*2 sets/);
   await goToDays(page);
-  await page.getByLabel('Training date').fill('2026-12-01');
+  await trainingDate(page, '2026-12-01');
   await home(page);
   await expect(page.getByRole('button', { name: /Lower Body A.*Scheduled/ })).toBeVisible();
   await expect(history(page)).toHaveCount(0);
@@ -92,13 +92,14 @@ test('completion stays on its date after navigation and restart, even with two i
 });
 
 test('choose any plan day today, finish short, add an extra and keep a new exercise out of the plan', async ({ page }, info) => {
-  await page.clock.setFixedTime(new Date('2026-11-30T17:30:00+01:00'));
+  await page.clock.setFixedTime(new Date('2026-12-01T17:30:00+01:00'));
   await page.goto('/');
   await goToDays(page);
   await choosePlan(page, 'bb-body-part');
   await home(page);
   const days = page.getByRole('list', { name: 'Training days' });
-  const backDay = days.getByRole('button').nth(1);
+  const backDay = days.getByRole('button', { name: /^Back / });
+  await expect(days.getByRole('button', { name: /^Chest / })).toContainText('Scheduled');
   await expect(backDay).not.toContainText('Scheduled');
   await page.screenshot({ path: info.outputPath('days.png') });
   await backDay.click();
@@ -146,7 +147,7 @@ test('choose any plan day today, finish short, add an extra and keep a new exerc
   const summary = page.getByRole('region', { name: 'Workout summary' });
   await expect(summary).toContainText('8 sets including 1 extra');
   await expect(summary).toContainText('Skipped');
-  await expect(summary).toContainText('30 Nov 2026');
+  await expect(summary).toContainText('1 Dec 2026');
   await page.screenshot({ path: info.outputPath('summary.png') });
   await button(page, 'Back to training').click();
   await page.reload();
@@ -166,7 +167,7 @@ test('switch from Back to Chest mid-workout and finish with open exercises', asy
   await page.goto('/');
   await goToDays(page);
   await choosePlan(page, 'bb-body-part');
-  await page.getByLabel('Training date').fill('2026-11-28');
+  await trainingDate(page, '2026-11-28');
   await home(page);
   await page.getByRole('list', { name: 'Training days' }).getByRole('button', { name: /^Back / }).click();
   await chooseExercise(page, 'Seated Cable Row');
