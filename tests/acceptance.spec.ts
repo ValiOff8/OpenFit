@@ -80,7 +80,7 @@ test('a concurrent write during conflict resolution creates a second conflict', 
     await save(peer, '74');
     await expect(peer.getByText('Synced', { exact: true })).toBeVisible();
 
-    await local.getByLabel('Weight in kg').fill('73.5');
+    await local.getByRole('dialog').getByLabel('Weight in kg').fill('73.5');
     await local.getByRole('button', { name: 'Save as new version' }).click();
     await expect(row(local, '73.5 kg').getByText(/Conflict · Server: 74 kg/)).toBeVisible();
     await expect(row(peer, '74 kg')).toBeVisible();

@@ -36,12 +36,14 @@ async function checkBackNavigation(page: Page, back: () => Promise<unknown>) {
   await back();
   await expect(button('Exercises')).toHaveAttribute('aria-pressed', 'true');
   await button('Progress').click();
-  await button('Body weight').click();
+  await expect(button('Bodyweight')).toHaveAttribute('aria-pressed', 'true');
+  await button('Calories').click();
+  await expect(page.getByRole('region', { name: 'Calories' })).toContainText('No calorie data yet.');
   await home(page);
   await back();
-  await expect(button('Body weight')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Calories')).toHaveAttribute('aria-pressed', 'true');
   await back();
-  await expect(button('Body weight')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button('Bodyweight')).toHaveAttribute('aria-pressed', 'true');
   await back();
   await expect(button('Exercises')).toHaveAttribute('aria-pressed', 'true');
   await back();

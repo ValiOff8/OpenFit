@@ -85,6 +85,7 @@ test('completion stays on its date after navigation and restart, even with two i
   await page.reload();
   await expect(workouts).toHaveText(/17:30.*1 set/);
   await button(page, 'Progress').click();
+  await page.getByRole('group', { name: 'Progress', exact: true }).getByRole('button', { name: 'Training' }).click();
   await button(page, 'Overall').click();
   await expect(workouts).toHaveCount(2);
   await workouts.filter({ hasText: '1 set' }).click();

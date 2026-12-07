@@ -8,10 +8,10 @@ import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
 import { theme, themeSaveFailed } from './theme';
 import ThemeToggle from './ThemeToggle.vue';
-import { convertWeightInput, formatWeight, parseWeightGrams, savingUnits, setUnitSystem,
+import { formatWeight, parseWeightGrams, savingUnits, setUnitSystem,
   toDisplayWeight, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
 import ConfirmDelete from './ConfirmDelete.vue';
-import EntryDate from './EntryDate.vue';
+import WeightEntryForm, { createWeightDraft, type WeightDraft } from './WeightEntryForm.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import { trainingSeries, weeklyWeightAverage, type ChartSeries } from './progress';
@@ -32,7 +32,7 @@ type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
 const sections = { home: 'Training', plans: 'Plans & exercises', progress: 'Progress' };
-type Section = keyof typeof sections | 'exercises' | 'overall' | 'weight' | 'settings' | 'workout';
+type Section = keyof typeof sections | 'exercises' | 'exercise-progress' | 'overall' | 'calories' | 'settings' | 'workout';
 type VisitedPage = { section: Section; scroll: number; exercise?: string; restore?: () => void };
 const unitOptions = [
   { value: 'metric', label: 'Metric', unit: 'kg' },
@@ -66,8 +66,9 @@ const canUndoTemplate = computed(() => !!previousWeek.value && previousWeek.valu
   planView.value.slots.every((slot, i) => slot.personal?.row.stamp === previousWeek.value!.dayStamps[i]));
 const section = ref<Section>('home');
 const previousPages = ref<VisitedPage[]>([]);
+const trainingProgress = computed(() => section.value === 'exercise-progress' || section.value === 'overall');
 const category = computed(() => section.value === 'exercises' ? 'plans'
-  : section.value === 'overall' || section.value === 'weight' ? 'progress'
+  : trainingProgress.value || section.value === 'calories' ? 'progress'
   : section.value === 'workout' ? 'home' : section.value);
 const exercise = ref('');
 const ready = ref(false);
@@ -79,13 +80,14 @@ const trainingPanel = useTemplateRef<InstanceType<typeof TrainingPanel>>('traini
 const weightDialog = useTemplateRef<HTMLDialogElement>('weightDialog');
 const exitDialog = useTemplateRef<HTMLDialogElement>('exitDialog');
 const accountName = ref('');
-const weightDraft = ref({ input: '', system: unitSystem.value });
-const weight = computed({
-  get: () => convertWeightInput(weightDraft.value.input, weightDraft.value.system),
-  set: (input: string) => { weightDraft.value = { input, system: unitSystem.value }; },
-});
-const date = ref<string | null>(null);
+const newWeight = ref(createWeightDraft());
+const editedWeight = ref(createWeightDraft());
 const editing = ref<ViewRow>();
+const showWeightSheet = ref(false);
+const sheetDraft = computed({
+  get: () => editing.value ? editedWeight.value : newWeight.value,
+  set: (draft: WeightDraft) => { (editing.value ? editedWeight : newWeight).value = draft; },
+});
 const changePassword = ref(false);
 const oldPassword = ref('');
 const newPassword = ref('');
@@ -129,11 +131,6 @@ const syncStatus = computed(() => {
 });
 
 function formatDate(value: Weight) { return dateTime.format(new Date(value.measuredAt)); }
-function resetForm() {
-  editing.value = undefined;
-  weight.value = '';
-  date.value = null;
-}
 function selectMode(value: Mode) {
   mode.value = value;
   error.value = '';
@@ -342,7 +339,7 @@ function rememberPage(restore?: () => void) {
   if (!window.HybridWebView) return;
   previousPages.value.push({
     section: section.value, scroll: window.scrollY, restore,
-    exercise: section.value === 'exercises' || section.value === 'progress' ? exercise.value : undefined,
+    exercise: section.value === 'exercises' || section.value === 'exercise-progress' ? exercise.value : undefined,
   });
 }
 
@@ -414,46 +411,48 @@ async function lock() {
   changePassword.value = false;
   oldPassword.value = '';
   newPassword.value = '';
-  resetForm();
+  newWeight.value = createWeightDraft();
+  closeWeightSheet();
   selectMode('login');
   release?.();
   release = undefined;
   if (previous) void api('/auth/logout', {}, previous).catch(() => undefined);
 }
 
-function edit(row: ViewRow) {
+async function openWeight(row?: ViewRow) {
   editing.value = row;
-  const initial = row.local ?? row.remote;
-  weightDraft.value = { input: initial ? weightInput(initial.grams, 'metric') : '', system: 'metric' };
-  date.value = initial ? toDateInput(initial.measuredAt) : toDateInput(new Date().toISOString());
-  openWeight();
-}
-
-function openWeight() {
+  if (row) editedWeight.value = createWeightDraft(row.local ?? row.remote);
   error.value = '';
+  showWeightSheet.value = true;
+  await nextTick();
   weightDialog.value?.showModal();
-  document.getElementById('weight')?.focus();
 }
 
-function saveWeight() {
+function closeWeightSheet() {
+  showWeightSheet.value = false;
+  editing.value = undefined;
+  editedWeight.value = createWeightDraft();
+}
+
+function saveWeight(draft: WeightDraft, row?: ViewRow) {
   void action(async () => {
-    const grams = parseWeightGrams(weightDraft.value.input, weightDraft.value.system);
-    const original = editing.value?.local ?? editing.value?.remote;
-    const measured = entryTime(date.value, original?.measuredAt);
+    const grams = parseWeightGrams(draft.input, draft.system);
+    const original = row?.local ?? row?.remote;
+    const measured = entryTime(draft.date, original?.measuredAt);
     if (!Number.isInteger(grams) || grams < 100 || grams > 500_000 || !Number.isFinite(measured.valueOf())) {
       throw new Error(`Enter a weight from ${weightInput(100)} to ${weightInput(500_000)} ${weightUnit.value} and a valid date and time.`);
     }
-    await vault.value!.save(editing.value?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, editing.value?.stamp);
+    await vault.value!.save(row?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, row?.stamp);
     await refresh();
+    if (!row) newWeight.value = createWeightDraft();
     weightDialog.value?.close();
-    resetForm();
   }, true);
 }
 
 function remove(row: ViewRow) {
   void action(async () => {
     await vault.value!.save(row.id, null, row.stamp);
-    if (editing.value?.id === row.id) { weightDialog.value?.close(); resetForm(); }
+    if (editing.value?.id === row.id) weightDialog.value?.close();
     await refresh();
   }, true);
 }
@@ -464,7 +463,7 @@ function useServer(row: ViewRow) {
   if (!(current instanceof AccountVault)) return;
   void action(async () => {
     await current.useServer(row.id, row.stamp);
-    if (editing.value?.id === row.id) resetForm();
+    if (editing.value?.id === row.id) weightDialog.value?.close();
     await refresh();
   }, true);
 }
@@ -783,10 +782,16 @@ onUnmounted(() => {
               <button type="button" :aria-pressed="section === 'exercises'" @click="selectSection('exercises')">Exercises</button>
             </template>
             <template v-else>
-              <button type="button" :aria-pressed="section === 'progress'" @click="selectSection('progress')">By exercise</button>
-              <button type="button" :aria-pressed="section === 'overall'" @click="selectSection('overall')">Overall</button>
-              <button type="button" :aria-pressed="section === 'weight'" @click="selectSection('weight')">Body weight</button>
+              <button type="button" :aria-pressed="section === 'progress'" @click="selectSection('progress')">Bodyweight</button>
+              <button type="button" :aria-pressed="trainingProgress" @click="!trainingProgress && selectSection('exercise-progress')">Training</button>
+              <button type="button" :aria-pressed="section === 'calories'" @click="selectSection('calories')">Calories</button>
             </template>
+          </div>
+          <div v-if="trainingProgress" class="chart-tools training-views">
+            <div class="chart-buttons" role="group" aria-label="Training progress">
+              <button type="button" class="quiet" :aria-pressed="section === 'exercise-progress'" @click="selectSection('exercise-progress')">By exercise</button>
+              <button type="button" class="quiet" :aria-pressed="section === 'overall'" @click="selectSection('overall')">Overall</button>
+            </div>
           </div>
         </template>
         <div v-if="section === 'settings' || !localOnly" class="summary day-sync">
@@ -831,6 +836,9 @@ onUnmounted(() => {
           </div>
         </section>
 
+        <section v-if="section === 'calories'" class="card" aria-label="Calories">
+          <p class="muted">No calorie data yet.</p>
+        </section>
         <ProgressChart v-if="section === 'overall'" daily-totals title="All exercises" subject="All exercises"
           :series="overallSeries" singular="training day" plural="training days"
           empty-message="Log your first set to see progress across all exercises.">
@@ -840,10 +848,10 @@ onUnmounted(() => {
         </ProgressChart>
         <WorkoutHistory v-if="section === 'overall'" :rows="trainingRows" :active="workout" :busy="busy" @edit="startWorkout" />
         <KeepAlive>
-          <TrainingPanel v-if="section === 'exercises' || section === 'progress'" ref="trainingPanel" v-model:exercise="exercise"
-            :progress="section === 'progress'" :running="!!workout" :rows="trainingRows" :busy="busy"
+          <TrainingPanel v-if="section === 'exercises' || section === 'exercise-progress'" ref="trainingPanel" v-model:exercise="exercise"
+            :progress="section === 'exercise-progress'" :running="!!workout" :rows="trainingRows" :busy="busy"
             :save-record="saveTraining" :use-server="useTrainingServer" @start="startExercise" @navigate="rememberPage"
-            @history="selectSection('progress')" @browse="selectSection('exercises')" />
+            @history="selectSection('exercise-progress')" @browse="selectSection('exercises')" />
         </KeepAlive>
         <KeepAlive>
           <TrainingDays v-if="section === 'home' || section === 'plans'" ref="daysPanel" :library="section === 'plans'" :running="!!workout"
@@ -853,7 +861,7 @@ onUnmounted(() => {
             @keep-schedule="layout && scheduleRow && writeWeek(layout, [], scheduleRow.stamp)"
             @exercises="selectSection('exercises')" @home="selectSection('home')" @plans="selectSection('plans')" @start="startWorkout">
             <template #weight>
-              <button type="button" class="quiet quick-weight" @click="openWeight">＋ Log body weight<template
+              <button type="button" class="quiet quick-weight" @click="openWeight()">＋ Log body weight<template
                 v-if="latest && toDateInput(latest.measuredAt).startsWith(localToday())"> · {{ formatWeight(latest.grams) }}</template></button>
             </template>
           </TrainingDays>
@@ -871,40 +879,36 @@ onUnmounted(() => {
           <button type="button" @click="exitDialog?.close(); leaveApp()">Leave app</button>
           <button type="button" class="quiet" autofocus @click="exitDialog?.close()">Cancel</button>
         </dialog>
-        <dialog ref="weightDialog" class="sheet" aria-labelledby="editor-heading" @close="editing && resetForm()">
+        <dialog v-if="showWeightSheet" ref="weightDialog" class="sheet" aria-labelledby="editor-heading" @close="closeWeightSheet">
           <section class="editor">
             <div class="home-heading">
               <h2 id="editor-heading">{{ editing?.conflict ? 'Resolve conflict' : editing ? 'Edit measurement' : 'Body weight' }}</h2>
               <button type="button" class="quiet" aria-label="Close" @click="weightDialog?.close()">×</button>
             </div>
             <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-            <form @submit.prevent="saveWeight">
-              <label for="weight">Weight in {{ weightUnit }}</label>
-              <input id="weight" v-model="weight" autofocus inputmode="decimal" :placeholder="unitSystem === 'metric' ? 'e.g. 72.5' : 'e.g. 160'"
-                :maxlength="unitSystem === 'metric' ? 7 : 8" :disabled="busy" required>
-              <EntryDate v-model="date" id="date" label="Date and time" :busy="busy" :editing="!!editing" />
-              <button :disabled="busy">{{ editing?.conflict ? 'Save as new version' : 'Save measurement' }}</button>
+            <WeightEntryForm id="sheet-weight" v-model="sheetDraft" autofocus :busy="busy" :editing="!!editing"
+              :submit-label="editing?.conflict ? 'Save as new version' : 'Save measurement'" @save="saveWeight(sheetDraft, editing)">
               <button v-if="editing" type="button" class="quiet" @click="weightDialog?.close()">Cancel</button>
-            </form>
+            </WeightEntryForm>
             <ConfirmDelete v-if="editing && (editing.local || editing.conflict && editing.remote)" :key="editing.id + editing.stamp" label="Delete measurement"
               question="Delete this measurement?" :disabled="busy" @confirm="remove(editing)" />
           </section>
 
         </dialog>
-        <div v-show="section === 'weight'" class="dashboard progress-weight">
-          <div v-if="section === 'weight'" class="weight-heading">
-            <div>
+        <div v-show="section === 'progress'" class="dashboard progress-weight">
+          <section v-if="section === 'progress'" class="card weight-log" aria-label="Log body weight">
+            <div class="weight-heading">
               <h2>Body weight</h2>
               <strong v-if="latest" class="latest">{{ formatWeight(latest.grams) }}</strong>
-              <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
             </div>
-            <button type="button" @click="openWeight">Log body weight</button>
-          </div>
+            <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
+            <WeightEntryForm id="weight" v-model="newWeight" :busy="busy" submit-label="Log body weight" @save="saveWeight(newWeight)" />
+          </section>
           <KeepAlive>
-            <ProgressChart v-if="section === 'weight' && measurements.length" title="Weight trend" subject="Body weight" :series="weightSeries" />
+            <ProgressChart v-if="section === 'progress' && measurements.length" title="Weight trend" subject="Body weight" :series="weightSeries" />
           </KeepAlive>
 
-          <section v-if="section === 'weight' && sorted.length" class="card history" aria-labelledby="history-heading">
+          <section v-if="section === 'progress' && sorted.length" class="card history" aria-labelledby="history-heading">
             <HistoryList :items="sorted" label="Weight measurements">
               <template #heading><h2 id="history-heading">History</h2></template>
               <template #default="{ items }">
@@ -918,7 +922,7 @@ onUnmounted(() => {
                       <small v-else-if="!localOnly" class="entry-status">Up to date</small>
                     </div>
                     <div class="row-actions">
-                      <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="edit(row)">{{ row.conflict ? 'Review or edit versions' : 'Edit' }}</button>
+                      <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy" @click="openWeight(row)">{{ row.conflict ? 'Review or edit versions' : 'Edit' }}</button>
                       <button v-if="row.conflict" type="button" class="quiet" :disabled="busy" @click="useServer(row)">Use server version</button>
                     </div>
                   </li>

@@ -12,7 +12,6 @@ test('new entries use the current time and a training day keeps its time across 
   const dayTime = '2026-12-01T12:30:24.789Z';
   await page.clock.setFixedTime(new Date(initialTime));
   await register(page, 'fit-' + randomUUID().slice(0, 12));
-  await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
 
   const measurementDate = page.getByLabel('Date and time', { exact: true });
   await expect(measurementDate).toBeHidden();
@@ -21,11 +20,11 @@ test('new entries use the current time and a training day keeps its time across 
   await expect(measurementDate).toBeHidden();
   await page.clock.setFixedTime(new Date(weightTime));
   await page.getByLabel('Weight in kg').fill('75');
-  await page.getByRole('button', { name: 'Save measurement' }).click();
+  await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
   await expect(row(page, '75 kg').locator('time')).toHaveAttribute('datetime', weightTime);
   await row(page, '75 kg').getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(measurementDate).toBeVisible();
-  await page.getByLabel('Weight in kg').fill('74.5');
+  await page.getByRole('dialog').getByLabel('Weight in kg').fill('74.5');
   await page.getByRole('button', { name: 'Save measurement' }).click();
   await expect(row(page, '74.5 kg').locator('time')).toHaveAttribute('datetime', weightTime);
 

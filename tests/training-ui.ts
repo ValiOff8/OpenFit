@@ -7,7 +7,10 @@ export async function goToTraining(page: Page) {
 }
 
 export async function progress(page: Page) {
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  const views = page.getByRole('group', { name: 'Progress', exact: true });
+  if (!await views.isVisible()) await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await views.getByRole('button', { name: 'Training', exact: true }).click();
+  await page.getByRole('button', { name: 'By exercise', exact: true }).click();
 }
 
 export async function logPast(page: Page) {

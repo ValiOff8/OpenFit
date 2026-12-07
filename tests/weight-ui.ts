@@ -21,7 +21,7 @@ export async function register(page: Page, name: string, navigate = true) {
 
 export async function goToWeight(page: Page) {
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
-  await page.getByRole('button', { name: 'Body weight', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Bodyweight', exact: true })).toHaveAttribute('aria-pressed', 'true');
 }
 
 export async function signIn(page: Page, name: string, pass = password, navigate = true) {
@@ -32,14 +32,15 @@ export async function signIn(page: Page, name: string, pass = password, navigate
 }
 
 export async function save(page: Page, kg: string, measuredAt = '2026-03-22T12:15') {
-  if (!await page.locator('#weight').isVisible()) {
-    await goToWeight(page);
-    await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
-  }
-  await page.getByLabel('Weight in kg').fill(kg);
-  await backdate(page, measuredAt, 'Date and time');
-  await page.getByRole('button', { name: 'Save measurement', exact: true }).click();
-  await expect(page.getByLabel('Weight in kg')).toBeEmpty();
+  const dialog = page.getByRole('dialog', { name: /Edit measurement|Resolve conflict|Body weight/ });
+  const inDialog = await dialog.isVisible();
+  if (!inDialog) await goToWeight(page);
+  const form = inDialog ? dialog : page.getByRole('region', { name: 'Log body weight' });
+  await form.getByLabel('Weight in kg').fill(kg);
+  await backdate(form, measuredAt, 'Date and time');
+  await form.getByRole('button', { name: /^(Log body weight|Save measurement|Save as new version)$/ }).click();
+  if (inDialog) await expect(dialog).toBeHidden();
+  else await expect(form.getByLabel('Weight in kg')).toBeEmpty();
 }
 
 export async function pull(page: Page) {

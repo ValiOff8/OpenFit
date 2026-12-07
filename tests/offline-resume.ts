@@ -59,10 +59,11 @@ test('reopens the exact exercise and set across midnight, plan changes and parti
   await expect(page.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
   await nav('Progress').click();
   const history = page.getByRole('region', { name: 'Set history' });
+  await page.getByRole('group', { name: 'Progress', exact: true }).getByRole('button', { name: 'Training' }).click();
   await expect(history.getByRole('article')).toHaveCount(1);
   await expect(history.getByRole('listitem')).toHaveText([/50 kg.*12 reps/, /50 kg.*9 reps/, /52.5 kg.*8 reps/]);
   await expect(history).toContainText('3 Dec');
-  await button('Body weight').click();
+  await button('Bodyweight').click();
   await expect(page.locator('.latest')).toHaveText('72.4 kg');
 });
 

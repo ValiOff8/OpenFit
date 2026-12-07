@@ -12,9 +12,7 @@ test('unit settings convert existing measurements, charts, and workout drafts', 
   const account = 'fit-' + randomUUID().slice(0, 12);
   await register(page, account);
   await save(page, '80.001');
-  await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
   await page.getByLabel('Weight in kg', { exact: true }).fill('75.125');
-  await page.keyboard.press('Escape');
 
   await goToTraining(page);
   await addExercise(page, 'Squat');
@@ -28,10 +26,8 @@ test('unit settings convert existing measurements, charts, and workout drafts', 
   await units(page, 'Imperial').check();
 
   await goToWeight(page);
-  await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
-  const pounds = page.getByLabel('Weight in lb', { exact: true });
+  const pounds = page.getByRole('region', { name: 'Log body weight' }).getByLabel('Weight in lb', { exact: true });
   await expect(pounds).toHaveValue('165.622');
-  await page.keyboard.press('Escape');
   await expect(row(page, '176.372 lb')).toBeVisible();
   const chart = page.getByRole('region', { name: 'Weight trend' });
   await chart.getByLabel(/Measurements over time \(lb\)/).press('ArrowRight');
@@ -41,13 +37,12 @@ test('unit settings convert existing measurements, charts, and workout drafts', 
   await expect(chart.getByText('176.372 lb', { exact: true })).toBeVisible();
 
   await row(page, '176.372 lb').getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(pounds).toHaveValue('176.372');
+  await expect(page.getByRole('dialog').getByLabel('Weight in lb', { exact: true })).toHaveValue('176.372');
   await page.getByRole('button', { name: 'Save measurement', exact: true }).click();
-  await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
-  await expect(pounds).toBeEmpty();
+  await expect(pounds).toHaveValue('165.622');
   await pounds.fill('220.462');
   await backdate(page, '2026-03-23T12:15', 'Date and time');
-  await page.getByRole('button', { name: 'Save measurement', exact: true }).click();
+  await page.getByRole('button', { name: 'Log body weight', exact: true }).click();
   await expect(row(page, '220.462 lb')).toBeVisible();
 
   await progress(page);
