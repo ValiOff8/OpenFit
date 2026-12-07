@@ -19,6 +19,7 @@ interface State {
   trainingRows?: Record<string, Row>;
   dayRows?: Record<string, Row>;
   planPreferencesCipher?: string;
+  heightCipher?: string;
   workoutCipher?: string;
 }
 interface AccountState extends State { salt: string; wrap: string }
@@ -181,6 +182,22 @@ export class Vault {
   }
 
   view() { return this.viewCollection('rows', openWeight); }
+
+  private get heightLabel() { return 'openfit-v1:height-cm:' + this.accountId; }
+
+  async heightCm(): Promise<number | undefined> {
+    if (!this.state.heightCipher) return;
+    const bytes = await open(this.key, this.state.heightCipher, this.heightLabel);
+    return Number(new TextDecoder().decode(bytes));
+  }
+
+  saveHeightCm(height?: number) {
+    return this.serial(async () => {
+      const heightCipher = height === undefined ? undefined
+        : await seal(this.key, new TextEncoder().encode(String(height)), this.heightLabel);
+      await this.commit({ ...this.state, heightCipher });
+    });
+  }
 
   training() { return this.viewCollection('trainingRows', openTraining); }
 

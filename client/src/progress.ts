@@ -14,12 +14,16 @@ export interface ChartSeries {
   label: string;
   title?: string;
   description?: string;
-  unit: 'kg' | 'lb' | 'reps' | 'sets';
+  unit: 'kg' | 'lb' | 'kg/m²' | 'reps' | 'sets';
   points: ChartPoint[];
   warmups?: { time: number; count: number }[];
 }
 
-type WeightSample = Omit<ChartPoint, 'value'> & { grams: number };
+export type WeightSample = Omit<ChartPoint, 'value'> & { grams: number };
+
+export function bodyMassIndex(kilograms: number, heightCm: number) {
+  return kilograms * 10_000 / (heightCm * heightCm);
+}
 
 export const millisecondsPerDay = 86_400_000;
 

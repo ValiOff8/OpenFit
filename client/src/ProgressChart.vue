@@ -38,6 +38,8 @@ const day = new Intl.DateTimeFormat(displayLocale, { dateStyle: 'medium' });
 const datedYear = new Intl.DateTimeFormat(displayLocale, { dateStyle: 'short' });
 const time = new Intl.DateTimeFormat(displayLocale, { hour: '2-digit', minute: '2-digit' });
 const signedNumber = new Intl.NumberFormat(displayLocale, { maximumFractionDigits: 3, signDisplay: 'exceptZero' });
+const bmiNumber = new Intl.NumberFormat(displayLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const signedBmi = new Intl.NumberFormat(displayLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 const compactNumber = new Intl.NumberFormat(displayLocale, { maximumFractionDigits: 1, notation: 'compact' });
 
 const model = computed(() => {
@@ -95,7 +97,8 @@ const change = computed(() => {
 function valueLabel(value: number, signed = false) {
   const unit = metric.value.unit;
   const label = countUnit.value && Math.abs(value) === 1 ? unit.slice(0, -1) : unit;
-  return (signed ? signedNumber : decimalNumber).format(value) + ' ' + label;
+  const format = unit === 'kg/m²' ? (signed ? signedBmi : bmiNumber) : (signed ? signedNumber : decimalNumber);
+  return format.format(value) + ' ' + label;
 }
 
 function totalLabel(index: number) {
@@ -281,6 +284,7 @@ watch([model, selection, theme], draw, { flush: 'post' });
       <SelectMenu v-if="count" class="range-select" label="Date range" :model-value="days" :options="periodOptions"
         @update:model-value="choosePeriod" />
     </div>
+    <slot name="view" />
     <template v-if="count && dailyTotals">
       <p class="chart-description muted">Totals for {{ countLabel }}</p>
       <div class="chart-totals" role="group" aria-label="Chart metric">

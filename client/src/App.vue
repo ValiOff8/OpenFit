@@ -8,13 +8,15 @@ import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
 import { theme, themeSaveFailed } from './theme';
 import ThemeToggle from './ThemeToggle.vue';
-import { formatWeight, parseWeightGrams, savingUnits, setUnitSystem,
-  toDisplayWeight, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
+import { formatWeight, parseWeightGrams, savingUnits, setUnitSystem, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
+import BmiScale from './BmiScale.vue';
+import BodyWeightTrend from './BodyWeightTrend.vue';
 import ConfirmDelete from './ConfirmDelete.vue';
+import PersonalData from './PersonalData.vue';
 import WeightEntryForm, { createWeightDraft, type WeightDraft } from './WeightEntryForm.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
-import { trainingSeries, weeklyWeightAverage, type ChartSeries } from './progress';
+import { bodyMassIndex, trainingSeries } from './progress';
 import type { DayChange, TrainingDay, TrainingRecord, WeekSchedule, WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
@@ -32,7 +34,7 @@ type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
 const sections = { home: 'Training', plans: 'Plans & exercises', progress: 'Progress' };
-type Section = keyof typeof sections | 'exercises' | 'exercise-progress' | 'overall' | 'calories' | 'settings' | 'workout';
+type Section = keyof typeof sections | 'exercises' | 'exercise-progress' | 'overall' | 'calories' | 'settings' | 'personal' | 'workout';
 type VisitedPage = { section: Section; scroll: number; exercise?: string; restore?: () => void };
 const unitOptions = [
   { value: 'metric', label: 'Metric', unit: 'kg' },
@@ -53,6 +55,7 @@ const syncError = ref('');
 const pendingAccount = shallowRef<PendingAccount>();
 const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
+const heightCm = ref<number>();
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
 const scheduleRow = ref<ViewRow<WeekSchedule>>();
@@ -69,6 +72,7 @@ const previousPages = ref<VisitedPage[]>([]);
 const trainingProgress = computed(() => section.value === 'exercise-progress' || section.value === 'overall');
 const category = computed(() => section.value === 'exercises' ? 'plans'
   : trainingProgress.value || section.value === 'calories' ? 'progress'
+  : section.value === 'personal' ? 'settings'
   : section.value === 'workout' ? 'home' : section.value);
 const exercise = ref('');
 const ready = ref(false);
@@ -107,14 +111,9 @@ const measurements = computed(() => rows.value.flatMap(row => row.local ? [{
   ...row.local, id: row.id, pending: row.pending || row.conflict,
 }] : []).sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt)));
 const overallSeries = computed(() => trainingSeries(trainingRows.value, 'day'));
-const weightSeries = computed<ChartSeries[]>(() => [
-  { label: 'Measurements', unit: weightUnit.value,
-    points: measurements.value.map(({ grams, ...point }) => ({ ...point, value: toDisplayWeight(grams / 1000) })) },
-  { label: '7-day average', unit: weightUnit.value,
-    points: weeklyWeightAverage(measurements.value).map(point => ({ ...point, value: toDisplayWeight(point.value) })),
-    description: 'Each point averages measurements from the previous seven days, including that reading.' },
-]);
 const latest = computed(() => measurements.value[0]);
+const latestBmi = computed(() => latest.value && heightCm.value !== undefined
+  ? bodyMassIndex(latest.value.grams / 1000, heightCm.value) : undefined);
 const syncRows = computed(() => [...rows.value, ...trainingRows.value, ...dayRows.value, ...(scheduleRow.value ? [scheduleRow.value] : [])]);
 const pendingCount = computed(() => syncRows.value.filter(row => row.pending && !row.conflict).length);
 const conflictCount = computed(() => syncRows.value.filter(row => row.conflict).length);
@@ -183,6 +182,7 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
 }
 
 async function loadVault() {
+  heightCm.value = await vault.value!.heightCm();
   if (!ready.value) {
     workout.value = await vault.value!.activeWorkout();
     if (workout.value) await selectSection('workout');
@@ -394,6 +394,7 @@ async function lock() {
   syncRequested = false;
   vault.value = undefined;
   rows.value = [];
+  heightCm.value = undefined;
   trainingRows.value = [];
   dayRows.value = [];
   planPreferences.value = { activeId: '', startDates: {} };
@@ -421,7 +422,10 @@ async function lock() {
 
 async function openWeight(row?: ViewRow) {
   editing.value = row;
-  if (row) editedWeight.value = createWeightDraft(row.local ?? row.remote);
+  if (row) {
+    editedWeight.value = createWeightDraft(row.local ?? row.remote);
+    editedWeight.value.date ??= toDateInput(new Date().toISOString());
+  }
   error.value = '';
   showWeightSheet.value = true;
   await nextTick();
@@ -434,6 +438,13 @@ function closeWeightSheet() {
   editedWeight.value = createWeightDraft();
 }
 
+function saveHeight(cm?: number) {
+  return action(async () => {
+    await vault.value!.saveHeightCm(cm);
+    heightCm.value = cm;
+  });
+}
+
 function saveWeight(draft: WeightDraft, row?: ViewRow) {
   void action(async () => {
     const grams = parseWeightGrams(draft.input, draft.system);
@@ -443,9 +454,9 @@ function saveWeight(draft: WeightDraft, row?: ViewRow) {
       throw new Error(`Enter a weight from ${weightInput(100)} to ${weightInput(500_000)} ${weightUnit.value} and a valid date and time.`);
     }
     await vault.value!.save(row?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, row?.stamp);
-    await refresh();
     if (!row) newWeight.value = createWeightDraft();
     weightDialog.value?.close();
+    await refresh();
   }, true);
 }
 
@@ -717,7 +728,7 @@ onUnmounted(() => {
     <header class="top">
       <div class="brand"><img :src="theme === 'dark' ? './icon-dark.svg' : './icon.svg'" width="36" height="36" alt="">OpenFit</div>
       <div v-if="vault" class="top-actions">
-        <button class="quiet" type="button" :aria-pressed="section === 'settings'" @click="selectSection('settings')">Settings</button>
+        <button class="quiet" type="button" :aria-pressed="category === 'settings'" @click="selectSection('settings')">Settings</button>
         <button v-if="!localOnly" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
       </div>
     </header>
@@ -794,9 +805,9 @@ onUnmounted(() => {
             </div>
           </div>
         </template>
-        <div v-if="section === 'settings' || !localOnly" class="summary day-sync">
-          <h1 v-if="section === 'settings'">Settings</h1>
-          <div v-if="!localOnly && section !== 'settings'" class="sync" aria-label="Sync">
+        <div v-if="category === 'settings' || !localOnly" class="summary day-sync">
+          <h1 v-if="category === 'settings'">Settings</h1>
+          <div v-if="!localOnly && category !== 'settings'" class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
               <span v-if="pendingCount">{{ pendingCount === 1 ? '1 pending change' : pendingCount + ' pending changes' }}</span>
@@ -809,6 +820,11 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <div v-if="category === 'settings'" class="subnav" role="group" aria-label="Settings">
+          <button type="button" :aria-pressed="section === 'settings'" @click="selectSection('settings')">General</button>
+          <button type="button" :aria-pressed="section === 'personal'" @click="selectSection('personal')">Personal data</button>
+        </div>
+        <PersonalData v-if="section === 'personal'" :height-cm="heightCm" :busy="busy" :save="saveHeight" />
         <section v-if="section === 'settings'" class="card settings" aria-label="Settings">
           <ThemeToggle />
           <fieldset class="unit-options" :disabled="savingUnits">
@@ -903,9 +919,10 @@ onUnmounted(() => {
             </div>
             <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
             <WeightEntryForm id="weight" v-model="newWeight" :busy="busy" submit-label="Log body weight" @save="saveWeight(newWeight)" />
+            <BmiScale :value="latestBmi" :has-height="heightCm !== undefined" @add-height="selectSection('personal')" />
           </section>
           <KeepAlive>
-            <ProgressChart v-if="section === 'progress' && measurements.length" title="Weight trend" subject="Body weight" :series="weightSeries" />
+            <BodyWeightTrend v-if="section === 'progress'" :measurements="measurements" :height-cm="heightCm" />
           </KeepAlive>
 
           <section v-if="section === 'progress' && sorted.length" class="card history" aria-labelledby="history-heading">

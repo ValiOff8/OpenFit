@@ -4,6 +4,30 @@ import { goToWeight, deleteWeight, register, row, save, signIn } from './weight-
 
 const username = () => 'fit-' + randomUUID().slice(0, 12);
 
+test('height stays in the local profile when weight entries sync to another device', async ({ page, browser, baseURL }) => {
+  const account = username();
+  await register(page, account);
+  await save(page, '81');
+  await page.getByRole('button', { name: 'Add height', exact: true }).click();
+  await page.getByLabel('Height in cm').fill('180');
+  await page.getByRole('button', { name: 'Save height' }).click();
+  await expect(page.getByText('Height saved.')).toBeVisible();
+  await goToWeight(page);
+  await expect(page.getByRole('region', { name: 'Body mass index' })).toContainText('25.0 · Overweight');
+  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
+  const peer = await browser.newContext({ baseURL });
+  try {
+    const other = await peer.newPage();
+    await signIn(other, account);
+    await goToWeight(other);
+    await expect(row(other, '81 kg')).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Add height', exact: true })).toBeVisible();
+  } finally { await peer.close(); }
+  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await register(page, username(), false);
+  await expect(page.getByRole('button', { name: 'Add height', exact: true })).toBeVisible();
+});
+
 test('the chart plots dated measurements and follows offline corrections and deletions', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 780 } });
   try {
@@ -11,7 +35,7 @@ test('the chart plots dated measurements and follows offline corrections and del
     await register(page, username());
     const chart = page.getByRole('region', { name: 'Weight trend' });
     await expect(page.getByRole('button', { name: 'Log body weight' })).toBeVisible();
-    await expect(chart).toHaveCount(0);
+    await expect(chart.getByText('Log a body weight measurement to see your trend.')).toBeVisible();
 
     await save(page, '78.4', '2026-01-03T10:00');
     await save(page, '76.5', '2026-03-16T10:00');
