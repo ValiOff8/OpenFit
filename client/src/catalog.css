@@ -158,9 +158,9 @@ html:has(.catalog-dialog[open]) { overflow: hidden; }
 }
 @media (max-width: 640px) {
   .catalog-dialog { width: 100%; border-radius: 0; }
-  .catalog-page { height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .catalog-page { height: 100dvh; padding: var(--safe-top) 0 var(--safe-bottom); }
   .plan-sheet { margin-bottom: 0; border-radius: 24px 24px 0 0; }
-  .sheet-body { padding-bottom: env(safe-area-inset-bottom); }
+  .sheet-body { padding-bottom: var(--safe-bottom); }
   .sheet-body::before { content: ""; flex: none; width: 40px; height: 4px; background: var(--muted); border-radius: 4px; margin: 11px auto 0; }
   .training > .catalog-surface { margin: 12px -14px 16px; border: 0; padding: 16px 17px; }
   .exercise-heading > div .quiet { font-size: 14px; padding-inline: 4px; }

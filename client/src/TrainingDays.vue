@@ -4,6 +4,7 @@ import ConfirmDelete from './ConfirmDelete.vue';
 import DayHistory from './DayHistory.vue';
 import WorkoutSummary from './WorkoutSummary.vue';
 import { beginWorkout, setTarget, type WorkoutDraft } from './workout';
+import { beginTrainingDay, type TrainingDayChoice } from './trainingDayChoices';
 import ExerciseBrowser from './ExerciseBrowser.vue';
 import ExerciseForm from './ExerciseForm.vue';
 import PlanTargets from './PlanTargets.vue';
@@ -14,12 +15,13 @@ import { availableExercises, exerciseOptionLabel } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale, toDateInput } from './format';
 import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type TrainingDay, type TrainingRecord } from './training';
-import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, sessionExercises, suggestedSession, type PlanPreferences } from './trainingPlans';
+import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, suggestedSession, type PlanPreferences } from './trainingPlans';
 import type { ViewRow } from './vault';
 
 
 const props = defineProps<{
   days: ViewRow<TrainingDay>[];
+  choices: TrainingDayChoice[];
   training: ViewRow<TrainingRecord>[];
   busy: boolean;
   planPreferences: PlanPreferences;
@@ -34,15 +36,11 @@ const emit = defineEmits<{ exercises: []; plans: []; home: []; start: [WorkoutDr
 const picker = useTemplateRef<InstanceType<typeof TrainingPlanPicker>>('picker');
 const exercises = computed(() => availableExercises(props.training));
 const byId = computed(() => new Map(exercises.value.map(exercise => [exercise.id, { id: exercise.id, name: exerciseOptionLabel(exercise) }])));
-const days = computed(() => props.days.flatMap(row => {
-  const day = row.local ?? (row.conflict ? row.remote ?? row.previous : null);
-  return day ? [{ row, day }] : [];
-}).sort((a, b) => a.day.name.localeCompare(b.day.name, displayLocale) || a.row.id.localeCompare(b.row.id)));
-const selected = ref('');
-watch(days, list => {
-  if (!list.some(({ row }) => row.id === selected.value)) selected.value = list[0]?.row.id ?? '';
-}, { immediate: true });
 const plan = computed(() => planCatalog.plans.find(item => item.id === props.planPreferences.activeId));
+const selected = ref('');
+watch(() => props.choices, list => {
+  if (!plan.value && !list.some(item => item.value === selected.value)) selected.value = list[0]?.value ?? '';
+}, { immediate: true });
 const today = ref(localToday());
 const date = ref(today.value);
 const startDate = computed(() => props.planPreferences.startDates[plan.value?.id ?? ''] ?? today.value);
@@ -65,42 +63,27 @@ const session = computed(() => planCatalog.sessions[sessionId.value]);
 const upcoming = computed(() => plan.value && !session.value ? nextTrainingDay(plan.value, date.value, startDate.value) : undefined);
 const shortDate = new Intl.DateTimeFormat(displayLocale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 function personalDay(id: string) {
-  return days.value.find(({ day }) => day.template?.planId === plan.value?.id && day.template?.sessionId === id);
+  return props.choices.find(item => item.value === id)?.personal;
 }
-const active = computed(() => plan.value ? personalDay(sessionId.value) : days.value.find(({ row }) => row.id === selected.value));
+const choice = computed(() => props.choices.find(item => item.value === (plan.value ? sessionId.value : selected.value)));
+const active = computed(() => choice.value?.personal);
 const dayLabel = computed(() => plan.value && !plan.value.schedule ? 'Benchmark version' : 'Select training day');
 const dayOptions = computed(() => {
-  if (!plan.value) return days.value.map(({ row, day }) => ({
-    value: row.id, label: day.name + (row.conflict ? ' · Conflict' : ''),
+  const options = props.choices.map(({ value, day, personal }) => ({
+    value, label: day.name + (!plan.value && personal?.row.conflict ? ' · Conflict' : ''),
   }));
-  const options = plan.value.sessionIds.map(id => ({
-    value: id, label: personalDay(id)?.day.name ?? planCatalog.sessions[id].name,
-  }));
-  if (!suggested.value) options.unshift({
+  if (plan.value && !suggested.value) options.unshift({
     value: '', label: !date.value ? 'Choose a training date' : isRest.value ? 'Rest day' : 'Before plan start',
   });
   return options;
 });
-const templateDay = computed<TrainingDay | undefined>(() => plan.value && session.value ? {
-  name: session.value.name, exerciseIds: sessionExercises(session.value), template: { planId: plan.value.id, sessionId: sessionId.value },
-} : undefined);
-const currentDay = computed(() => active.value ? active.value.row.local : templateDay.value);
+const currentDay = computed(() => active.value ? active.value.row.local : choice.value?.day);
 const targetSession = computed(() => session.value ?? planCatalog.sessions[currentDay.value?.template?.sessionId ?? '']);
-function exercisesFor(day: TrainingDay | null | undefined, template: typeof targetSession.value | undefined) {
-  return (day?.exerciseIds ?? []).flatMap((id, index) => {
-    const exercise = byId.value.get(id);
-    return exercise ? [dayExercise(exercise, template, day?.targets?.[index])] : [];
-  });
-}
-const members = computed(() => exercisesFor(currentDay.value, targetSession.value));
-const trainingDays = computed(() => dayOptions.value.filter(option => option.value).map(({ value, label }) => {
-  const personal = plan.value ? personalDay(value) : days.value.find(({ row }) => row.id === value);
-  const template = planCatalog.sessions[plan.value ? value : personal?.day.template?.sessionId ?? ''];
-  const day = personal?.day ?? { name: label, exerciseIds: sessionExercises(template) };
-  const items = exercisesFor(day, template);
-  const targets = items.map(setTarget);
+const members = computed(() => currentDay.value ? choice.value!.exercises : []);
+const trainingDays = computed(() => props.choices.map(({ value, day, personal, exercises, disabled }) => {
+  const targets = exercises.map(setTarget);
   const sets = targets.every(Boolean) ? targets.reduce<number>((n, count) => n + count!, 0) : 0;
-  return { value, label, sets, size: items.length, disabled: !items.length || !!personal?.row.conflict,
+  return { value, label: day.name + (!plan.value && personal?.row.conflict ? ' · Conflict' : ''), sets, size: exercises.length, disabled,
     scheduled: !!plan.value?.schedule && value === suggested.value,
     preferred: value === (plan.value ? sessionId.value : selected.value) };
 }));
@@ -156,10 +139,7 @@ function afterWorkout(measuredAt?: string, completed?: WorkoutDraft) {
 defineExpose({ backAction, afterWorkout });
 function startWorkout(id: string) {
   selectDay(id);
-  if (!members.value.length) return;
-  const draft = beginWorkout(currentDay.value!.name, members.value, date.value);
-  draft.source = active.value ? { dayId: active.value.row.id } : currentDay.value!.template;
-  emit('start', draft);
+  if (choice.value && !choice.value.disabled) emit('start', beginTrainingDay(choice.value, date.value));
 }
 function logExercise(id: string) {
   emit('start', { ...beginWorkout('Free workout', [dayExercise(byId.value.get(id)!)], date.value), overview: false });
@@ -195,7 +175,7 @@ onUnmounted(() => { window.clearTimeout(midnight); document.removeEventListener(
 function openForm(edit = false) {
   creatingExercise.value = false;
   const item = edit ? active.value : undefined;
-  const day = edit ? item?.day ?? templateDay.value : undefined;
+  const day = edit ? choice.value?.day : undefined;
   const fields: Record<string, TargetDraft> = {};
   day?.exerciseIds.forEach((id, index) => { fields[id] = editTargets(baseTargets(id, day.template), day.targets?.[index]); });
   form.value = {
@@ -361,7 +341,7 @@ async function remove() {
             <button v-if="upcoming && !isRest" type="button" class="quiet" :disabled="busy" @click="date = upcoming.date">
               Next · {{ shortDate.format(new Date(upcoming.date)) }} · {{ personalDay(upcoming.sessionId)?.day.name ?? planCatalog.sessions[upcoming.sessionId].name }}
             </button>
-            <button v-if="active || templateDay" type="button" :class="{ quiet: active }" :disabled="busy" @click="openForm(true)">{{ active ? 'Edit day' : 'Customize day' }}</button>
+            <button v-if="choice" type="button" :class="{ quiet: active }" :disabled="busy" @click="openForm(true)">{{ active ? 'Edit day' : 'Customize day' }}</button>
             <button v-if="!plan" type="button" :disabled="busy" @click="openForm()">New training day</button>
             <button v-if="!plan && !active" type="button" class="quiet" :disabled="busy" @click="emit('exercises')">Manage exercises</button>
           </div>

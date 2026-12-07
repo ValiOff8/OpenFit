@@ -54,27 +54,13 @@ export async function startDay(page: Page) {
 }
 
 export async function finishDay(page: Page) {
-  const list = await overview(page);
-  const empty = button(page, 'Change day').or(button(page, 'Back to training'));
-  if (await empty.isVisible()) {
-    await empty.click();
-  } else {
-    const active = list.getByRole('button').filter({ hasText: /In progress|Target reached|Draft/ });
-    while (await active.count()) {
-      await active.first().click();
-      await button(page, 'Finish exercise').click();
-      await expect(list).toBeVisible();
-    }
-    const finish = button(page, 'Finish workout');
-    if (!await finish.isVisible()) {
-      const skip = button(page, 'Skip unstarted exercises');
-      if (!await skip.isVisible()) await button(page, 'Workout options').click();
-      await skip.click();
-    }
-    await finish.click();
-    await button(page, 'Back to training').click();
-  }
+  await overview(page);
+  await button(page, 'Finish workout').click();
+  const prompt = page.getByRole('dialog', { name: 'Finish workout?' });
+  if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Finish workout' }).click();
   await expect(page.locator('.day-workout')).toHaveCount(0);
+  const summary = page.getByRole('region', { name: 'Workout summary' });
+  if (await summary.isVisible()) await summary.getByRole('button', { name: 'Back to training' }).click();
 }
 
 export async function showPlan(page: Page) {

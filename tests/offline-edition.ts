@@ -99,6 +99,21 @@ async function mockAndroidBack(page: Page) {
   };
 }
 
+test('the Android footer uses the space already reserved for system navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const cdp = await page.context().newCDPSession(page);
+  const nav = page.getByRole('navigation', { name: 'Sections' });
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 48 } });
+  await page.goto('/');
+  await expect(nav).toHaveCSS('padding-bottom', '56px');
+  await mockAndroidBack(page);
+  for (const bottom of [48, 24, 0]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom } });
+    await expect(nav).toHaveCSS('padding-bottom', '8px');
+    await expect(nav.getByRole('button', { name: 'Training', exact: true })).toBeInViewport();
+  }
+});
+
 test('Android Back closes one dialog or view at a time and asks before leaving at the root', async ({ page }) => {
   const back = await mockAndroidBack(page);
   await checkBackNavigation(page, back);

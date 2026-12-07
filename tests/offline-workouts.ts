@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openTraining, sealTraining } from '../client/src/crypto';
 import { countSets, editSet, isTrainingRecord, type TrainingEntry } from '../client/src/training';
 import { resumeWorkout } from '../client/src/workout';
-import { chooseExercise, settled, openAddExercise, workoutList, choosePlan, finishDay, goToDays, home, startDay } from './day-ui';
+import { chooseExercise, settled, openAddExercise, overview, workoutList, choosePlan, finishDay, goToDays, home, startDay } from './day-ui';
 
 test.use({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Berlin' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -23,6 +23,18 @@ async function set(page: Page, kg: number, reps: number) {
   await editor.getByLabel('Reps', { exact: true }).fill(String(reps));
   await button(page, 'Log set').click();
   await settled(page);
+}
+
+async function failNextWrite(page: Page) {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      IDBObjectStore.prototype.put = put;
+      const result = put.apply(this, args);
+      this.transaction.abort();
+      return result;
+    };
+  });
 }
 
 test('old encrypted sets stay working sets and the largest marked entry fits the sync limit', async () => {
@@ -114,7 +126,9 @@ test('choose any plan day today, finish short, add an extra and keep a new exerc
   await button(page, 'Add extra set').click();
   await set(page, 40, 10);
   await button(page, 'Finish exercise').click();
-  await expect(button(page, 'Finish workout')).toHaveCount(0);
+  await expect(button(page, 'Finish workout')).toBeInViewport();
+  await button(page, 'Finish workout').click();
+  await button(page, 'Keep training').click();
   await chooseExercise(page, 2);
   await button(page, 'Skip exercise').click();
   await settled(page);
@@ -145,6 +159,61 @@ test('choose any plan day today, finish short, add an extra and keep a new exerc
   await expect(list.locator('strong')).toHaveText(original);
   await chooseExercise(page, 0);
   await expect(button(page, 'Use 60 kg · Last match')).toBeVisible();
+});
+
+test('switch from Back to Chest mid-workout and finish with open exercises', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T17:30:00+01:00'));
+  await page.goto('/');
+  await goToDays(page);
+  await choosePlan(page, 'bb-body-part');
+  await page.getByLabel('Training date').fill('2026-11-28');
+  await home(page);
+  await page.getByRole('list', { name: 'Training days' }).getByRole('button', { name: /^Back / }).click();
+  await chooseExercise(page, 'Seated Cable Row');
+  await set(page, 50, 8);
+  await page.getByLabel('Reps', { exact: true }).fill('6');
+  await overview(page);
+  const picker = page.getByRole('dialog', { name: 'Change training day' });
+  await button(page, 'Change day').click();
+  await expect(picker).toContainText('keeps its logged sets in history');
+  await expect(picker).toContainText('Unlogged sets and edits');
+  await expect(picker.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+  await button(page, 'Keep training').click();
+  await chooseExercise(page, 'Seated Cable Row');
+  await expect(page.getByLabel('Reps', { exact: true })).toHaveValue('6');
+  await overview(page);
+  await settled(page);
+  await page.reload();
+  await button(page, 'Change day').click();
+  await settled(page);
+  await failNextWrite(page);
+  await picker.getByRole('button', { name: 'Chest', exact: true }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.reload();
+  await expect(workoutList(page)).toContainText('Seated Cable Row');
+  await button(page, 'Change day').click();
+  await picker.getByRole('button', { name: 'Chest', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Chest', exact: true })).toBeVisible();
+  await settled(page);
+  await page.reload();
+  await expect(workoutList(page)).not.toContainText('Seated Cable Row');
+  await chooseExercise(page, 0);
+  await set(page, 60, 10);
+  await overview(page);
+  await button(page, 'Finish workout').click();
+  const finish = page.getByRole('dialog', { name: 'Finish workout?' });
+  await finish.getByRole('button', { name: 'Finish workout' }).click();
+  const summary = page.getByRole('region', { name: 'Workout summary' });
+  await expect(summary).toContainText('28 Nov 2026');
+  await expect(summary).toContainText('1 set');
+  await expect(summary).toContainText('Skipped');
+  await button(page, 'Back to training').click();
+  await expect(records(page)).toHaveCount(2);
+  await records(page).filter({ hasText: 'Back' }).click();
+  await expect(detail(page).getByRole('listitem')).toHaveText([/50 kg.*8 reps/]);
+  await button(page, 'Close').click();
+  await records(page).filter({ hasText: 'Chest' }).click();
+  await expect(detail(page).getByRole('listitem')).toHaveText([/60 kg.*10 reps/]);
 });
 
 test('a complete draft survives a switch, an edit and a restart without counting twice', async ({ page }) => {
@@ -200,15 +269,7 @@ test('a failed finish keeps the workout ready after restart', async ({ page }) =
   await button(page, 'Workout options').click();
   await button(page, 'Skip unstarted exercises').click();
   await settled(page);
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (...args) {
-      IDBObjectStore.prototype.put = put;
-      const result = put.apply(this, args);
-      this.transaction.abort();
-      return result;
-    };
-  });
+  await failNextWrite(page);
   await button(page, 'Finish workout').click();
   await expect(page.getByRole('alert')).toBeVisible();
   await page.reload();

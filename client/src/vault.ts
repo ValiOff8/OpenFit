@@ -214,7 +214,7 @@ export class Vault {
     return resumeWorkout(JSON.parse(new TextDecoder().decode(bytes)));
   }
 
-  finishWorkout() {
+  finishWorkout(nextWorkout?: WorkoutDraft) {
     return this.serial(async () => {
       const draft = await this.activeWorkout();
       if (!draft) return;
@@ -240,8 +240,9 @@ export class Vault {
         const cipher = await sealTraining(this.key, this.accountId, workoutId, { ...saved.entry, workout });
         this.setCipher(rows, workoutId, cipher);
       }
-      // Completion and removal of the active cursor are one durable write.
-      delete next.workoutCipher;
+      // Commit the completed sets and the new active day (if any) together.
+      if (nextWorkout) next.workoutCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(nextWorkout)), this.workoutLabel);
+      else delete next.workoutCipher;
       await this.commit(next);
       return { measuredAt, changed };
     });

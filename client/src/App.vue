@@ -19,7 +19,8 @@ import type { TrainingDay, TrainingRecord, WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
-import { dayExercise, localToday, type PlanPreferences } from './trainingPlans';
+import { dayExercise, localToday, planCatalog, type PlanPreferences } from './trainingPlans';
+import { trainingDayChoices } from './trainingDayChoices';
 import DayWorkout from './DayWorkout.vue';
 import DayHistory from './DayHistory.vue';
 import WorkoutHistory from './WorkoutHistory.vue';
@@ -55,6 +56,8 @@ const rows = ref<ViewRow[]>([]);
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
 const planPreferences = ref<PlanPreferences>({ activeId: '', startDates: {} });
+const dayChoices = computed(() => trainingDayChoices(planCatalog.plans.find(plan => plan.id === planPreferences.value.activeId),
+  dayRows.value, trainingRows.value));
 const section = ref<Section>('home');
 const previousPages = ref<VisitedPage[]>([]);
 const category = computed(() => section.value === 'exercises' ? 'plans'
@@ -63,6 +66,7 @@ const category = computed(() => section.value === 'exercises' ? 'plans'
 const exercise = ref('');
 const ready = ref(false);
 const workout = ref<WorkoutDraft>();
+const workoutKey = ref(0);
 const workoutPanel = useTemplateRef<InstanceType<typeof DayWorkout>>('workoutPanel');
 const daysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('daysPanel');
 const trainingPanel = useTemplateRef<InstanceType<typeof TrainingPanel>>('trainingPanel');
@@ -499,16 +503,21 @@ function startExercise(item: ExerciseChoice) {
   return startWorkout({ ...beginWorkout('Free workout', [dayExercise({ id: item.id, name: exerciseOptionLabel(item) })]), overview: false });
 }
 
-function finishWorkout(summary?: WorkoutDraft) {
+function finishWorkout(summary?: WorkoutDraft, nextWorkout?: WorkoutDraft) {
   return action(async () => {
-    const result = await vault.value!.finishWorkout();
-    workout.value = undefined;
+    const result = await vault.value!.finishWorkout(nextWorkout);
+    workout.value = nextWorkout;
     // A completed workout must never be reopened by Back.
     previousPages.value = previousPages.value.filter(page => page.section !== 'workout');
-    if (previousPages.value.at(-1)?.section === 'home') previousPages.value.pop();
-    section.value = 'home';
-    await nextTick();
-    daysPanel.value?.afterWorkout(result?.measuredAt, result?.changed ? undefined : summary);
+    if (nextWorkout) {
+      workoutKey.value++;
+      exercise.value = nextWorkout.selected;
+    } else {
+      if (previousPages.value.at(-1)?.section === 'home') previousPages.value.pop();
+      section.value = 'home';
+      await nextTick();
+      daysPanel.value?.afterWorkout(result?.measuredAt, result?.changed ? undefined : summary);
+    }
     if (result?.changed) error.value = 'This workout changed elsewhere. Check Progress for the latest saved sets.';
     window.scrollTo(0, 0);
     await refresh();
@@ -741,7 +750,7 @@ onUnmounted(() => {
         </KeepAlive>
         <KeepAlive>
           <TrainingDays v-if="section === 'home' || section === 'plans'" ref="daysPanel" :library="section === 'plans'" :running="!!workout"
-            :days="dayRows" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences"
+            :days="dayRows" :choices="dayChoices" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences"
             :save-plan-preferences="savePlanPreferences" :save-day="saveDay" :save-exercise="saveTraining" :use-server="useDayServer"
             @exercises="selectSection('exercises')" @home="selectSection('home')" @plans="selectSection('plans')" @start="startWorkout">
             <template #weight>
@@ -750,8 +759,9 @@ onUnmounted(() => {
             </template>
           </TrainingDays>
         </KeepAlive>
-        <KeepAlive v-if="workout">
+        <KeepAlive v-if="workout" :key="workoutKey">
           <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows"
+            :days="dayChoices"
             :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile" :busy="busy"
             :save="saveWorkout" :finish="finishWorkout" @navigate="rememberPage" />
         </KeepAlive>

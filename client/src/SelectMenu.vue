@@ -175,7 +175,7 @@ svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-line
   .select-list [aria-selected=false]:hover { background: var(--hover); }
 }
 @media (max-width: 640px) {
-  .select-body { padding-top: 10px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .select-body { padding-top: 10px; padding-bottom: calc(18px + var(--safe-bottom)); }
   .select-body::before { content: ""; flex: none; width: 38px; height: 4px; margin: 0 auto 14px; border-radius: 4px; background: var(--muted); opacity: .6; }
 }
 @media (max-height: 380px) {

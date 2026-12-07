@@ -5,6 +5,8 @@ import { initializeUnits } from './units';
 import './style.css';
 import './catalog.css';
 
+if (window.HybridWebView) document.documentElement.classList.add('native-shell');
+
 void Promise.all([initializeTheme(), initializeUnits()]).then(() => {
   createApp(App).mount('#app');
   if (!__OPENFIT_OFFLINE__ && import.meta.env.PROD && 'serviceWorker' in navigator && !window.HybridWebView) {
