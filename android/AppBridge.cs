@@ -31,6 +31,8 @@ internal static class AppBridge
         catch (JsonException) { return null; }
         if (message is null || message.Id == Guid.Empty) return null;
 
+        if (message is { Method: "GET", Path: "/app/version", Body: "", Token: "" })
+            return new(message.Id, 200, AppInfo.Current.VersionString);
         if (message.Path == "/preferences/dark-mode")
             return await Task.Run(() => DarkModePreference(message));
 #if OPENFIT_OFFLINE

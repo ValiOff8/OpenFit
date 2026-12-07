@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { bridgeRequest } from './bridge';
+
+const version = ref('');
+
+onMounted(async () => {
+  if (!window.HybridWebView) return;
+  try {
+    const { status, content } = await bridgeRequest('GET', '/app/version');
+    if (status === 200) version.value = content;
+  } catch {
+    // Settings also works when the native host is unavailable.
+  }
+});
+</script>
+
+<template>
+  <div class="settings-heading">
+    <h1>Settings</h1>
+    <small v-if="version">Version {{ version }}</small>
+  </div>
+</template>

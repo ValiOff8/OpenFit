@@ -14,6 +14,7 @@
   --button-text: #fff;
   --border: #d6e0ee;
   --muted: #4d617a;
+  --version-text: #707070;
   --focus: #315d9b;
   --hover: #e8f0fb;
   --selected: #dbeafe;
@@ -50,6 +51,7 @@
   --button-bg: #2563eb;
   --border: #474747;
   --muted: #b4b4b4;
+  --version-text: #939393;
   --focus: #8cbcff;
   --hover: #3b3b3b;
   --selected: #2d4160;
@@ -134,7 +136,8 @@ html { scroll-padding-bottom: calc(90px + var(--safe-bottom)); }
 .subnav button { flex: 1; color: var(--muted); background: none; font-size: 14px; padding-inline: 4px; }
 .subnav button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px var(--period-shadow); }
 .top-actions button[aria-pressed="true"]:not(.theme-toggle) { background: var(--selected); }
-.summary.day-sync:has(h1) { justify-content: start; margin: 20px 0; }
+.settings-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 20px 0; }
+.settings-heading small { color: var(--version-text); font-size: .75rem; }
 .settings { max-width: 440px; }
 .settings .theme-toggle { margin-bottom: 16px; }
 .settings .plan-controls { grid-template-columns: minmax(0, 1fr); margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border); }

@@ -8,6 +8,7 @@ import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
 import { theme, themeSaveFailed } from './theme';
 import ThemeToggle from './ThemeToggle.vue';
+import SettingsHeading from './SettingsHeading.vue';
 import { formatWeight, parseWeightGrams, savingUnits, setUnitSystem, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
 import BmiScale from './BmiScale.vue';
 import BodyWeightTrend from './BodyWeightTrend.vue';
@@ -805,9 +806,9 @@ onUnmounted(() => {
             </div>
           </div>
         </template>
-        <div v-if="category === 'settings' || !localOnly" class="summary day-sync">
-          <h1 v-if="category === 'settings'">Settings</h1>
-          <div v-if="!localOnly && category !== 'settings'" class="sync" aria-label="Sync">
+        <SettingsHeading v-if="category === 'settings'" />
+        <div v-else-if="!localOnly" class="summary day-sync">
+          <div class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
               <span class="sync-state" :data-phase="phase" :data-conflicts="conflictCount > 0">{{ syncStatus }}</span>
               <span v-if="pendingCount">{{ pendingCount === 1 ? '1 pending change' : pendingCount + ' pending changes' }}</span>

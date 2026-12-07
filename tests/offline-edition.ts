@@ -86,9 +86,10 @@ async function mockAndroidBack(page: Page) {
       if (message.startsWith('openfit:back:')) document.documentElement.dataset.back = message.split(':')[2];
       if (message === 'openfit:leave') document.documentElement.dataset.left = 'true';
       if (!message.startsWith('{')) return;
-      const { id } = JSON.parse(message);
+      const { id, path } = JSON.parse(message);
+      const content = path === '/app/version' ? '1.2.3' : 'null';
       window.dispatchEvent(new CustomEvent('HybridWebViewMessageReceived', {
-        detail: { message: JSON.stringify({ id, status: 200, content: 'null' }) },
+        detail: { message: JSON.stringify({ id, status: 200, content }) },
       }));
     } };
   });
@@ -100,6 +101,21 @@ async function mockAndroidBack(page: Page) {
     })));
   };
 }
+
+test('the installed app version appears only in Settings', async ({ page }) => {
+  await mockAndroidBack(page);
+  const version = page.getByText('Version 1.2.3', { exact: true });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(version).toBeVisible();
+  await page.getByRole('button', { name: 'Personal data', exact: true }).click();
+  await expect(version).toBeVisible();
+
+  const sections = page.getByRole('navigation', { name: 'Sections' });
+  for (const name of ['Training', 'Plans & exercises', 'Progress']) {
+    await sections.getByRole('button', { name, exact: true }).click();
+    await expect(version).toHaveCount(0);
+  }
+});
 
 test('the Android footer uses the space already reserved for system navigation', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -671,7 +687,10 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     await expect.poll(() => shell('dumpsys connectivity')).toContain('Active default network: none');
     await device.installApk(apk);
     installed = true;
-    expect(await shell('dumpsys package ' + packageName)).not.toContain('android.permission.INTERNET');
+    const packageInfo = await shell('dumpsys package ' + packageName);
+    expect(packageInfo).not.toContain('android.permission.INTERNET');
+    const version = packageInfo.match(/^\s*versionName=(\S+)/m)?.[1];
+    expect(version).toBeTruthy();
 
     let page = await launch();
     expect(await page.evaluate(() => isSecureContext && 'HybridWebView' in window)).toBe(true);
@@ -685,6 +704,7 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     await expect.poll(() => shell('dumpsys activity activities')).not.toMatch(foreground);
     page = await launch();
     const theme = await recordEntries(page);
+    await expect(page.getByText('Version ' + version, { exact: true })).toBeVisible();
     await back();
     await expect(page.locator('.day-exercise')).toBeVisible();
     await checkWorkoutMenuBack(page, back);
