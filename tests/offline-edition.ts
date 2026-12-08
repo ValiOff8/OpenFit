@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { _android, expect, test, type Page } from '@playwright/test';
+import { webViewOrigin } from './android-ui';
 import { goToWeight, deleteWeight, row, save } from './weight-ui';
 import { addExercise, addTraining, goToTraining, progress, history } from './training-ui';
 import { chooseExercise, workoutNames, overview, settled, workoutList, startDay, home, finishDay, choosePlan, createDay, editDay, enterSets, expandWeekday, goToDays, goToSavedDays, trainingDate, openAddExercise } from './day-ui';
@@ -665,14 +666,19 @@ test('offline APK works on first launch in airplane mode and keeps entries after
   await Promise.all(devices.filter(candidate => candidate !== device).map(candidate => candidate.close()));
   if (!device) throw new Error('The selected emulator is not connected to ADB.');
   const shell = async (command: string) => (await device.shell(command)).toString().trim();
-  const launch = async () => {
-    await shell('am force-stop ' + packageName);
+  const bringToFront = async () => {
     const resolved = await adb('shell', 'cmd', 'package', 'resolve-activity', '--brief',
       '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-p', packageName);
     const activity = resolved.trim().split(/\r?\n/).at(-1)?.trim();
     if (!activity?.startsWith(packageName + '/')) throw new Error('Cannot resolve OpenFit launcher: ' + resolved);
-    const result = await adb('shell', 'am', 'start', '-W', '-n', activity);
+    // Use the launcher's NEW_TASK and RESET_TASK_IF_NEEDED flags to resume the same activity.
+    const result = await adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN',
+      '-c', 'android.intent.category.LAUNCHER', '-f', '0x10200000', '-n', activity);
     expect(result).toContain('Status: ok');
+  };
+  const launch = async () => {
+    await shell('am force-stop ' + packageName);
+    await bringToFront();
     return (await device.webView({ pkg: packageName }, { timeout: 20_000 })).page();
   };
 
@@ -699,9 +705,32 @@ test('offline APK works on first launch in airplane mode and keeps entries after
     await checkExitPrompt(page, back);
     const foreground = /(?:topResumedActivity|mResumedActivity)[^\n]*org\.openfit\.offline/;
     expect(await shell('dumpsys activity activities')).toMatch(foreground);
+    const footer = page.getByRole('navigation', { name: 'Sections' });
+    const footerBottom = async () => {
+      const { top } = await webViewOrigin(adb);
+      return top + await footer.evaluate(nav => Math.round(nav.getBoundingClientRect().bottom * devicePixelRatio));
+    };
+    const initialBottom = await footerBottom();
     await back();
     await page.getByRole('button', { name: 'Leave app' }).click();
     await expect.poll(() => shell('dumpsys activity activities')).not.toMatch(foreground);
+    await test.step('the footer returns to its original position when the background window grows', async () => {
+      const size = (await shell('wm size')).match(/(Physical|Override) size: (\d+)x(\d+)$/);
+      if (!size) throw new Error('Cannot read the emulator display size.');
+      const [, kind, width, height] = size;
+      const smaller = [width, height].map(px => Math.round(Number(px) * 0.8)).join('x');
+      try {
+        await shell('wm size ' + smaller);
+        await bringToFront();
+        await expect.poll(footerBottom).toBeLessThan(initialBottom);
+        await shell('input keyevent KEYCODE_HOME');
+        await expect.poll(() => shell('dumpsys activity activities')).not.toMatch(foreground);
+      } finally {
+        await shell('wm size ' + (kind === 'Override' ? width + 'x' + height : 'reset'));
+      }
+      await bringToFront();
+      await expect.poll(footerBottom).toBe(initialBottom);
+    });
     page = await launch();
     const theme = await recordEntries(page);
     await expect(page.getByText('Version ' + version, { exact: true })).toBeVisible();

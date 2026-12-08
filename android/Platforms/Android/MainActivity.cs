@@ -2,13 +2,12 @@ using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.Graphics.Drawables;
-using Android.OS;
 using AndroidX.Core.View;
 using AndroidColor = Android.Graphics.Color;
 
 namespace OpenFit.Mobile;
 
-[Activity(Theme = "@style/Maui.MainTheme", MainLauncher = true, Exported = true,
+[Activity(Theme = "@style/Maui.MainTheme.NoActionBar", MainLauncher = true, Exported = true,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode |
         ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public sealed class MainActivity : MauiAppCompatActivity
@@ -33,11 +32,15 @@ public sealed class MainActivity : MauiAppCompatActivity
         webBack.Enabled = enabled;
     }
 
-    protected override void OnCreate(Bundle? savedInstanceState)
+    public override void OnWindowFocusChanged(bool hasFocus)
     {
-        base.OnCreate(savedInstanceState);
-        // The WebView owns the app header and navigation.
-        SupportActionBar?.Hide();
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus && Window?.DecorView is { } decor)
+        {
+            // MAUI calculates safe-area padding from the page bounds, which can still
+            // reflect the background window during the first inset dispatch on return.
+            decor.Post(() => ViewCompat.RequestApplyInsets(decor));
+        }
     }
 
     internal async Task<Android.Net.Uri?> ChooseChartDestination(string fileName)
