@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useAndroidBack } from './androidBack';
 import { api, ApiError } from './api';
 import type { Session } from './auth';
@@ -18,7 +18,7 @@ import WeightEntryForm, { createWeightDraft, type WeightDraft } from './WeightEn
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
 import { bodyMassIndex, trainingSeries } from './progress';
-import type { DayChange, TrainingDay, TrainingRecord, WeekSchedule, WorkoutChange } from './training';
+import { maxDayExercises, type DayChange, type TrainingDay, type TrainingRecord, type WeekSchedule, type WorkoutChange } from './training';
 import TrainingPanel from './TrainingPanel.vue';
 import TrainingDays from './TrainingDays.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
@@ -29,7 +29,7 @@ import DayHistory from './DayHistory.vue';
 import WorkoutHistory from './WorkoutHistory.vue';
 import { exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import type { WeightProfile } from './weightSuggestion';
-import { beginWorkout, type WorkoutAddition, type WorkoutDraft } from './workout';
+import { beginWorkout, updateWorkoutExercises, type WorkoutAddition, type WorkoutDraft } from './workout';
 
 type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
@@ -80,6 +80,20 @@ const ready = ref(false);
 const workout = ref<WorkoutDraft>();
 const workoutKey = ref(0);
 const workoutPanel = useTemplateRef<InstanceType<typeof DayWorkout>>('workoutPanel');
+const workoutDay = computed(() => workout.value?.source && planView.value.savedWorkoutDay(workout.value.source));
+const atWorkoutLimit = computed(() => (workout.value?.entries.length ?? 0) >= maxDayExercises);
+const followWorkoutDay = watch([workout, () => workoutDay.value?.stamp, atWorkoutLimit], ([draft]) => {
+  const day = workoutDay.value;
+  if (!draft || !day) return;
+  draft.name = day.name;
+  if (draft.source && !('dayId' in draft.source)) draft.source = { dayId: day.id };
+  updateWorkoutExercises(draft, day.exercises);
+});
+// An addition or finish commits its own workout snapshot before applying any incoming plan edits.
+watch(() => workoutPanel.value?.deferPlanUpdates, defer => {
+  if (defer) followWorkoutDay.pause();
+  else followWorkoutDay.resume();
+}, { flush: 'sync' });
 const daysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('daysPanel');
 const trainingPanel = useTemplateRef<InstanceType<typeof TrainingPanel>>('trainingPanel');
 const weightDialog = useTemplateRef<HTMLDialogElement>('weightDialog');
@@ -516,9 +530,10 @@ function currentWeek(): WeekCopy {
   return { planId: activeId, startDate: startDates[activeId] ?? localToday(), days: planView.value.slots.map(slot => slot.day) };
 }
 
-function writeWeek(schedule: WeekSchedule | undefined, changes: DayChange[], stamp: string | null) {
+function writeWeek(schedule: WeekSchedule | undefined, changes: DayChange[], stamp: string | null, initialDayIds?: Map<string, string>) {
   return action(async () => {
-    await vault.value!.saveWeek(schedule, stamp, changes);
+    const dayId = await vault.value!.saveWeek(schedule, stamp, changes, initialDayIds);
+    if (dayId && workout.value) workout.value.source = { dayId };
     await refresh();
   }, true);
 }
@@ -531,7 +546,7 @@ function scheduleFor(planId: string, startDate: string, slots: string[]): WeekSc
   return { planId, startDate, slots, inactiveSlots };
 }
 
-function replaceWeek(copy: WeekCopy, stamp: string | null) {
+function replaceWeek(copy: WeekCopy, stamp: string | null, order?: number[]) {
   const current = layout.value;
   const existing = current?.planId === copy.planId ? current.slots : current?.inactiveSlots?.[copy.planId] ?? [];
   const rows = new Map(dayRows.value.map(row => [row.id, row]));
@@ -544,7 +559,9 @@ function replaceWeek(copy: WeekCopy, stamp: string | null) {
   }
   const slots = copy.days.map((_, i) => existing[i] ?? crypto.randomUUID());
   const changes: DayChange[] = copy.days.map((day, i) => ({ id: slots[i], day: { ...day, weekly: true }, stamp: rows.get(slots[i])?.stamp ?? null }));
-  return writeWeek(scheduleFor(copy.planId, copy.startDate, slots), changes, stamp);
+  const initialDayIds = !current && workout.value && copy.planId === planPreferences.value.activeId
+    ? new Map(slots.map((id, i) => [planView.value.slots[order?.[i] ?? i].value, id])) : undefined;
+  return writeWeek(scheduleFor(copy.planId, copy.startDate, slots), changes, stamp, initialDayIds);
 }
 
 async function chooseTemplate(preferences: PlanPreferences, apply = true) {
@@ -594,7 +611,7 @@ function rearrangeWeek(order: number[], stamp: string | null) {
   }
   if (layout.value) return writeWeek({ ...layout.value, slots: order.map(i => layout.value!.slots[i]) }, [], stamp);
   const copy = currentWeek();
-  return replaceWeek({ ...copy, days: order.map(i => copy.days[i]) }, stamp);
+  return replaceWeek({ ...copy, days: order.map(i => copy.days[i]) }, stamp, order);
 }
 
 function startWorkout(draft: WorkoutDraft) {
@@ -884,7 +901,7 @@ onUnmounted(() => {
           </TrainingDays>
         </KeepAlive>
         <KeepAlive v-if="workout" :key="workoutKey">
-          <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :initial="workout" :history="trainingRows"
+          <DayWorkout v-if="section === 'workout'" ref="workoutPanel" :workout="workout" :history="trainingRows"
             :days="planView.choices"
             :profiles="planPreferences.weightProfiles" :save-profile="saveWeightProfile" :busy="busy"
             :save="saveWorkout" :finish="finishWorkout" @navigate="rememberPage" />

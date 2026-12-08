@@ -229,12 +229,12 @@ export class Vault {
     await this.saveCipher('dayRows', id, cipher, stamp);
   }
 
-  async saveWeek(layout: WeekSchedule | undefined, stamp: string | null, changes: DayChange[]) {
+  async saveWeek(layout: WeekSchedule | undefined, stamp: string | null, changes: DayChange[], initialDayIds?: Map<string, string>) {
     const records = await Promise.all(changes.map(async ({ id, day, stamp }) => ({
       id, stamp, cipher: day ? await sealDay(this.key, this.accountId, id, day) : null,
     })));
     if (layout) records.push({ id: scheduleId, stamp, cipher: await sealDay(this.key, this.accountId, scheduleId, layout) });
-    await this.serial(async () => {
+    return this.serial(async () => {
       const next = structuredClone(this.state);
       const rows = next.dayRows ??= {};
       const currentStamp = (id: string) => rows[id] ? revision(rows[id]) : null;
@@ -248,11 +248,23 @@ export class Vault {
         next.planPreferencesCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(preferences)),
           'openfit-v1:plan-preferences:' + this.accountId);
       }
+      // When an implicit template week is first saved, bind its active workout to the new day ID in the same write.
+      const workout = initialDayIds && await this.activeWorkout();
+      const dayId = workout?.source && 'dayId' in workout.source ? initialDayIds?.get(workout.source.dayId) : undefined;
+      if (workout && dayId) {
+        workout.source = { dayId };
+        next.workoutCipher = await this.sealWorkout(workout);
+      }
       await this.commit(next);
+      return dayId;
     });
   }
 
   private get workoutLabel() { return 'openfit-v1:active-workout:' + this.accountId; }
+
+  private sealWorkout(draft: WorkoutDraft) {
+    return seal(this.key, new TextEncoder().encode(JSON.stringify(draft)), this.workoutLabel);
+  }
 
   async activeWorkout(): Promise<WorkoutDraft | undefined> {
     if (!this.state.workoutCipher) return;
@@ -287,7 +299,7 @@ export class Vault {
         this.setCipher(rows, workoutId, cipher);
       }
       // Commit the completed sets and the new active day (if any) together.
-      if (nextWorkout) next.workoutCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(nextWorkout)), this.workoutLabel);
+      if (nextWorkout) next.workoutCipher = await this.sealWorkout(nextWorkout);
       else delete next.workoutCipher;
       await this.commit(next);
       return { measuredAt, changed };
@@ -318,7 +330,7 @@ export class Vault {
         const cipher = await sealTraining(this.key, this.accountId, draft.selected, addition.custom);
         this.setCipher(rows, draft.selected, cipher);
       }
-      next.workoutCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(draft)), this.workoutLabel);
+      next.workoutCipher = await this.sealWorkout(draft);
       await this.commit(next);
       return stamps;
     });

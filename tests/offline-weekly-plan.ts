@@ -1,7 +1,46 @@
 import { expect, test, type Page } from '@playwright/test';
-import { choosePlan, expandWeekday, goToDays, home } from './day-ui';
+import { button, choosePlan, expandWeekday, goToDays, home, startDay, workoutNames } from './day-ui';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+test('a workout from an older template week follows its own day when a repeated session moves', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T12:00:00'));
+  await page.goto('/');
+  await goToDays(page);
+  // Older profiles stored the selected template without individual weekly day records.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (value.planPreferencesCipher && value.dayRows) {
+        IDBObjectStore.prototype.put = put;
+        const { dayRows, ...profile } = value;
+        return put.call(this, profile, key);
+      }
+      return put.call(this, value, key);
+    };
+  });
+  await choosePlan(page, 'bb-push-pull-legs');
+  await page.reload();
+  await startDay(page);
+  const names = await workoutNames(page);
+  const original = await names.allTextContents();
+  await goToDays(page);
+  await (await expandWeekday(page, 4)).getByRole('button', { name: 'Move Friday' }).click();
+  await page.getByRole('dialog', { name: 'Move Friday to' }).getByRole('button', { name: 'Monday' }).click();
+  await expect(page.locator('.weekday-title strong').nth(1)).toContainText('Push');
+  await page.reload();
+
+  for (const [index, weekday] of ['Monday', 'Tuesday'].entries()) {
+    await goToDays(page);
+    const day = await expandWeekday(page, index);
+    await day.getByRole('button', { name: 'Edit day for ' + weekday }).click();
+    await button(page, 'Remove ' + original[0]).click();
+    await button(page, 'Save day').click();
+    await expect(day.locator('tbody td:first-child')).toHaveText(original.slice(1));
+    await home(page);
+    await expect(names).toHaveText(index === 0 ? original : original.slice(1));
+  }
+});
 
 async function dragExercise(page: Page, from: number, to: number) {
   const list = page.getByRole('list', { name: 'Exercise order' });

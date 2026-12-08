@@ -3,7 +3,7 @@ import { displayLocale } from './format';
 import type { TrainingDay, TrainingRecord, WeekSchedule } from './training';
 import { dayExercise, exerciseItems, planCatalog, sessionExercises, type DayExercise, type PlanTemplate } from './trainingPlans';
 import type { ViewRow } from './vault';
-import { beginWorkout } from './workout';
+import { beginWorkout, type WorkoutDraft } from './workout';
 
 export interface TrainingDayChoice {
   value: string;
@@ -50,6 +50,24 @@ export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSch
     return { value, day, personal, exercises: members, disabled: !!day.rest || !members.length || !!personal?.row.conflict };
   }
 
+  const rowsById = new Map(rows.map(row => [row.id, row]));
+  function savedWorkoutDay(source: NonNullable<WorkoutDraft['source']>) {
+    let row: ViewRow<TrainingDay> | undefined;
+    if ('dayId' in source) row = rowsById.get(source.dayId);
+    else {
+      const matches = rows.filter(({ local }) => local?.template?.planId === source.planId && local.template.sessionId === source.sessionId);
+      const personal = matches.filter(({ local }) => !local?.weekly);
+      const candidates = personal.length ? personal : matches;
+      if (candidates.length === 1) row = candidates[0];
+    }
+    if (!row?.local || row.conflict) return;
+    const day = row.local;
+    const members = day.rest ? [] : choice(row.id, day).exercises;
+    // A synced day may arrive before its custom exercises.
+    if (!day.rest && members.length !== day.exerciseIds.length) return;
+    return { id: row.id, stamp: row.stamp, name: day.name, exercises: members };
+  }
+
   const legacySession = (id: string) => personalDays.find(({ day }) => day.template?.planId === plan?.id && day.template?.sessionId === id);
   const personal = personalDays.map(item => choice(item.row.id, item.day, item));
   if (plan && !plan.schedule) {
@@ -59,9 +77,8 @@ export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSch
       return choice(id, saved?.day ?? { name: session.name, exerciseIds: sessionExercises(session),
         template: { planId: plan.id, sessionId: id } }, saved);
     });
-    return { slots: [], choices, personal, calendar: plan };
+    return { slots: [], choices, personal, calendar: plan, savedWorkoutDay };
   }
-  const rowsById = new Map(rows.map(row => [row.id, row]));
   const defaults = templateDays(plan);
   const slots = (layout?.slots ?? defaults.map((_, i) => 'initial-' + i)).map((id, i) => {
     const row = rowsById.get(id);
@@ -80,7 +97,7 @@ export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSch
   const calendar: PlanTemplate = { id: plan?.id ?? '', name: plan?.name ?? 'My training days', category: plan?.category ?? 'personal',
     sessionIds: trainingSlots.map(slot => slot.value), schedule: { kind: plan?.schedule?.kind ?? 'calendar',
       days: slots.map(slot => slot.day.rest ? null : slot.value) } };
-  return { slots, personal, choices: plan ? trainingSlots : [...trainingSlots, ...personal], calendar };
+  return { slots, personal, choices: plan ? trainingSlots : [...trainingSlots, ...personal], calendar, savedWorkoutDay };
 }
 
 export function beginTrainingDay(choice: TrainingDayChoice, date: string) {

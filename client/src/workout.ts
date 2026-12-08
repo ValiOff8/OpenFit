@@ -60,6 +60,40 @@ export function workoutEntry(exercise: DayExercise, previous?: RecordedExercise)
     sets: previous ? previous.entry.sets.map(editSet) : [] };
 }
 
+export function updateWorkoutExercises(workout: WorkoutDraft, planned: DayExercise[]) {
+  const existing = new Map(workout.entries.map(entry => [entry.id, entry]));
+  const retained = new Set(workout.entries
+    .filter(entry => entry.added || entry.sets.length || hasInput(entry))
+    .map(entry => entry.id));
+  // Reserve room for all workout-only exercises and work in progress, even at the exercise limit.
+  let available = maxDayExercises - retained.size;
+  const entries: ExerciseDraft[] = [];
+  for (const exercise of planned) {
+    const entry = existing.get(exercise.id);
+    existing.delete(exercise.id);
+    if (entry && retained.has(entry.id)) {
+      entries.push(entry);
+    } else if (available > 0) {
+      available--;
+      if (entry) {
+        entry.name = exercise.name;
+        entry.targets = exercise.targets;
+        entry.override = exercise.override;
+        entry.plannedSets = setTarget(exercise);
+      }
+      entries.push(entry ?? workoutEntry(exercise));
+    }
+  }
+  for (const entry of existing.values()) {
+    if (retained.has(entry.id)) entries.push(entry);
+  }
+  workout.entries = entries;
+  if (!entries.some(entry => entry.id === workout.selected)) {
+    workout.selected = entries[0]?.id ?? '';
+    workout.overview = true;
+  }
+}
+
 type LegacyDraft = Omit<WorkoutDraft, 'entries' | 'overview' | 'version'> & {
   version: 1;
   entries: (DayExercise & { workoutId: string; sets: SetDraft[]; cursor: string })[];

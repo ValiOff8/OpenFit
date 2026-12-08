@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onActivated, ref, toRefs, useTemplateRef, watch } from 'vue';
 import EntryDate from './EntryDate.vue';
 import { catalogById, exerciseOptionLabel, type ExerciseChoice } from './exerciseCatalog';
 import { dateTime, entryTime, toDateInput } from './format';
@@ -13,7 +13,7 @@ import { startingWeights, type SaveWeightProfile, type WeightProfile } from './w
 import { exerciseResult, hasInput, reached, workoutEntry, type ExerciseDraft, type WorkoutAddition, type WorkoutDraft } from './workout';
 
 const props = defineProps<{
-  initial: WorkoutDraft;
+  workout: WorkoutDraft;
   days: TrainingDayChoice[];
   history: ViewRow<TrainingRecord>[];
   profiles?: Record<string, WeightProfile>;
@@ -23,13 +23,10 @@ const props = defineProps<{
   save: (changes: WorkoutChange[], draft: WorkoutDraft, addition?: WorkoutAddition) => Promise<Record<string, string | null>>;
 }>();
 const emit = defineEmits<{ navigate: [restore: () => void] }>();
-const date = ref(props.initial.date);
-const startedAt = props.initial.startedAt;
+const { date, entries, selected, overview } = toRefs(props.workout);
+const startedAt = props.workout.startedAt;
 const workoutTime = computed(() => entryTime(date.value, startedAt));
-const overview = ref(props.initial.overview);
 const adding = ref(false);
-const entries = ref(props.initial.entries);
-const selected = ref(props.initial.selected);
 const editor = useTemplateRef<HTMLElement>('editor');
 const finishDialog = useTemplateRef<HTMLDialogElement>('finishDialog');
 const prompt = ref<'finish' | 'change' | 'conflict'>('finish');
@@ -41,7 +38,7 @@ const hasSets = computed(() => entries.value.some(item => item.sets.length));
 const hasDrafts = computed(() => entries.value.some(hasInput));
 const empty = computed(() => !hasSets.value && !hasDrafts.value);
 const otherDays = computed(() => {
-  const source = props.initial.source;
+  const source = props.workout.source;
   return props.days.filter(({ value, disabled, personal, day }) => {
     if (disabled || !source) return !disabled;
     if ('dayId' in source) return value !== source.dayId && personal?.row.id !== source.dayId;
@@ -69,13 +66,13 @@ const workoutChanged = ref(false);
 const saving = ref(false);
 const finishing = ref(false);
 const busy = computed(() => props.busy || finishing.value);
-let lastSaved = props.initial.saved;
+let lastSaved = props.workout.saved;
 const optionsOpen = ref(false);
 let dirty = false;
 let writing: Promise<boolean> | undefined;
 
 function checkpoint(saved = lastSaved): WorkoutDraft {
-  return { ...props.initial, date: date.value, selected: selected.value, overview: overview.value, entries: entries.value, saved };
+  return { ...props.workout, saved };
 }
 
 function selectExercise(id: string, showOverview = false) {
@@ -83,7 +80,7 @@ function selectExercise(id: string, showOverview = false) {
   const wasOverview = overview.value;
   emit('navigate', () => {
     const exists = entries.value.some(item => item.id === previous);
-    selected.value = exists ? previous : entries.value[0].id;
+    selected.value = exists ? previous : entries.value[0]?.id ?? '';
     overview.value = !exists || wasOverview;
   });
   selected.value = id;
@@ -185,7 +182,7 @@ function flush() {
 }
 
 // Start writing on the input tick. A second input during a write joins the next snapshot.
-watch([date, entries, selected, overview], () => { dirty = true; void flush(); }, { deep: true, immediate: true });
+watch(() => props.workout, () => { dirty = true; void flush(); }, { deep: true, immediate: true });
 
 async function showPrompt(action: typeof prompt.value) {
   prompt.value = action;
@@ -216,14 +213,14 @@ function revealSet() {
   editor.value?.querySelector('.current-inputs')?.scrollIntoView({ block: 'nearest' });
 }
 onActivated(revealSet);
-defineExpose({ flush, workoutChanged, revealSet });
+defineExpose({ flush, workoutChanged, revealSet, deferPlanUpdates: computed(() => adding.value || finishing.value) });
 </script>
 
 <template>
-  <section ref="editor" class="day-workout" :aria-label="initial.name" :aria-busy="saving || busy">
+  <section ref="editor" class="day-workout" :aria-label="workout.name" :aria-busy="saving || busy">
     <template v-if="overview">
       <div class="home-heading">
-        <h1>{{ initial.name }}</h1>
+        <h1>{{ workout.name }}</h1>
         <button v-if="otherDays.length && !workoutChanged" type="button" class="quiet" :disabled="busy"
           aria-haspopup="dialog" @click="showPrompt('change')">Change day</button>
         <button v-else-if="empty && !workoutChanged" type="button" class="quiet" :disabled="busy" @click="finish()">Back to training</button>
@@ -234,7 +231,8 @@ defineExpose({ flush, workoutChanged, revealSet });
       </div>
       <button v-if="!workoutChanged" type="button" :disabled="busy"
         @click="ready && hasSets && !hasDrafts ? finish() : showPrompt('finish')">Finish workout</button>
-      <h2>{{ ready ? (finished ? 'Ready to finish' : 'No sets logged') : empty ? 'Choose an exercise' : 'Choose your next exercise' }}</h2>
+      <h2 v-if="!entries.length">No exercises planned</h2>
+      <h2 v-else>{{ ready ? (finished ? 'Ready to finish' : 'No sets logged') : empty ? 'Choose an exercise' : 'Choose your next exercise' }}</h2>
       <ul class="card training-choices" aria-label="Workout exercises">
         <li v-for="(item, index) in entries" :key="item.id">
           <button type="button" class="quiet" :disabled="busy" @click="selectExercise(item.id)">
@@ -256,7 +254,7 @@ defineExpose({ flush, workoutChanged, revealSet });
         <button type="button" class="quiet" :disabled="busy" @click="selectExercise(selected, true)">
           <span aria-hidden="true">‹ </span>Switch exercise
         </button>
-        <h1>{{ initial.name }}</h1>
+        <h1>{{ workout.name }}</h1>
       </div>
       <section class="day-exercise" :aria-label="active.name">
         <h2>{{ active.name }}</h2>
@@ -290,7 +288,7 @@ defineExpose({ flush, workoutChanged, revealSet });
       <button type="button" :disabled="busy" @click="finish()">Close workout</button>
     </template>
     <template v-else>
-      <p v-if="prompt === 'change' && hasSets">Choosing another day finishes {{ initial.name }} and keeps its logged sets in history.</p>
+      <p v-if="prompt === 'change' && hasSets">Choosing another day finishes {{ workout.name }} and keeps its logged sets in history.</p>
       <p v-if="prompt === 'finish'">{{ hasSets ? 'Your logged sets will be saved. Exercises without logged sets will be marked as skipped.' : 'No sets have been logged. This workout will close without a history entry.' }}</p>
       <p v-if="hasDrafts" class="notice">Unlogged sets and edits will be discarded.</p>
       <ul v-if="prompt === 'change'" class="card training-choices" aria-label="Training days">

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openTraining, sealTraining } from '../client/src/crypto';
-import { countSets, editSet, isTrainingRecord, type TrainingEntry } from '../client/src/training';
-import { resumeWorkout } from '../client/src/workout';
-import { chooseExercise, settled, openAddExercise, overview, workoutList, choosePlan, finishDay, goToDays, trainingDate, home, startDay } from './day-ui';
+import { blankSet, countSets, editSet, isTrainingRecord, maxDayExercises, type TrainingEntry } from '../client/src/training';
+import { beginWorkout, resumeWorkout, updateWorkoutExercises } from '../client/src/workout';
+import { chooseExercise, settled, openAddExercise, overview, workoutList, choosePlan, expandWeekday, finishDay, goToDays, trainingDate, home, startDay } from './day-ui';
 
 test.use({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Berlin' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -36,6 +36,90 @@ async function failNextWrite(page: Page) {
     };
   });
 }
+
+test('editing the active plan day updates the workout and keeps logged sets, partial input and workout-only additions', async ({ page }) => {
+  await startMonday(page);
+  const list = await overview(page);
+  const [finished, partial, untouched, first, second] = await list.locator('strong').allTextContents();
+  await chooseExercise(page, finished);
+  await set(page, 40, 8);
+  await button(page, 'Finish exercise').click();
+  await chooseExercise(page, partial);
+  await page.getByLabel('Weight in kg').fill('32,');
+  const picker = await openAddExercise(page);
+  await picker.getByRole('searchbox').fill('ring row');
+  await button(page, 'Ring Row').click();
+  await chooseExercise(page, untouched);
+
+  await goToDays(page);
+  const monday = await expandWeekday(page, 0);
+  await monday.getByRole('button', { name: 'Edit day for Monday' }).click();
+  for (const name of [finished, partial, untouched]) await button(page, 'Remove ' + name).click();
+  await button(page, 'Move ' + second).click();
+  await button(page, '1 · ' + first).click();
+  await page.getByLabel('Sets for ' + second).fill('5');
+  await page.getByRole('button', { name: /Add exercise/ }).click();
+  await page.getByRole('searchbox').fill('dead bug');
+  await button(page, 'Dead Bug').click();
+  await button(page, 'Save day').click();
+  await expect(monday.locator('tbody td:first-child')).toHaveText([second, first, 'Dead Bug']);
+  await home(page);
+
+  const expected = [second, first, 'Dead Bug', finished, partial, 'Ring Row'];
+  await expect(list.locator('strong')).toHaveText(expected);
+  await expect(list.getByRole('button').filter({ hasText: second })).toContainText('5 ×');
+  await expect(list.getByRole('button').filter({ hasText: finished })).toContainText('Finished · 1 of');
+  await expect(list.getByRole('button', { name: /Ring Row/ })).toContainText('Added for this workout');
+  await chooseExercise(page, partial);
+  await expect(page.getByLabel('Weight in kg')).toHaveValue('32,');
+  await settled(page);
+  await page.reload();
+  await expect(page.getByLabel('Weight in kg')).toHaveValue('32,');
+  await expect((await overview(page)).locator('strong')).toHaveText(expected);
+  await chooseExercise(page, finished);
+  await expect(page.getByRole('list', { name: 'Logged sets' })).toContainText('40 kg × 8');
+  await finishDay(page);
+  await records(page).click();
+  await expect(detail(page).getByRole('listitem')).toHaveText([/40 kg.*8 reps/]);
+  await button(page, 'Close').click();
+  await startDay(page);
+  await expect((await overview(page)).locator('strong')).toHaveText([second, first, 'Dead Bug']);
+});
+
+test('removing the last planned exercise leaves an empty workout that can still be used', async ({ page }) => {
+  await startMonday(page);
+  await goToDays(page);
+  const monday = await expandWeekday(page, 0);
+  await monday.getByRole('button', { name: 'Edit day for Monday' }).click();
+  const remove = page.getByRole('button', { name: /^Remove / });
+  while (await remove.count()) await remove.first().click();
+  await button(page, 'Save day').click();
+  await expect(monday).toContainText('No exercises yet.');
+  await page.reload();
+  await expect(workoutList(page).getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'No exercises planned' })).toBeVisible();
+  const picker = await openAddExercise(page);
+  await picker.getByRole('searchbox').fill('ring row');
+  await button(page, 'Ring Row').click();
+  await set(page, 0, 12);
+  await finishDay(page);
+  await expect(records(page)).toHaveText(/1 set/);
+});
+
+test('a full plan reserves places for started and manual exercises and never duplicates an addition', () => {
+  const plan = Array.from({ length: maxDayExercises }, (_, i) => ({ id: crypto.randomUUID(), name: 'Exercise ' + i, targets: [] }));
+  const extra = { id: crypto.randomUUID(), name: 'Extra', targets: [] };
+  const workout = beginWorkout('Back', [extra, plan[0], plan.at(-1)!]);
+  const [manual, overlap, started] = workout.entries;
+  manual.added = overlap.added = true;
+  started.inputs = [{ ...blankSet(), reps: '6' }];
+
+  updateWorkoutExercises(workout, plan);
+  expect(workout.entries.map(entry => entry.id)).toEqual([...plan.slice(0, -2).map(item => item.id), started.id, extra.id]);
+  expect(workout.entries[0]).toBe(overlap);
+  updateWorkoutExercises(workout, []);
+  expect(workout.entries).toEqual([overlap, started, manual]);
+});
 
 test('old encrypted sets stay working sets and the largest marked entry fits the sync limit', async () => {
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
