@@ -6,7 +6,9 @@ import type { Session } from './auth';
 import { base64, random, type Weight } from './crypto';
 import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
-import { theme, themeSaveFailed } from './theme';
+import { savingTheme, setTheme, theme, themeSaveFailed } from './theme';
+import DataTransfer from './DataTransfer.vue';
+import type { BackupData } from './dataBackup';
 import ThemeToggle from './ThemeToggle.vue';
 import SettingsHeading from './SettingsHeading.vue';
 import { formatWeight, parseWeightGrams, savingUnits, setUnitSystem, unitSystem, unitsSaveFailed, weightInput, weightUnit } from './units';
@@ -79,6 +81,8 @@ const exercise = ref('');
 const ready = ref(false);
 const workout = ref<WorkoutDraft>();
 const workoutKey = ref(0);
+const dataRevision = ref(0);
+const transferActive = ref(false);
 const workoutPanel = useTemplateRef<InstanceType<typeof DayWorkout>>('workoutPanel');
 const workoutDay = computed(() => workout.value?.source && planView.value.savedWorkoutDay(workout.value.source));
 const atWorkoutLimit = computed(() => (workout.value?.entries.length ?? 0) >= maxDayExercises);
@@ -197,6 +201,7 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
 }
 
 async function loadVault() {
+  if (!await applyImportedSettings()) error.value = 'Could not restore display settings. OpenFit will retry on the next launch.';
   heightCm.value = await vault.value!.heightCm();
   if (!ready.value) {
     workout.value = await vault.value!.activeWorkout();
@@ -204,6 +209,38 @@ async function loadVault() {
   }
   await refresh();
   ready.value = true;
+}
+
+function applyImportedSettings() {
+  return vault.value!.applyImportedSettings(async settings => {
+    await setUnitSystem(settings.units);
+    await setTheme(settings.theme);
+    return !themeSaveFailed.value && !unitsSaveFailed.value;
+  }).catch(() => false);
+}
+
+async function restoreData(data: BackupData) {
+  if (syncing.value) throw new Error('Wait for sync to finish and try again.');
+  let message = 'Data imported.';
+  const restored = await action(async () => {
+    const current = vault.value!;
+    await current.importData(data);
+    workout.value = undefined;
+    workoutKey.value++;
+    dataRevision.value++;
+    previousWeek.value = undefined;
+    previousPages.value = [];
+    exercise.value = '';
+    editing.value = undefined;
+    newWeight.value = createWeightDraft();
+    await nextTick();
+    heightCm.value = await current.heightCm();
+    await refresh();
+    workout.value = await current.activeWorkout();
+    if (!await applyImportedSettings()) message = 'Data imported. OpenFit will retry your display settings on the next launch.';
+  }, true);
+  if (!restored) throw new Error(error.value || 'OpenFit is busy. Try importing again.');
+  return message;
 }
 
 async function refresh() {
@@ -708,7 +745,7 @@ function offlineUnavailable() { offlineWarning.value = true; }
 function flushOnHide() { void workoutPanel.value?.flush(); }
 function visibilityChanged() {
   if (document.visibilityState === 'hidden') flushOnHide();
-  else if (workout.value && !document.querySelector('dialog[open]')) {
+  else if (workout.value && !transferActive.value && !document.querySelector('dialog[open]')) {
     if (section.value === 'workout') workoutPanel.value?.revealSet();
     else void selectSection('home');
   }
@@ -856,6 +893,8 @@ onUnmounted(() => {
             </label>
           </fieldset>
           <TrainingPlanPicker :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="dayRows" :training="trainingRows" />
+          <DataTransfer v-if="vault" :vault="vault" :busy="busy || syncing || savingUnits || savingTheme" :restore="restoreData"
+            @active="transferActive = $event" />
           <div v-if="!localOnly" class="password-setting">
             <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
               @click="changePassword = !changePassword">Change password</button>
@@ -881,13 +920,13 @@ onUnmounted(() => {
           </template>
         </ProgressChart>
         <WorkoutHistory v-if="section === 'overall'" :rows="trainingRows" :active="workout" :busy="busy" @edit="startWorkout" />
-        <KeepAlive>
+        <KeepAlive :key="'exercises-' + dataRevision">
           <TrainingPanel v-if="section === 'exercises' || section === 'exercise-progress'" ref="trainingPanel" v-model:exercise="exercise"
             :progress="section === 'exercise-progress'" :running="!!workout" :rows="trainingRows" :busy="busy"
             :save-record="saveTraining" :use-server="useTrainingServer" @start="startExercise" @navigate="rememberPage"
             @history="selectSection('exercise-progress')" @browse="selectSection('exercises')" />
         </KeepAlive>
-        <KeepAlive>
+        <KeepAlive :key="'days-' + dataRevision">
           <TrainingDays v-if="section === 'home' || section === 'plans'" ref="daysPanel" :library="section === 'plans'" :running="!!workout"
             :days="dayRows" :view="planView" :schedule-row="scheduleRow" :training="trainingRows" :busy="busy" :plan-preferences="planPreferences"
             :choose-template="chooseTemplate" :can-undo="canUndoTemplate" :save-weekday="saveWeekday" :rearrange="rearrangeWeek"
@@ -939,7 +978,7 @@ onUnmounted(() => {
             <WeightEntryForm id="weight" v-model="newWeight" :busy="busy" submit-label="Log body weight" @save="saveWeight(newWeight)" />
             <BmiScale :value="latestBmi" :has-height="heightCm !== undefined" @add-height="selectSection('personal')" />
           </section>
-          <KeepAlive>
+          <KeepAlive :key="'weight-' + dataRevision">
             <BodyWeightTrend v-if="section === 'progress'" :measurements="measurements" :height-cm="heightCm" />
           </KeepAlive>
 

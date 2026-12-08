@@ -24,7 +24,7 @@ export async function initializeUnits() {
 }
 
 export async function setUnitSystem(system: UnitSystem) {
-  if (saving.value || system === current.value) return;
+  if (saving.value || (system === current.value && !unitsSaveFailed.value)) return;
   current.value = system;
   saving.value = true;
   unitsSaveFailed.value = false;

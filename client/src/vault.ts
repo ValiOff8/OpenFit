@@ -1,8 +1,9 @@
 import { api, ApiError } from './api';
-import { base64, dataKey, offlineKey, open, openDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
+import { base64, dataKey, offlineKey, open, openDay, openStoredDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
 import { scheduleId, type DayChange, type TrainingDay, type TrainingRecord, type WeekSchedule, type WorkoutChange } from './training';
 import type { PlanPreferences } from './trainingPlans';
 import { resumeWorkout, type WorkoutAddition, type WorkoutDraft } from './workout';
+import { makeExport, type BackupData, type DataRow, type DisplaySettings, type PortableWorkout } from './dataBackup';
 
 interface Entry { id: string; version: number; cipher: string | null }
 interface Change { operationId: string; entryId: string; baseVersion: number; cipher: string | null }
@@ -21,6 +22,7 @@ interface State {
   planPreferencesCipher?: string;
   heightCipher?: string;
   workoutCipher?: string;
+  pendingDisplaySettings?: DisplaySettings;
 }
 interface AccountState extends State { salt: string; wrap: string }
 interface DeviceState extends State { deviceKey: CryptoKey }
@@ -36,6 +38,30 @@ export interface ViewRow<T = Weight> {
 export class WorkoutChangedError extends Error {}
 type Collection = 'rows' | 'trainingRows' | 'dayRows';
 type Decode<T> = (key: CryptoKey, accountId: string, id: string, cipher: string) => Promise<T>;
+
+// Keep long histories from scheduling thousands of simultaneous crypto operations on a phone.
+async function mapInBatches<T, R>(values: T[], work: (value: T) => Promise<R>) {
+  const result: R[] = [];
+  for (let i = 0; i < values.length; i += 100) {
+    result.push(...await Promise.all(values.slice(i, i + 100).map(work)));
+  }
+  return result;
+}
+
+function visibleData<T>(rows: ViewRow<T>[]): DataRow<T>[] {
+  return rows.flatMap(row => row.local ? [{ id: row.id, value: row.local }] : []);
+}
+
+// Optional fields disappear in JSON and object key order has no meaning in a backup.
+function sameContent(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object' ||
+      Array.isArray(left) !== Array.isArray(right)) return false;
+  const entries = Object.entries(left).filter(([, value]) => value !== undefined);
+  const other = right as Record<string, unknown>;
+  return entries.length === Object.values(other).filter(value => value !== undefined).length &&
+    entries.every(([key, value]) => Object.hasOwn(other, key) && sameContent(value, other[key]));
+}
 
 const deviceProfile = '@device';
 const storageKey = (profile: string) => 'openfit-v1:' + profile;
@@ -165,7 +191,7 @@ export class Vault {
   }
 
   private async viewCollection<T>(collection: Collection, decrypt: Decode<T>): Promise<ViewRow<T>[]> {
-    const view = await Promise.all(Object.entries(this.state[collection] ?? {}).map(async ([id, row]): Promise<ViewRow<T>> => {
+    const view = await mapInBatches(Object.entries(this.state[collection] ?? {}), async ([id, row]): Promise<ViewRow<T>> => {
       const cipher = localCipher(row);
       const remote = row.conflict?.current?.cipher;
       return {
@@ -177,7 +203,7 @@ export class Vault {
         conflict: !!row.conflict,
         stamp: revision(row),
       };
-    }));
+    });
     return view.filter(row => row.local || row.pending || row.conflict);
   }
 
@@ -201,8 +227,8 @@ export class Vault {
 
   training() { return this.viewCollection('trainingRows', openTraining); }
 
-  async days() {
-    const records = await this.viewCollection('dayRows', openDay);
+  async days(decode = openDay) {
+    const records = await this.viewCollection('dayRows', decode);
     return {
       days: records.filter(row => row.id !== scheduleId) as ViewRow<TrainingDay>[],
       schedule: records.find(row => row.id === scheduleId) as ViewRow<WeekSchedule> | undefined,
@@ -270,6 +296,88 @@ export class Vault {
     if (!this.state.workoutCipher) return;
     const bytes = await open(this.key, this.state.workoutCipher, this.workoutLabel);
     return resumeWorkout(JSON.parse(new TextDecoder().decode(bytes)));
+  }
+
+  private checkTransferConflicts() {
+    if ([this.state.rows, this.state.trainingRows, this.state.dayRows].some(rows =>
+      rows && Object.values(rows).some(row => row.conflict))) throw new Error('Resolve sync conflicts before transferring your data.');
+  }
+
+  exportData(settings: DisplaySettings) {
+    return this.serial(async () => {
+      this.checkTransferConflicts();
+      const weights = visibleData(await this.view());
+      const training = visibleData(await this.training());
+      const { days, schedule } = await this.days(openStoredDay);
+      const workout = await this.activeWorkout();
+      const saved: PortableWorkout['saved'] = {};
+      for (const [id, snapshot] of Object.entries(workout?.saved ?? {})) {
+        const row = this.state.trainingRows?.[id];
+        const changed = snapshot.stamp !== (row ? revision(row) : null);
+        saved[id] = { entry: snapshot.entry, setIds: snapshot.setIds, ...(changed ? { changed: true } : {}) };
+      }
+      return makeExport({ settings, weights, training, days: visibleData(days), schedule: schedule?.local ?? null,
+        heightCm: await this.heightCm() ?? null, preferences: await this.planPreferences(),
+        activeWorkout: workout ? { ...workout, saved } : null });
+    });
+  }
+
+  private async restoreRows<T>(collection: Collection, records: DataRow<T>[], decode: Decode<T>,
+    encode: (key: CryptoKey, accountId: string, id: string, value: T) => Promise<string>) {
+    const rows = structuredClone(this.state[collection] ?? {});
+    const incoming = new Set(records.map(record => record.id));
+    for (const [id, row] of Object.entries(rows)) {
+      if (!incoming.has(id) && localCipher(row)) this.setCipher(rows, id, null);
+    }
+    const changes = await mapInBatches(records, async ({ id, value }) => {
+      const existing = rows[id] && localCipher(rows[id]);
+      if (existing && sameContent(await decode(this.key, this.accountId, id, existing), value)) return;
+      return { id, cipher: await encode(this.key, this.accountId, id, value) };
+    });
+    for (const change of changes) if (change) this.setCipher(rows, change.id, change.cipher);
+    return rows;
+  }
+
+  importData(data: BackupData) {
+    return this.serial(async () => {
+      this.checkTransferConflicts();
+      const next = { ...this.state };
+      next.rows = await this.restoreRows('rows', data.weights, openWeight, sealWeight);
+      next.trainingRows = await this.restoreRows('trainingRows', data.training, openTraining, sealTraining);
+      const days: DataRow<TrainingDay | WeekSchedule>[] = [...data.days];
+      if (data.schedule) days.push({ id: scheduleId, value: data.schedule });
+      next.dayRows = await this.restoreRows('dayRows', days, openStoredDay, sealDay);
+      next.heightCipher = data.heightCm === null ? undefined :
+        await seal(this.key, new TextEncoder().encode(String(data.heightCm)), this.heightLabel);
+      next.planPreferencesCipher = await seal(this.key, new TextEncoder().encode(JSON.stringify(data.preferences)),
+        'openfit-v1:plan-preferences:' + this.accountId);
+      if (data.activeWorkout) {
+        const saved: WorkoutDraft['saved'] = {};
+        const history = new Map(data.training.map(record => [record.id, record.value]));
+        for (const [id, { entry, setIds, changed }] of Object.entries(data.activeWorkout.saved)) {
+          const row = next.trainingRows[id];
+          // Revision stamps include device-specific ciphertext. Preserve stale edits as stale on the new device.
+          const stale = changed || !sameContent(entry, history.get(id) ?? null);
+          saved[id] = { entry, setIds, stamp: stale ? 'changed' : row ? revision(row) : null };
+        }
+        next.workoutCipher = await this.sealWorkout({ ...data.activeWorkout, saved });
+      } else delete next.workoutCipher;
+      next.pendingDisplaySettings = data.settings;
+      // The vault, including a resumable workout, changes in one durable transaction.
+      await this.commit(next);
+    });
+  }
+
+  applyImportedSettings(apply: (settings: DisplaySettings) => Promise<boolean>) {
+    return this.serial(async () => {
+      const settings = this.state.pendingDisplaySettings;
+      if (!settings) return true;
+      if (!await apply(settings)) return false;
+      const next = { ...this.state };
+      delete next.pendingDisplaySettings;
+      await this.commit(next);
+      return true;
+    });
   }
 
   finishWorkout(nextWorkout?: WorkoutDraft) {

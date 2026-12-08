@@ -9,6 +9,7 @@ OpenFit tracks strength training and body weight on Android. It works offline fr
 - Log sets, reps and weights with starting weight suggestions. Resume an unfinished workout at the same set.
 - Track body weight and BMI with a rolling 7-day average.
 - See training volume, reps, sets and your heaviest lifts over time. Export charts as PNGs.
+- In **Settings → General**, use **Export JSON** to save your history, plans, current workout and settings in one readable file. **Import JSON** previews the file before you confirm replacement of your current data.
 
 ## Screenshots
 

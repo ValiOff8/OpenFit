@@ -107,6 +107,7 @@ export const maxSetGrams = 500_000;
 export const maxExerciseName = 64;
 export const maxDayExercises = 100;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isRecordId = (id: unknown): id is string => typeof id === 'string' && uuid.test(id);
 
 function isSet(set: unknown): set is TrainingSet {
   if (!set || typeof set !== 'object') return false;

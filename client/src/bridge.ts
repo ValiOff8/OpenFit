@@ -32,6 +32,13 @@ export async function saveAndroidChartPng(fileName: string, png: string) {
   if (status !== 200 && status !== 204) throw new Error('Could not save PNG.');
 }
 
+export async function dataFileRequest(operation: 'open' | 'create' | 'read' | 'write' | 'close', token = '', body = '') {
+  const id = crypto.randomUUID();
+  const result = await sendMessage(id, JSON.stringify({ id, method: 'POST', path: '/data-file/' + operation, token, body }));
+  if (result.status !== 200 && result.status !== 204) throw new Error('Could not access the selected JSON file.');
+  return result;
+}
+
 function sendMessage(id: string, message: string, timeout?: number): Promise<BridgeResponse> {
   return new Promise((resolve, reject) => {
     const timer = timeout === undefined ? undefined : window.setTimeout(() => {

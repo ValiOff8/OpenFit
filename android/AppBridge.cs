@@ -33,6 +33,8 @@ internal static class AppBridge
 
         if (message is { Method: "GET", Path: "/app/version", Body: "", Token: "" })
             return new(message.Id, 200, AppInfo.Current.VersionString);
+        if (message.Method == "POST" && message.Path?.StartsWith("/data-file/", StringComparison.Ordinal) == true)
+            return await Task.Run(() => DataFile.Request(message));
         if (message.Path == "/preferences/dark-mode")
             return await Task.Run(() => DarkModePreference(message));
 #if OPENFIT_OFFLINE

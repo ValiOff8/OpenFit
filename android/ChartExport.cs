@@ -27,7 +27,7 @@ internal static class ChartExport
             var destination = await MainThread.InvokeOnMainThreadAsync(() =>
             {
                 var activity = Platform.CurrentActivity as MainActivity ?? throw new InvalidOperationException();
-                return activity.ChooseChartDestination(image.FileName);
+                return activity.ChooseDocument("image/png", image.FileName);
             }).ConfigureAwait(false);
             if (destination is null) return new(image.Id, 204, "");
             if (destination.Scheme != ContentResolver.SchemeContent) return new(image.Id, 400, "");

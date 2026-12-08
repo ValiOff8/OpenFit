@@ -140,7 +140,7 @@ export function blockTitle(block: PlanBlock) {
     case 'emom': return 'Every minute for ' + duration(block.intervals! * block.intervalSeconds!) + ' · alternate stations';
     case 'circuit': return block.rounds + ' rounds · ' + duration(block.workSeconds!) + ' per station · ' +
       duration(block.transitionSeconds!) + ' to change · ' + duration(block.restBetweenRoundsSeconds!) + ' between rounds';
-    case 'continuous': return block.intensity === 'moderat' ? 'Moderate pace' : 'Easy pace';
+    case 'continuous': return block.intensity === 'moderat' || block.intensity === 'moderate' ? 'Moderate pace' : 'Easy pace';
     case 'guided': return 'Guided class';
   }
 }

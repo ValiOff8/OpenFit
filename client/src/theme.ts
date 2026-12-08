@@ -50,11 +50,10 @@ export async function initializeTheme() {
   applyTheme(saved === 'dark' ? 'dark' : 'light');
 }
 
-export async function toggleTheme() {
-  if (saving.value) return;
+export async function setTheme(next: Theme) {
+  if (saving.value || (next === currentTheme.value && !themeSaveFailed.value)) return;
   saving.value = true;
   themeSaveFailed.value = false;
-  const next = currentTheme.value === 'dark' ? 'light' : 'dark';
   try {
     if (window.HybridWebView) {
       await nativeTheme(next === 'dark');
@@ -68,4 +67,8 @@ export async function toggleTheme() {
     saving.value = false;
   }
   applyTheme(next);
+}
+
+export function toggleTheme() {
+  return setTheme(currentTheme.value === 'dark' ? 'light' : 'dark');
 }

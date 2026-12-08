@@ -12,8 +12,8 @@ namespace OpenFit.Mobile;
         ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public sealed class MainActivity : MauiAppCompatActivity
 {
-    private const int SaveChartRequest = 4401;
-    private TaskCompletionSource<Android.Net.Uri?>? chartDestination;
+    private const int DocumentRequest = 4401;
+    private TaskCompletionSource<Android.Net.Uri?>? documentChoice;
     private WebBackCallback? webBack;
 
     private sealed class WebBackCallback(HybridWebView web) : AndroidX.Activity.OnBackPressedCallback(false)
@@ -43,32 +43,33 @@ public sealed class MainActivity : MauiAppCompatActivity
         }
     }
 
-    internal async Task<Android.Net.Uri?> ChooseChartDestination(string fileName)
+    internal async Task<Android.Net.Uri?> ChooseDocument(string mimeType, string? fileName = null)
     {
-        if (chartDestination is not null) throw new InvalidOperationException("The document picker is already open.");
-        chartDestination = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (documentChoice is not null) throw new InvalidOperationException("The document picker is already open.");
+        documentChoice = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            using var intent = new Intent(Intent.ActionCreateDocument);
+            using var intent = new Intent(fileName is null ? Intent.ActionOpenDocument : Intent.ActionCreateDocument);
             intent.AddCategory(Intent.CategoryOpenable);
-            intent.SetType("image/png");
-            intent.PutExtra(Intent.ExtraTitle, fileName);
-            StartActivityForResult(intent, SaveChartRequest);
-            return await chartDestination.Task;
+            intent.SetType(mimeType);
+            if (fileName is not null) intent.PutExtra(Intent.ExtraTitle, fileName);
+            StartActivityForResult(intent, DocumentRequest);
+            return await documentChoice.Task;
         }
-        finally { chartDestination = null; }
+        finally { documentChoice = null; }
     }
 
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
-        if (requestCode == SaveChartRequest)
-            chartDestination?.TrySetResult(resultCode == Result.Ok ? data?.Data : null);
+        if (requestCode == DocumentRequest)
+            documentChoice?.TrySetResult(resultCode == Result.Ok ? data?.Data : null);
     }
 
     protected override void OnDestroy()
     {
-        chartDestination?.TrySetResult(null);
+        documentChoice?.TrySetResult(null);
+        _ = DataFile.ReleaseAsync();
         base.OnDestroy();
     }
 

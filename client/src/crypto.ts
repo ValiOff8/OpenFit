@@ -6,7 +6,9 @@ const decode = new TextDecoder('utf-8', { fatal: true });
 export const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
 
 export function base64(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
 function fromBase64(text: string) {
@@ -48,13 +50,18 @@ export interface Weight {
   measuredAt: string;
 }
 
+export function isWeight(value: unknown): value is Weight {
+  const weight = value as Weight | null;
+  return !!weight && Number.isInteger(weight.grams) && weight.grams >= 100 && weight.grams <= 500_000 &&
+    typeof weight.measuredAt === 'string' && Number.isFinite(Date.parse(weight.measuredAt));
+}
+
 export const sealWeight = (key: CryptoKey, accountId: string, id: string, weight: Weight) =>
   seal(key, utf8.encode(JSON.stringify(weight)), 'openfit-v1:weight:' + accountId + ':' + id);
 
 export async function openWeight(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<Weight> {
   const value = JSON.parse(decode.decode(await open(key, cipher, 'openfit-v1:weight:' + accountId + ':' + id)));
-  if (!Number.isInteger(value?.grams) || value.grams < 100 || value.grams > 500_000 ||
-    typeof value.measuredAt !== 'string' || !Number.isFinite(Date.parse(value.measuredAt))) {
+  if (!isWeight(value)) {
     throw new Error('Invalid encrypted weight entry.');
   }
   return value;
@@ -93,14 +100,19 @@ export async function sealDay(key: CryptoKey, accountId: string, id: string, day
   return seal(key, utf8.encode(JSON.stringify(day)), dayLabel(accountId, id));
 }
 
-export async function openDay(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingDay | WeekSchedule> {
+export async function openStoredDay(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<TrainingDay | WeekSchedule> {
   const day: unknown = JSON.parse(decode.decode(await open(key, cipher, dayLabel(accountId, id))));
   if (id === scheduleId) {
     if (!isWeekSchedule(day)) throw new Error('Invalid encrypted schedule.');
     return day;
   }
   if (!isTrainingDay(day)) throw new Error('Invalid encrypted training day.');
-  if (day.targets?.some(target => target?.restSeconds !== undefined)) {
+  return day;
+}
+
+export async function openDay(key: CryptoKey, accountId: string, id: string, cipher: string) {
+  const day = await openStoredDay(key, accountId, id, cipher);
+  if ('targets' in day && day.targets?.some(target => target?.restSeconds !== undefined)) {
     // Older versions saved a rest interval per exercise. Keep the remaining targets when copying or editing a day.
     day.targets = day.targets.map(target => {
       if (!target) return null;
