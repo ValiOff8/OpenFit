@@ -16,6 +16,10 @@ import BmiScale from './BmiScale.vue';
 import BodyWeightTrend from './BodyWeightTrend.vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import PersonalData from './PersonalData.vue';
+import CalorieTracker from './CalorieTracker.vue';
+import CalorieSettings from './CalorieSettings.vue';
+import { calorieSettingsId, defaultCalorieSettings, type CalorieRecord } from './calories';
+import './calories.css';
 import WeightEntryForm, { createWeightDraft, type WeightDraft } from './WeightEntryForm.vue';
 import HistoryList from './HistoryList.vue';
 import ProgressChart from './ProgressChart.vue';
@@ -37,7 +41,7 @@ type Mode = 'login' | 'register' | 'recover';
 type SyncPhase = 'waiting' | 'syncing' | 'synced' | 'offline' | 'reauth' | 'failed';
 type PendingAccount = { code: string; submit: () => Promise<void>; discard: () => void };
 const sections = { home: 'Training', plans: 'Plans & exercises', progress: 'Progress' };
-type Section = keyof typeof sections | 'exercises' | 'exercise-progress' | 'overall' | 'calories' | 'settings' | 'personal' | 'workout';
+type Section = keyof typeof sections | 'exercises' | 'exercise-progress' | 'overall' | 'calories' | 'calorie-settings' | 'settings' | 'personal' | 'workout';
 type VisitedPage = { section: Section; scroll: number; exercise?: string; restore?: () => void };
 const unitOptions = [
   { value: 'metric', label: 'Metric', unit: 'kg' },
@@ -59,6 +63,12 @@ const pendingAccount = shallowRef<PendingAccount>();
 const vault = shallowRef<Vault>();
 const rows = ref<ViewRow[]>([]);
 const heightCm = ref<number>();
+const calorieRows = ref<ViewRow<CalorieRecord>[]>([]);
+const calorieSettingsRow = computed(() => calorieRows.value.find(row => row.id === calorieSettingsId));
+const calorieSettings = computed(() => {
+  const record = calorieSettingsRow.value?.local;
+  return record?.kind === 'settings' ? record : defaultCalorieSettings;
+});
 const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
 const dayRows = ref<ViewRow<TrainingDay>[]>([]);
 const scheduleRow = ref<ViewRow<WeekSchedule>>();
@@ -75,7 +85,7 @@ const previousPages = ref<VisitedPage[]>([]);
 const trainingProgress = computed(() => section.value === 'exercise-progress' || section.value === 'overall');
 const category = computed(() => section.value === 'exercises' ? 'plans'
   : trainingProgress.value || section.value === 'calories' ? 'progress'
-  : section.value === 'personal' ? 'settings'
+  : section.value === 'personal' || section.value === 'calorie-settings' ? 'settings'
   : section.value === 'workout' ? 'home' : section.value);
 const exercise = ref('');
 const ready = ref(false);
@@ -100,6 +110,7 @@ watch(() => workoutPanel.value?.deferPlanUpdates, defer => {
 }, { flush: 'sync' });
 const daysPanel = useTemplateRef<InstanceType<typeof TrainingDays>>('daysPanel');
 const trainingPanel = useTemplateRef<InstanceType<typeof TrainingPanel>>('trainingPanel');
+const caloriePanel = useTemplateRef<InstanceType<typeof CalorieTracker>>('caloriePanel');
 const weightDialog = useTemplateRef<HTMLDialogElement>('weightDialog');
 const exitDialog = useTemplateRef<HTMLDialogElement>('exitDialog');
 const accountName = ref('');
@@ -133,7 +144,7 @@ const overallSeries = computed(() => trainingSeries(trainingRows.value, 'day'));
 const latest = computed(() => measurements.value[0]);
 const latestBmi = computed(() => latest.value && heightCm.value !== undefined
   ? bodyMassIndex(latest.value.grams / 1000, heightCm.value) : undefined);
-const syncRows = computed(() => [...rows.value, ...trainingRows.value, ...dayRows.value, ...(scheduleRow.value ? [scheduleRow.value] : [])]);
+const syncRows = computed(() => [...rows.value, ...trainingRows.value, ...dayRows.value, ...calorieRows.value, ...(scheduleRow.value ? [scheduleRow.value] : [])]);
 const pendingCount = computed(() => syncRows.value.filter(row => row.pending && !row.conflict).length);
 const conflictCount = computed(() => syncRows.value.filter(row => row.conflict).length);
 const syncStatus = computed(() => {
@@ -246,11 +257,12 @@ async function restoreData(data: BackupData) {
 async function refresh() {
   const incoming = ++refreshId;
   const current = vault.value;
-  const [weights, training, days, preferences] = current
-    ? await Promise.all([current.view(), current.training(), current.days(), current.planPreferences()])
-    : [[], [], { days: [], schedule: undefined }, { activeId: '', startDates: {} }];
+  const [weights, training, days, preferences, calories] = current
+    ? await Promise.all([current.view(), current.training(), current.days(), current.planPreferences(), current.calories()])
+    : [[], [], { days: [], schedule: undefined }, { activeId: '', startDates: {} }, []];
   if (incoming === refreshId && current === vault.value) {
     rows.value = weights;
+    calorieRows.value = calories;
     trainingRows.value = training;
     dayRows.value = days.days;
     scheduleRow.value = days.schedule;
@@ -414,6 +426,12 @@ async function selectSection(next: Section, previous?: VisitedPage) {
   window.scrollTo(0, previous?.scroll ?? 0);
 }
 
+function backToCalories() {
+  if (section.value !== 'calorie-settings') return;
+  const previous = previousPages.value.at(-1);
+  return selectSection('calories', previous?.section === 'calories' ? previous : undefined);
+}
+
 const leaveApp = useAndroidBack(() => {
   if (!__OPENFIT_OFFLINE__ && !vault.value) {
     if (pendingAccount.value) return () => { if (!busy.value) cancelAccount(); };
@@ -423,7 +441,7 @@ const leaveApp = useAndroidBack(() => {
   if (!ready.value) return;
   return () => {
     if (busy.value) return;
-    const local = daysPanel.value?.backAction ?? trainingPanel.value?.backAction;
+    const local = daysPanel.value?.backAction ?? trainingPanel.value?.backAction ?? caloriePanel.value?.backAction;
     if (local) return local();
     const previous = previousPages.value.at(-1);
     if (previous) return selectSection(previous.section, previous);
@@ -446,6 +464,7 @@ async function lock() {
   syncRequested = false;
   vault.value = undefined;
   rows.value = [];
+  calorieRows.value = [];
   heightCm.value = undefined;
   trainingRows.value = [];
   dayRows.value = [];
@@ -495,6 +514,22 @@ function saveHeight(cm?: number) {
     await vault.value!.saveHeightCm(cm);
     heightCm.value = cm;
   });
+}
+
+function saveCalorie(id: string, value: CalorieRecord | null, stamp: string | null) {
+  return action(async () => {
+    await vault.value!.saveCalorie(id, value, stamp);
+    await refresh();
+  }, true);
+}
+
+function useCalorieServer(row: ViewRow<CalorieRecord>) {
+  const current = vault.value;
+  if (__OPENFIT_OFFLINE__ || !(current instanceof AccountVault)) return Promise.resolve(false);
+  return action(async () => {
+    await current.useServer(row.id, row.stamp, 'calorieRows');
+    await refresh();
+  }, true);
 }
 
 function saveWeight(draft: WeightDraft, row?: ViewRow) {
@@ -783,12 +818,14 @@ onUnmounted(() => {
     <header class="top">
       <div class="brand"><img :src="theme === 'dark' ? './icon-dark.svg' : './icon.svg'" width="36" height="36" alt="">OpenFit</div>
       <div v-if="vault" class="top-actions">
-        <button class="quiet" type="button" :aria-pressed="category === 'settings'" @click="selectSection('settings')">Settings</button>
+        <button v-if="section === 'calorie-settings'" class="quiet" type="button" @click="backToCalories">Back to calories</button>
+        <button v-else class="quiet" type="button" :aria-pressed="category === 'settings'"
+          @click="selectSection(section === 'calories' ? 'calorie-settings' : 'settings')">Settings</button>
         <button v-if="!localOnly" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
       </div>
     </header>
 
-    <main :class="{ tracking: ready, focused: category !== 'progress' }">
+    <main :class="{ tracking: ready, focused: category !== 'progress' || section === 'calories' }">
       <p v-if="themeSaveFailed" class="notice error" role="alert">Could not save your theme on this device.</p>
       <p v-if="unitsSaveFailed" class="notice error" role="alert">Could not save your unit preference on this device.</p>
       <p v-if="offlineWarning" class="notice" role="status">The browser could not save the app for offline use.</p>
@@ -860,7 +897,8 @@ onUnmounted(() => {
             </div>
           </div>
         </template>
-        <SettingsHeading v-if="category === 'settings'" />
+        <div v-if="section === 'calorie-settings'" class="settings-heading"><h1>Calorie tracking</h1><small>General settings</small></div>
+        <SettingsHeading v-else-if="category === 'settings'" />
         <div v-else-if="!localOnly" class="summary day-sync">
           <div class="sync" aria-label="Sync">
             <div role="status" class="sync-counts">
@@ -875,43 +913,50 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div v-if="category === 'settings'" class="subnav" role="group" aria-label="Settings">
+        <div v-if="category === 'settings' && section !== 'calorie-settings'" class="subnav" role="group" aria-label="Settings">
           <button type="button" :aria-pressed="section === 'settings'" @click="selectSection('settings')">General</button>
           <button type="button" :aria-pressed="section === 'personal'" @click="selectSection('personal')">Personal data</button>
         </div>
         <PersonalData v-if="section === 'personal'" :height-cm="heightCm" :busy="busy" :save="saveHeight" />
-        <section v-if="section === 'settings'" class="card settings" aria-label="Settings">
-          <ThemeToggle />
-          <fieldset class="unit-options" :disabled="savingUnits">
-            <legend>Units</legend>
-            <label v-for="option in unitOptions" :key="option.value">
-              <input type="radio" name="units" :value="option.value" :checked="unitSystem === option.value"
-                :aria-labelledby="'unit-' + option.value" :aria-describedby="'unit-symbol-' + option.value"
-                @change="setUnitSystem(option.value)">
-              <span :id="'unit-' + option.value">{{ option.label }}</span>
-              <small :id="'unit-symbol-' + option.value">{{ option.unit }}</small>
-            </label>
-          </fieldset>
-          <TrainingPlanPicker :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="dayRows" :training="trainingRows" />
-          <DataTransfer v-if="vault" :vault="vault" :busy="busy || syncing || savingUnits || savingTheme" :restore="restoreData"
-            @active="transferActive = $event" />
-          <div v-if="!localOnly" class="password-setting">
-            <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
-              @click="changePassword = !changePassword">Change password</button>
-            <form v-if="changePassword" id="change-password-form" @submit.prevent="submitPasswordChange">
-              <input type="text" autocomplete="username" hidden :value="accountName">
-              <label for="old-password">Current password</label>
-              <input id="old-password" v-model="oldPassword" type="password" autocomplete="current-password" maxlength="128" required>
-              <label for="new-password">New password</label>
-              <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" maxlength="128" required>
-              <button :disabled="busy || syncing">Save new password</button>
-            </form>
-          </div>
+        <section v-if="section === 'settings' || section === 'calorie-settings'" class="card settings" aria-label="Settings">
+          <template v-if="section === 'settings'">
+            <ThemeToggle />
+            <fieldset class="unit-options" :disabled="savingUnits">
+              <legend>Units</legend>
+              <label v-for="option in unitOptions" :key="option.value">
+                <input type="radio" name="units" :value="option.value" :checked="unitSystem === option.value"
+                  :aria-labelledby="'unit-' + option.value" :aria-describedby="'unit-symbol-' + option.value"
+                  @change="setUnitSystem(option.value)">
+                <span :id="'unit-' + option.value">{{ option.label }}</span>
+                <small :id="'unit-symbol-' + option.value">{{ option.unit }}</small>
+              </label>
+            </fieldset>
+          </template>
+          <CalorieSettings :key="dataRevision" :settings="calorieSettings" :stamp="calorieSettingsRow?.stamp ?? null"
+            :focused="section === 'calorie-settings'" :busy="busy" :save="saveCalorie" @saved="backToCalories" />
+          <template v-if="section === 'settings'">
+            <TrainingPlanPicker :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="dayRows" :training="trainingRows" />
+            <DataTransfer v-if="vault" :vault="vault" :busy="busy || syncing || savingUnits || savingTheme" :restore="restoreData"
+              @active="transferActive = $event" />
+            <div v-if="!localOnly" class="password-setting">
+              <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
+                @click="changePassword = !changePassword">Change password</button>
+              <form v-if="changePassword" id="change-password-form" @submit.prevent="submitPasswordChange">
+                <input type="text" autocomplete="username" hidden :value="accountName">
+                <label for="old-password">Current password</label>
+                <input id="old-password" v-model="oldPassword" type="password" autocomplete="current-password" maxlength="128" required>
+                <label for="new-password">New password</label>
+                <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" maxlength="128" required>
+                <button :disabled="busy || syncing">Save new password</button>
+              </form>
+            </div>
+          </template>
         </section>
 
-        <section v-if="section === 'calories'" class="card" aria-label="Calories">
-          <p class="muted">No calorie data yet.</p>
-        </section>
+        <KeepAlive :key="'calories-' + dataRevision">
+          <CalorieTracker v-if="section === 'calories'" ref="caloriePanel" :rows="calorieRows" :settings="calorieSettings" :busy="busy"
+            :save="saveCalorie" :use-server="useCalorieServer" @settings="selectSection('calorie-settings')" />
+        </KeepAlive>
         <ProgressChart v-if="section === 'overall'" daily-totals title="All exercises" subject="All exercises"
           :series="overallSeries" singular="training day" plural="training days"
           empty-message="Log your first set to see progress across all exercises.">

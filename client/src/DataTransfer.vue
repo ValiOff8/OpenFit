@@ -19,6 +19,7 @@ const error = ref('');
 const disabled = computed(() => props.busy || !!task.value);
 const setCount = computed(() => pending.value?.training.reduce((n, r) =>
   n + (r.value.kind === 'session' ? r.value.sets.length : 0), 0) ?? 0);
+const calorieCount = computed(() => pending.value?.calories.filter(row => row.value.kind === 'entry').length ?? 0);
 watch(() => !!task.value || !!pending.value, active => emit('active', active), { flush: 'sync' });
 onUnmounted(() => emit('active', false));
 
@@ -90,8 +91,9 @@ async function importFile() {
     <dialog v-if="pending" ref="dialog" class="sheet" aria-labelledby="import-title"
       @cancel="task === 'import' && $event.preventDefault()" @close="pending = undefined">
       <h2 id="import-title">Replace your OpenFit data?</h2>
-      <p>This file contains {{ decimalNumber.format(pending.weights.length) }} body weight {{ pending.weights.length === 1 ? 'measurement' : 'measurements' }}
-        and {{ decimalNumber.format(setCount) }} recorded training {{ setCount === 1 ? 'set' : 'sets' }}<span v-if="pending.activeWorkout">, plus a workout in progress</span>.</p>
+      <p>This file contains {{ decimalNumber.format(pending.weights.length) }} body weight {{ pending.weights.length === 1 ? 'measurement' : 'measurements' }},
+        {{ decimalNumber.format(setCount) }} recorded training {{ setCount === 1 ? 'set' : 'sets' }} and
+        {{ decimalNumber.format(calorieCount) }} calorie {{ calorieCount === 1 ? 'entry' : 'entries' }}<span v-if="pending.activeWorkout">, plus a workout in progress</span>.</p>
       <p>Your current history, plans, workout and settings will be replaced.
         <template v-if="!localOnly">Changes to your history and training days will also sync to your account.</template></p>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>

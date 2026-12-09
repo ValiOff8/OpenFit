@@ -30,13 +30,13 @@ internal static class ApiBridge
     private static readonly HashSet<string> PostPaths = new(StringComparer.Ordinal)
     {
         "/auth/registration/start", "/auth/registration", "/auth/login/start", "/auth/login/finish",
-        "/auth/recover", "/auth/password", "/auth/logout", "/entries/changes", "/training/changes", "/training-days/changes"
+        "/auth/recover", "/auth/password", "/auth/logout", "/entries/changes", "/training/changes", "/training-days/changes", "/calories/changes"
     };
 
     internal static async Task<BridgeResponse> Request(BridgeRequest message)
     {
         var (id, method, path, body, token) = message;
-        if (!(method == "GET" && (path is "/entries" or "/training" or "/training-days") || method == "POST" && PostPaths.Contains(path)) ||
+        if (!(method == "GET" && (path is "/entries" or "/training" or "/training-days" or "/calories") || method == "POST" && PostPaths.Contains(path)) ||
             body is null || body.Length > 16_384 || token is null ||
             token.Length != 0 && (token.Length != 64 || !token.All(Uri.IsHexDigit)))
             return new(id, 400, "");

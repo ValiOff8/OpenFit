@@ -14,6 +14,7 @@ internal static class EncryptedEntries
     {
         Map(api.MapGroup("/entries"), new("entries", "operations"));
         Map(api.MapGroup("/training"), new("training_entries", "training_operations"));
+        Map(api.MapGroup("/calories"), new("calorie_entries", "calorie_operations"));
         // A day can hold 100 exercises with individual targets inside the 16 KiB request envelope.
         Map(api.MapGroup("/training-days"), new("training_days", "training_day_operations", 16_000));
     }

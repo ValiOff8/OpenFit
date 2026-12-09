@@ -1,4 +1,5 @@
 import { isTrainingDay, isTrainingRecord, isWeekSchedule, scheduleId, type TrainingDay, type TrainingRecord, type WeekSchedule } from './training';
+import { isCalorieRecord, type CalorieRecord } from './calories';
 
 const utf8 = new TextEncoder();
 const decode = new TextDecoder('utf-8', { fatal: true });
@@ -68,6 +69,19 @@ export async function openWeight(key: CryptoKey, accountId: string, id: string, 
 }
 
 const trainingLabel = (accountId: string, id: string) => 'openfit-v1:training:' + accountId + ':' + id;
+
+const calorieLabel = (accountId: string, id: string) => 'openfit-v1:calories:' + accountId + ':' + id;
+
+export function sealCalorie(key: CryptoKey, accountId: string, id: string, record: CalorieRecord) {
+  if (!isCalorieRecord(id, record)) throw new Error('Invalid calorie tracking data.');
+  return seal(key, utf8.encode(JSON.stringify(record)), calorieLabel(accountId, id));
+}
+
+export async function openCalorie(key: CryptoKey, accountId: string, id: string, cipher: string): Promise<CalorieRecord> {
+  const value: unknown = JSON.parse(decode.decode(await open(key, cipher, calorieLabel(accountId, id))));
+  if (!isCalorieRecord(id, value)) throw new Error('Invalid encrypted calorie tracking data.');
+  return value;
+}
 
 export async function sealTraining(key: CryptoKey, accountId: string, id: string, record: TrainingRecord) {
   if (!isTrainingRecord(record)) throw new Error('Invalid workout entry.');

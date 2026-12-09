@@ -39,7 +39,15 @@ async function checkBackNavigation(page: Page, back: () => Promise<unknown>) {
   await button('Progress').click();
   await expect(button('Bodyweight')).toHaveAttribute('aria-pressed', 'true');
   await button('Calories').click();
-  await expect(page.getByRole('region', { name: 'Calories' })).toContainText('No calorie data yet.');
+  await expect(page.getByRole('region', { name: 'Calories', exact: true }).getByLabel('Calories eaten')).toBeVisible();
+  await button('New group').click();
+  await expect(page.getByLabel('Group name')).toBeVisible();
+  await back();
+  await expect(page.getByLabel('Group name')).toHaveCount(0);
+  await button('Settings').click();
+  await expect(page.getByLabel('Daily calorie limit')).toBeVisible();
+  await back();
+  await expect(button('Calories')).toHaveAttribute('aria-pressed', 'true');
   await home(page);
   await back();
   await expect(button('Calories')).toHaveAttribute('aria-pressed', 'true');

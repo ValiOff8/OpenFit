@@ -1,5 +1,6 @@
 import { api, ApiError } from './api';
-import { base64, dataKey, offlineKey, open, openDay, openStoredDay, openTraining, openWeight, random, seal, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
+import { base64, dataKey, offlineKey, open, openCalorie, openDay, openStoredDay, openTraining, openWeight, random, seal, sealCalorie, sealDay, sealTraining, sealWeight, type Weight } from './crypto';
+import type { CalorieRecord } from './calories';
 import { scheduleId, type DayChange, type TrainingDay, type TrainingRecord, type WeekSchedule, type WorkoutChange } from './training';
 import type { PlanPreferences } from './trainingPlans';
 import { resumeWorkout, type WorkoutAddition, type WorkoutDraft } from './workout';
@@ -19,6 +20,7 @@ interface State {
   rows: Record<string, Row>;
   trainingRows?: Record<string, Row>;
   dayRows?: Record<string, Row>;
+  calorieRows?: Record<string, Row>;
   planPreferencesCipher?: string;
   heightCipher?: string;
   workoutCipher?: string;
@@ -36,7 +38,7 @@ export interface ViewRow<T = Weight> {
   stamp: string;
 }
 export class WorkoutChangedError extends Error {}
-type Collection = 'rows' | 'trainingRows' | 'dayRows';
+type Collection = 'rows' | 'trainingRows' | 'dayRows' | 'calorieRows';
 type Decode<T> = (key: CryptoKey, accountId: string, id: string, cipher: string) => Promise<T>;
 
 // Keep long histories from scheduling thousands of simultaneous crypto operations on a phone.
@@ -209,6 +211,13 @@ export class Vault {
 
   view() { return this.viewCollection('rows', openWeight); }
 
+  calories() { return this.viewCollection('calorieRows', openCalorie); }
+
+  async saveCalorie(id: string, record: CalorieRecord | null, stamp: string | null) {
+    const cipher = record ? await sealCalorie(this.key, this.accountId, id, record) : null;
+    await this.saveCipher('calorieRows', id, cipher, stamp);
+  }
+
   private get heightLabel() { return 'openfit-v1:height-cm:' + this.accountId; }
 
   async heightCm(): Promise<number | undefined> {
@@ -299,7 +308,7 @@ export class Vault {
   }
 
   private checkTransferConflicts() {
-    if ([this.state.rows, this.state.trainingRows, this.state.dayRows].some(rows =>
+    if ([this.state.rows, this.state.trainingRows, this.state.dayRows, this.state.calorieRows].some(rows =>
       rows && Object.values(rows).some(row => row.conflict))) throw new Error('Resolve sync conflicts before transferring your data.');
   }
 
@@ -316,7 +325,7 @@ export class Vault {
         const changed = snapshot.stamp !== (row ? revision(row) : null);
         saved[id] = { entry: snapshot.entry, setIds: snapshot.setIds, ...(changed ? { changed: true } : {}) };
       }
-      return makeExport({ settings, weights, training, days: visibleData(days), schedule: schedule?.local ?? null,
+      return makeExport({ settings, weights, training, calories: visibleData(await this.calories()), days: visibleData(days), schedule: schedule?.local ?? null,
         heightCm: await this.heightCm() ?? null, preferences: await this.planPreferences(),
         activeWorkout: workout ? { ...workout, saved } : null });
     });
@@ -344,6 +353,7 @@ export class Vault {
       const next = { ...this.state };
       next.rows = await this.restoreRows('rows', data.weights, openWeight, sealWeight);
       next.trainingRows = await this.restoreRows('trainingRows', data.training, openTraining, sealTraining);
+      next.calorieRows = await this.restoreRows('calorieRows', data.calories, openCalorie, sealCalorie);
       const days: DataRow<TrainingDay | WeekSchedule>[] = [...data.days];
       if (data.schedule) days.push({ id: scheduleId, value: data.schedule });
       next.dayRows = await this.restoreRows('dayRows', days, openStoredDay, sealDay);
@@ -454,9 +464,11 @@ export class Vault {
     await this.saveCipher('trainingRows', id, cipher, stamp);
   }
 
-  private async saveCipher(collection: Collection, id: string, cipher: string | null, stamp?: string) {
+  private async saveCipher(collection: Collection, id: string, cipher: string | null, stamp?: string | null) {
     await this.update(collection, rows => {
-      if (stamp !== undefined && (!rows[id] || revision(rows[id]) !== stamp)) {
+      const current = rows[id];
+      const currentStamp = current && (localCipher(current) || hasPending(current) || current.conflict) ? revision(current) : null;
+      if (stamp !== undefined && currentStamp !== stamp) {
         throw new Error('This entry changed. Open it again.');
       }
       this.setCipher(rows, id, cipher);
@@ -464,7 +476,7 @@ export class Vault {
   }
 }
 
-const endpoint = { rows: '/entries', trainingRows: '/training', dayRows: '/training-days' } satisfies Record<Collection, string>;
+const endpoint = { rows: '/entries', trainingRows: '/training', dayRows: '/training-days', calorieRows: '/calories' } satisfies Record<Collection, string>;
 const offlineLabel = (id: string) => 'openfit-v1:offline:' + id;
 
 export class AccountVault extends Vault {
@@ -528,6 +540,7 @@ export class AccountVault extends Vault {
     await this.syncCollection('rows', openWeight, token);
     await this.syncCollection('trainingRows', openTraining, token);
     await this.syncCollection('dayRows', openDay, token);
+    await this.syncCollection('calorieRows', openCalorie, token);
   }
 
   private async syncCollection<T>(collection: Collection, decrypt: Decode<T>, token: string) {

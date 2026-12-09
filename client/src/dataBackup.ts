@@ -1,4 +1,5 @@
 import { isWeight, type Weight } from './crypto';
+import { isCalorieRecord, type CalorieRecord } from './calories';
 import { catalogById, catalogExercises } from './exerciseCatalog';
 import { isExerciseTarget, isRecordId, isTrainingDay, isTrainingRecord, isWeekSchedule, maxDayExercises,
   maxSetGrams, maxSets, parseSets, scheduleId, type SetDraft, type TrainingDay, type TrainingEntry,
@@ -15,6 +16,7 @@ export interface BackupData {
   settings: DisplaySettings;
   heightCm: number | null;
   weights: DataRow<Weight>[];
+  calories: DataRow<CalorieRecord>[];
   training: DataRow<TrainingRecord>[];
   days: DataRow<TrainingDay>[];
   schedule: WeekSchedule | null;
@@ -52,9 +54,11 @@ export function makeExport(data: BackupData) {
     entries: data.activeWorkout.entries.map(e => ({ ...e, targets: e.targets.map(t =>
       t.block ? { ...t, block: englishBlock(t.block) } : t) })) };
   return {
-    format: 'OpenFit', schemaVersion: 1, exportedAt: new Date().toISOString(),
+    // Older readers ignore unknown fields. Require a calorie-aware reader when the file contains calorie data.
+    format: 'OpenFit', schemaVersion: data.calories.length ? 2 : 1, exportedAt: new Date().toISOString(),
     settings: data.settings, profile: { heightCm: data.heightCm },
     bodyWeight: data.weights.map(({ id, value }) => ({ id, measuredAt: value.measuredAt, weightGrams: value.grams })),
+    calories: data.calories.map(({ id, value }) => ({ id, ...value })),
     exercises, workouts: Array.from(workouts, ([id, name]) => ({ id, name })), trainingEntries,
     trainingPlans: { preferences: data.preferences, schedule: data.schedule,
       days: data.days.map(({ id, value }) => ({ id, ...value })), catalogue },
@@ -130,7 +134,7 @@ export function readExport(text: string): BackupData {
   try { file = JSON.parse(text); }
   catch { throw new Error('Choose a valid OpenFit JSON file.'); }
   if (file?.format !== 'OpenFit') throw new Error('Choose a JSON file exported from OpenFit.');
-  if (file.schemaVersion !== 1) throw new Error('This OpenFit export version is not supported.');
+  if (file.schemaVersion !== 1 && file.schemaVersion !== 2) throw new Error('This OpenFit export version is not supported.');
   requireData(isObject(file.settings) && isUnits(file.settings.units) && ['dark', 'light'].includes(file.settings.theme) &&
     isObject(file.profile) && (file.profile.heightCm === null ||
       Number.isFinite(file.profile.heightCm) && file.profile.heightCm > 0 && file.profile.heightCm <= 300) &&
@@ -138,9 +142,14 @@ export function readExport(text: string): BackupData {
   const plans = file.trainingPlans;
   requireData(isObject(plans) && isPreferences(plans.preferences) && (plans.schedule === null || isWeekSchedule(plans.schedule)) &&
     (file.activeWorkout === null || isPortableWorkout(file.activeWorkout)));
-  for (const list of [file.bodyWeight, file.exercises, file.workouts, file.trainingEntries, plans.days]) {
+  const calorieRows = file.schemaVersion === 1 && file.calories === undefined ? [] : file.calories;
+  for (const list of [file.bodyWeight, file.exercises, file.workouts, file.trainingEntries, plans.days, calorieRows]) {
     requireData(Array.isArray(list) && list.every(r => isObject(r) && isRecordId(r.id)) && unique(list.map(r => r.id)));
   }
+  const calories = calorieRows.map(({ id, ...value }) => {
+    requireData(isCalorieRecord(id, value));
+    return { id, value };
+  });
   const weights = file.bodyWeight.map(({ id, measuredAt, weightGrams }) => {
     const value = { measuredAt, grams: weightGrams };
     requireData(isWeight(value));
@@ -171,6 +180,6 @@ export function readExport(text: string): BackupData {
     requireData(id !== scheduleId && isTrainingDay(value));
     return { id, value };
   });
-  return { settings: file.settings, heightCm: file.profile.heightCm, weights, training, days,
+  return { settings: file.settings, heightCm: file.profile.heightCm, weights, calories, training, days,
     schedule: plans.schedule, preferences: plans.preferences, activeWorkout: file.activeWorkout };
 }

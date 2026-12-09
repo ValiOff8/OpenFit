@@ -1,6 +1,6 @@
 # OpenFit
 
-OpenFit tracks strength training and body weight on Android. It works offline from the first launch and keeps your entries encrypted on your device. No account is required.
+OpenFit tracks strength training, body weight and calories on Android. It works offline from the first launch and keeps your entries encrypted on your device. No account is required.
 
 ## Features
 
@@ -8,6 +8,7 @@ OpenFit tracks strength training and body weight on Android. It works offline fr
 - Browse 222 exercises and activities by muscle group, or add your own.
 - Log sets, reps and weights with starting weight suggestions. Resume an unfinished workout at the same set.
 - Track body weight and BMI with a rolling 7-day average.
+- Log calories under **Progress → Calories** using a meal group and an optional comment. Set your daily limit and the start of your tracking day in **Settings → General**.
 - See training volume, reps, sets and your heaviest lifts over time. Export charts as PNGs.
 - In **Settings → General**, use **Export JSON** to save your history, plans, current workout and settings in one readable file. **Import JSON** previews the file before you confirm replacement of your current data.
 

@@ -25,11 +25,51 @@ async function chooseFile(page: Page, data: Export | string) {
     buffer: Buffer.from(typeof data === 'string' ? data : JSON.stringify(data)) });
 }
 
-async function restore(page: Page, file: Export) {
+async function restore(page: Page, file: Export | string) {
   await chooseFile(page, file);
   await prompt(page).getByRole('button', { name: 'Replace and import' }).click();
   await expect(page.getByText('Data imported.', { exact: true })).toBeVisible({ timeout: 90_000 });
 }
+
+test('calorie entries, custom groups and settings round-trip and older exports still restore', async ({ page }) => {
+  await page.goto('/');
+  await settings(page);
+  await page.getByLabel('Daily calorie limit').fill('2150');
+  await page.getByLabel('Start hour').selectOption('5');
+  await page.getByLabel('Start minute').selectOption('15');
+  await button(page, 'Save settings').click();
+  await button(page, 'Progress').click();
+  await button(page, 'Calories').click();
+  await button(page, 'New group').click();
+  await page.getByLabel('Group name').fill('Late lunch');
+  await button(page, 'Create').click();
+  await page.getByLabel('Calories eaten').fill('650');
+  await page.getByLabel('Comment').fill('Vegetable curry');
+  await button(page, 'Log entry').click();
+  await expect(page.getByText('650 kcal logged in Late lunch.')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Training', exact: true }).click();
+  await settings(page);
+  const original = await download(page);
+  expect(original.schemaVersion).toBe(2);
+  expect(original.calories).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'settings', dailyLimit: 2150, dayStartMinutes: 315 }),
+    expect.objectContaining({ kind: 'group', name: 'Late lunch' }),
+    expect.objectContaining({ kind: 'entry', kcal: 650, group: 'Late lunch', comment: 'Vegetable curry' }),
+  ]));
+  const { calories, ...older } = original;
+  await chooseFile(page, JSON.stringify(older));
+  await expect(page.getByText('The OpenFit file contains missing or invalid data.')).toBeVisible();
+  await restore(page, JSON.stringify({ ...older, schemaVersion: 1 }));
+  expect((await download(page)).calories).toEqual([]);
+  await restore(page, original);
+  await page.reload();
+  await settings(page);
+  expect((await download(page)).calories).toEqual(calories);
+  await expect(page.getByLabel('Start minute')).toHaveValue('15');
+  await chooseFile(page, JSON.stringify({ ...original, calories: [{ id: randomUUID(), kind: 'entry', kcal: -1 }] }));
+  await expect(page.getByText('The OpenFit file contains missing or invalid data.')).toBeVisible();
+  expect((await download(page)).calories).toEqual(calories);
+});
 
 test('one JSON restores a different device, including draft inputs, preferences and stable record IDs', async ({ page, browser, baseURL }) => {
   await page.goto('/');
