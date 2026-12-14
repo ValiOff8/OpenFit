@@ -45,32 +45,46 @@ function stage() {
   if (!props.entry.inputs.length && current.value) props.entry.inputs.push(current.value);
 }
 function focusReps() {
-  editor.value?.querySelector<HTMLInputElement>('input[inputmode="numeric"]')?.focus();
+  editor.value?.querySelector<HTMLInputElement>('.current-inputs input[inputmode="numeric"]')?.focus();
 }
 function edit(set: SetDraft) {
   invalid.value = false;
   props.entry.inputs.unshift({ ...set });
-  void nextTick(() => editor.value?.querySelector<HTMLInputElement>('input')?.focus());
+  void nextTick(() => editor.value?.querySelector<HTMLInputElement>('.current-inputs input')?.focus());
 }
 function cancel() {
   invalid.value = false;
   props.entry.inputs.shift();
 }
 function remove() {
+  clearReference();
   props.entry.sets.splice(editIndex.value, 1);
   cancel();
+}
+function clearReference(replacement?: SetDraft) {
+  const entry = props.entry;
+  const reference = entry.suggestion?.estimate?.source;
+  if (reference?.origin !== 'first' || editIndex.value !== entry.sets.findIndex(set => !set.warmup)) return;
+  const updated = replacement && parseSets([replacement])?.[0];
+  if (updated?.grams !== reference.grams || updated.reps !== reference.reps) delete entry.suggestion;
+}
+function revealSet() {
+  void nextTick(() => editor.value?.scrollIntoView({ block: 'nearest' }));
 }
 function log() {
   const set = current.value;
   if (!set || !canLog.value) { invalid.value = true; return; }
-  if (editing.value) props.entry.sets[editIndex.value] = set;
-  else {
+  if (editing.value) {
+    clearReference(set);
+    props.entry.sets[editIndex.value] = set;
+  } else {
+    if (!set.warmup && props.entry.suggestion) delete props.entry.suggestion.reserve;
     props.entry.sets.push(set);
     props.entry.extraOpen = false;
     expanded.value = false;
   }
   cancel();
-  void nextTick(() => editor.value?.scrollIntoView({ block: 'nearest' }));
+  revealSet();
 }
 function enter(event: KeyboardEvent) {
   if (!(event.target instanceof HTMLInputElement)) return;
@@ -113,11 +127,12 @@ function resolveDraft(save: boolean) {
         <strong>{{ editing ? 'Edit ' : '' }}{{ label }}{{ !current.warmup && extra(rows[editIndex]?.ordinal ?? count + 1) ? ' · Extra' : '' }}</strong>
         <ConfirmDelete v-if="editing" label="Remove set" question="Remove this logged set?" :disabled="busy" @confirm="remove" />
       </div>
-      <SetSuggestion v-if="!editing && !current.warmup && weights" :key="current.id"
-        :set="current" :first="!count" :weights="weights" :save-profile="saveProfile" @applied="stage(); focusReps()" />
+      <SetSuggestion v-if="!editing && !current.warmup && weights" :key="'suggestion-' + current.id"
+        :set="current" :working-sets="count" :weights="weights" :save-profile="saveProfile"
+        @applied="stage(); focusReps()" @expanded="revealSet" />
       <div :key="current.id" class="current-inputs" @keydown.enter="enter"><SetInputs :set="current" @changed="stage" /></div>
       <p v-if="invalid" class="error" role="alert">Enter a weight from 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps.</p>
-      <button type="button" class="next-set" @click="log">{{ editing ? 'Save changes' : 'Log set' }}</button>
+      <button type="button" class="next-set" :disabled="!current.weight || !current.reps" @click="log">{{ editing ? 'Save changes' : 'Log set' }}</button>
     </div>
   </fieldset>
   <p v-if="capped && !entry.done && !editing" class="muted">{{ maxSets }}-set limit reached.</p>

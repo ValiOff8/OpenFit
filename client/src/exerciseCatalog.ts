@@ -9,6 +9,7 @@ export interface ExerciseChoice {
   muscleGroup?: string;
   key?: string;
   tracking?: string;
+  barbell?: boolean;
 }
 
 export const catalogExercises: ExerciseChoice[] = __OPENFIT_EXERCISES__;

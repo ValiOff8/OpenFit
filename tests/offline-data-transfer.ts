@@ -72,6 +72,7 @@ test('calorie entries, custom groups and settings round-trip and older exports s
 });
 
 test('one JSON restores a different device, including draft inputs, preferences and stable record IDs', async ({ page, browser, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-03-30T12:00:00'));
   await page.goto('/');
   await save(page, '78.4');
   await addExercise(page, 'Custom carry');
@@ -85,6 +86,7 @@ test('one JSON restores a different device, including draft inputs, preferences 
   await setFields(page, 1).getByLabel('Weight in kg').fill('40');
   await setFields(page, 1).getByLabel('Reps', { exact: true }).fill('8');
   await button(page, 'Log set').click();
+  await button(page, 'Use for this workout').click();
   await setFields(page, 2).getByLabel('Reps', { exact: true }).fill('7');
   await settled(page);
   await settings(page);
@@ -95,6 +97,13 @@ test('one JSON restores a different device, including draft inputs, preferences 
     settings: { theme: 'dark', units: 'imperial' }, bodyWeight: [{ weightGrams: 78400 }],
     trainingPlans: { preferences: { activeId: 'bb-upper-lower' } } });
   expect(original.exercises.some(e => e.name === 'Custom carry' && e.source === 'custom')).toBe(true);
+  expect(original.activeWorkout!.entries[0].suggestion?.estimate).toMatchObject({
+    source: { origin: 'first', grams: 40000, reps: 8 }, left: 0, bar: 20, stepSystem: 'metric',
+  });
+  const invalidReserve = structuredClone(original);
+  invalidReserve.activeWorkout!.entries[0].suggestion!.estimate!.left = 4;
+  await chooseFile(page, invalidReserve);
+  await expect(page.getByText('The OpenFit file contains missing or invalid data.')).toBeVisible();
   expect(JSON.stringify(original)).not.toMatch(/"(stamp|cipher|deviceKey|accountId|wrap|token)":/);
   expect(JSON.stringify(original.trainingPlans.catalogue)).not.toMatch(/"nameDe"|"moderat"|"locker"/);
 
@@ -115,12 +124,16 @@ test('one JSON restores a different device, including draft inputs, preferences 
     await restore(restored, original);
     await restored.reload();
     await expect(setFields(restored, 2).getByLabel('Reps', { exact: true })).toHaveValue('7');
+    await restored.getByRole('button', { name: /^Estimate ·/ }).click();
+    await expect(restored.locator('.working-weight')).toContainText('Est. 1RM');
+    await expect(restored.getByRole('combobox', { name: 'Reserve' })).toHaveValue('0');
     await setFields(restored, 2).getByLabel('Weight in lb').fill('100');
     await button(restored, 'Log set').click();
     await finishDay(restored);
     await settings(restored);
     const finished = await download(restored);
     expect(finished.activeWorkout).toBeNull();
+    expect(finished.trainingPlans.preferences.weightProfiles).toEqual(original.trainingPlans.preferences.weightProfiles);
     expect(finished.workouts).toHaveLength(1);
     expect(finished.trainingEntries[0].sets.map(s => s.reps)).toEqual([8, 7]);
     expect(finished.bodyWeight).toEqual(original.bodyWeight);

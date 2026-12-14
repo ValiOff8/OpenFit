@@ -7,6 +7,7 @@ import { isExerciseTarget, isRecordId, isTrainingDay, isTrainingRecord, isWeekSc
 import { planCatalog, type PlanBlock, type PlanPreferences } from './trainingPlans';
 import type { UnitSystem } from './units';
 import type { ExerciseDraft, WorkoutDraft } from './workout';
+import type { Equipment, WorkoutSuggestion } from './weightSuggestion';
 
 export interface DisplaySettings { units: UnitSystem; theme: 'light' | 'dark' }
 export interface DataRow<T> { id: string; value: T }
@@ -72,6 +73,21 @@ const isDay = (s: string) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test
   Number.isFinite(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 const isPlanId = (s: string) => typeof s === 'string' && /^[a-z0-9-]{0,64}$/.test(s) && !(s in Object.prototype);
 const unique = (ids: string[]) => new Set(ids).size === ids.length;
+const isReserve = (n: number) => Number.isInteger(n) && n >= 0 && n <= 3;
+const isRepTarget = (n: number) => Number.isInteger(n) && n >= 5 && n <= 20;
+const isEquipment = (p: Equipment) => isUnits(p.stepSystem) && Number.isFinite(p.step) && p.step > 0 &&
+  (p.bar === undefined || (p.stepSystem === 'metric' ? [15, 20] : [35, 45]).includes(p.bar));
+
+function isSuggestion(s: WorkoutSuggestion) {
+  if (!isObject(s) || s.skipped !== undefined && typeof s.skipped !== 'boolean' ||
+      s.reserve !== undefined && !isReserve(s.reserve) || s.reps !== undefined && !isRepTarget(s.reps)) return false;
+  const e = s.estimate;
+  if (e === undefined) return true;
+  if (!isObject(e) || !isEquipment(e) || !isReserve(e.left) || !isObject(e.source)) return false;
+  const { grams, reps, origin, time } = e.source;
+  return Number.isInteger(grams) && grams > 0 && grams <= maxSetGrams && isRepTarget(reps) &&
+    (origin === 'history' ? Number.isFinite(time) : origin === 'first' || origin === 'manual');
+}
 
 function isPreferences(pref: PlanPreferences) {
   return isObject(pref) && isPlanId(pref.activeId) && isObject(pref.startDates) &&
@@ -79,8 +95,7 @@ function isPreferences(pref: PlanPreferences) {
     (pref.weightProfiles === undefined || isObject(pref.weightProfiles) &&
       Object.entries(pref.weightProfiles).every(([id, p]) => isRecordId(id) && isObject(p) &&
         Number.isInteger(p.maxGrams) && p.maxGrams > 0 && p.maxGrams <= maxSetGrams && isDay(p.testedOn) &&
-        Number.isInteger(p.reserve) && p.reserve >= 0 && p.reserve <= 3 && Number.isFinite(p.step) && p.step > 0 &&
-        isUnits(p.stepSystem) && Number.isInteger(p.reps) && p.reps >= 5 && p.reps <= 20 && typeof p.rangeKey === 'string'));
+        isReserve(p.reserve) && isEquipment(p) && isRepTarget(p.reps) && typeof p.rangeKey === 'string'));
 }
 
 function isDraftSet(s: SetDraft) {
@@ -99,6 +114,7 @@ function isExerciseDraft(e: ExerciseDraft) {
   return isObject(e) && isRecordId(e.id) && isRecordId(e.workoutId) && typeof e.name === 'string' && typeof e.done === 'boolean' &&
     (e.plannedSets === undefined || Number.isInteger(e.plannedSets) && e.plannedSets >= 1 && e.plannedSets <= maxSets) &&
     [e.added, e.extraOpen].every(v => v === undefined || typeof v === 'boolean') &&
+    (e.suggestion === undefined || isSuggestion(e.suggestion)) &&
     Array.isArray(e.sets) && e.sets.length <= maxSets && e.sets.every(isDraftSet) && (!e.sets.length || !!parseSets(e.sets)) &&
     unique(e.sets.map(s => s.id)) && Array.isArray(e.inputs) && e.inputs.every(isDraftSet) &&
     (e.override == null || isExerciseTarget(e.override)) &&

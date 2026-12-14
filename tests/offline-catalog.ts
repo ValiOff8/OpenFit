@@ -69,12 +69,12 @@ test('numeric choices work inside the weight dialog and in the mobile chart', as
   const menu = page.getByRole('dialog', { name: 'Reserve' });
   await details.getByLabel('One-rep max').fill('80');
   await reserve.press('Enter');
-  await expect(menu.getByRole('option', { name: '2 reps' })).toBeFocused();
+  await expect(menu.getByRole('option', { name: '0 reps' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(reserve).toBeFocused();
   await reserve.tap();
-  await menu.getByRole('option', { name: '0 reps' }).tap();
-  await expect(reserve).toHaveValue('0');
+  await menu.getByRole('option', { name: '2 reps' }).tap();
+  await expect(reserve).toHaveValue('2');
   await expect(details.locator('output')).toBeVisible();
   await details.getByRole('button', { name: 'Cancel' }).tap();
   await set.getByLabel('Weight in kg').fill('40');

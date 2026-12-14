@@ -203,10 +203,10 @@ test('choose any plan day today, finish short, add an extra and keep a new exerc
   await page.getByRole('dialog').getByLabel('One-rep max').fill('80');
   await page.getByLabel('Rep target').fill('10');
   await button(page, 'Save estimate').click();
-  await expect(page.locator('.working-weight')).toContainText('60 kg for 10 reps');
+  await expect(page.locator('.working-weight')).toContainText('65 kg for 10 reps');
   await page.screenshot({ path: info.outputPath('estimate.png') });
-  await button(page, 'Use 60 kg · Estimate').click();
-  await expect(page.getByRole('textbox', { name: 'Weight in kg' })).toHaveValue('60');
+  await button(page, 'Use 65 kg · Estimate').click();
+  await expect(page.getByRole('textbox', { name: 'Weight in kg' })).toHaveValue('65');
   await expect(page.getByLabel('Reps', { exact: true })).toBeEmpty();
   for (const r of [10, 10, 9, 8]) await set(page, 60, r);
   await button(page, 'Add extra set').click();

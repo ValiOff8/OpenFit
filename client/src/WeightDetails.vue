@@ -5,7 +5,7 @@ import SelectMenu from './SelectMenu.vue';
 import { dateTime, displayLocale } from './format';
 import { maxSetGrams } from './training';
 import { formatWeight, fromDisplayWeight, parseWeightGrams, unitSystem, weightInput, weightUnit } from './units';
-import { estimateWeight, type SaveWeightProfile, type StartingWeights, type WeightProfile } from './weightSuggestion';
+import { barOptions, defaultReserve, estimateWeight, reserveOptions, type SaveWeightProfile, type StartingWeights, type WeightProfile } from './weightSuggestion';
 
 const props = defineProps<{ weights: StartingWeights; saveProfile: SaveWeightProfile; startEditing?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -13,15 +13,14 @@ const sheet = useTemplateRef<HTMLDialogElement>('sheet');
 const editing = ref(false);
 const saving = ref(false);
 const error = ref('');
-const draft = ref({ maximum: '', testedOn: '', reps: '', reserve: 2, step: '' });
-const reserves = [0, 1, 2, 3].map(value => ({ value, label: value === 1 ? '1 rep' : value + ' reps' }));
+const draft = ref({ maximum: '', testedOn: '', reps: '', reserve: defaultReserve, step: '', bar: 0 });
 const dateLabel = (day: string) => new Date(day + 'T12:00').toLocaleDateString(displayLocale, { dateStyle: 'medium' });
 const modelLabel = { bench: 'Bench press (Fig. 3)', leg: 'Leg press (Fig. 4)', general: 'General average across exercises (Fig. 2)' };
 const problem = computed(() => {
   const { profile, latestDate, reps, target } = props.weights;
   if (profile && profile.testedOn > latestDate) return 'Your saved maximum is dated after this workout.';
   if (reps < 5 || reps > 20) return 'Estimates cover targets of 5–20 reps.';
-  if (target.model === 'leg' && reps + (profile?.reserve ?? 2) < 9)
+  if (target.model === 'leg' && reps + props.weights.reserve < 9)
     return 'Leg press estimates need at least 9 reps including reserve.';
   return 'No close weight is available. Check the weight step or enter a weight yourself.';
 });
@@ -33,10 +32,17 @@ const savedStep = computed(() => {
 function edit() {
   const { profile, latestDate, reps } = props.weights;
   draft.value = { maximum: profile ? weightInput(profile.maxGrams) : '', testedOn: profile?.testedOn ?? latestDate,
-    reps: String(reps), reserve: profile?.reserve ?? 2, step: savedStep.value };
+    reps: String(reps), reserve: props.weights.reserve, step: savedStep.value,
+    bar: profile?.bar ?? barOptions(profile?.stepSystem ?? unitSystem.value)[0].value };
   error.value = '';
   editing.value = true;
 }
+const equipmentSystem = computed(() => draft.value.step === savedStep.value && props.weights.profile
+  ? props.weights.profile.stepSystem : unitSystem.value);
+watch(equipmentSystem, system => {
+  const saved = props.weights.profile;
+  draft.value.bar = saved?.stepSystem === system && saved.bar ? saved.bar : barOptions(system)[0].value;
+});
 const preview = computed(() => {
   const { target, latestDate, profile } = props.weights;
   const d = draft.value;
@@ -52,7 +58,8 @@ const preview = computed(() => {
   if (!(stepGrams > 0 && stepGrams < maxGrams)) return 'Enter a positive weight step smaller than your maximum.';
   const unchanged = d.step === savedStep.value ? profile : undefined;
   const next: WeightProfile = { maxGrams, testedOn: d.testedOn, reps: n, reserve: d.reserve, rangeKey: range?.join('-') ?? '',
-    step: unchanged?.step ?? Number(d.step.replace(',', '.')), stepSystem: unchanged?.stepSystem ?? unitSystem.value };
+    step: unchanged?.step ?? Number(d.step.replace(',', '.')), stepSystem: equipmentSystem.value,
+    bar: props.weights.barbell ? d.bar : undefined };
   const estimate = estimateWeight(target.model, n, next);
   return estimate ? { profile: next, estimate } : 'No close weight is available with this step.';
 });
@@ -96,10 +103,12 @@ onDeactivated(close);
         <label class="max-date">Date of max<input v-model="draft.testedOn" type="date" :max="weights.latestDate"></label>
         <label>Rep target<input v-model="draft.reps" inputmode="numeric" maxlength="4"
           :readonly="!!weights.target.range && weights.target.range[0] === weights.target.range[1]"></label>
-        <label>Reserve<SelectMenu v-model="draft.reserve" label="Reserve" :options="reserves"
+        <label>Reserve<SelectMenu v-model="draft.reserve" label="Reserve" :options="reserveOptions"
           @update:model-value="error = ''" /></label>
+        <label v-if="weights.barbell" class="max-date">Bar weight<SelectMenu v-model="draft.bar" label="Bar weight"
+          :options="barOptions(equipmentSystem)" /></label>
       </div>
-      <p>Reserve means how many more clean reps you could do. These settings stay on this device.</p>
+      <p>Reserve means how many more clean reps you could do. It starts at 0 for each new set.</p>
       <output v-if="typeof preview !== 'string'" class="estimate-result">Estimate · {{ formatWeight(preview.estimate.rounded) }}</output>
       <p v-if="error" role="alert" class="notice error">{{ error }}</p>
       <button type="button" :disabled="saving" @click="save">Save estimate</button>

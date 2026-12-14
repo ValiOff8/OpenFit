@@ -2,6 +2,7 @@ import { toDateInput } from './format';
 import { countSets, describeSets, editSet, maxDayExercises, parseSets, type Exercise, type RecordedExercise, type SetDraft, type TrainingDay, type TrainingEntry, type TrainingRecord } from './training';
 import type { DayExercise } from './trainingPlans';
 import type { ViewRow } from './vault';
+import type { WorkoutSuggestion } from './weightSuggestion';
 
 type WorkoutSource = { dayId: string } | NonNullable<TrainingDay['template']>;
 export interface WorkoutAddition { custom?: Exercise }
@@ -16,6 +17,7 @@ export interface ExerciseDraft extends DayExercise {
   // and can be staged in front of an unfinished new set.
   inputs: SetDraft[];
   extraOpen?: boolean;
+  suggestion?: WorkoutSuggestion;
 }
 
 export interface WorkoutDraft {
