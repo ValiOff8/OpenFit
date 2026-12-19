@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { trainingSeries } from '../client/src/progress';
-import type { TrainingEntry } from '../client/src/training';
+import { trainingSeries } from '../client/src/features/progress/progress';
+import type { TrainingEntry } from '../client/src/features/training/training';
 import { addExercise, addTraining, history, progress, saveTraining, setFields, trainingChart } from './training-ui';
 import { deleteWeight, goToWeight, row, save } from './weight-ui';
 

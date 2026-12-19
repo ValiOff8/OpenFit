@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import exerciseCatalog from './docs/exercise-catalog.json';
 import trainingCatalog from './docs/training-plans.de.json';
-import type { PlanBlock, PlanCatalog, PlanItem } from './client/src/trainingPlans';
+import type { PlanBlock, PlanCatalog, PlanItem } from './client/src/features/plans/trainingPlans';
 
 // Keep catalog references stable inside encrypted workouts and training days.
 // UUIDv5 uses the URL namespace and the permanent catalog key, never the display name or rank.

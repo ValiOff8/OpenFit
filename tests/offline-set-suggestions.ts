@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { barLoad, estimateMax, estimateWeight, startingWeights, targetReps, weightTarget, type WeightProfile } from '../client/src/weightSuggestion';
-import { workoutEntry } from '../client/src/workout';
+import { barLoad, estimateMax, estimateWeight, startingWeights, targetReps, weightTarget, type WeightProfile } from '../client/src/features/workouts/weightSuggestion';
+import { workoutEntry } from '../client/src/features/workouts/workout';
 import { startDay, home, choosePlan, chooseExercise, finishDay, goToDays, settled } from './day-ui';
 import { backdate } from './entry-date-ui';
 import { addTraining, goToTraining, setFields } from './training-ui';

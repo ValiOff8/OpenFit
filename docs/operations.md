@@ -6,19 +6,19 @@ Use Node.js 24 and .NET 10 with the MAUI Android workload, Android SDK 36 and JD
 
 ```powershell
 npm ci
-npm run build:android:offline
+npm run build
 dotnet build android/OpenFit.Android.csproj -p:OpenFitEdition=Offline
 adb install -r android/bin/Offline/Debug/net10.0-android/org.openfit.offline-Signed.apk
 ```
 
-The Android project packages the frontend from `client/offline/dist`. Both `npm run build` and `npm run build:android` build these same files. The app stores encrypted entries on the device. Use **Settings → General → Export JSON** to make a readable backup before clearing app data or uninstalling.
+The Android project packages the offline frontend from `client/offline/dist`. Run `npm run build` after changing the frontend. The app stores encrypted entries on the device. Use **Settings → General → Export JSON** to make a readable backup before clearing app data or uninstalling.
 
 ## Test locally
 
 Run the browser checks against the packaged frontend using a local Vite preview.
 
 ```powershell
-npm run build:android:offline
+npm run build
 npx playwright install chromium
 npm test
 ```
@@ -51,7 +51,7 @@ Run these commands from the repository root with the Android tools in [Run local
 
 ```powershell
 npm ci
-npm run build:android:offline
+npm run build
 dotnet publish android/OpenFit.Android.csproj -c Release -f net10.0-android `
   '-p:OpenFitEdition=Offline' '-p:AndroidKeyStore=true' `
   "-p:AndroidSigningKeyStore=$env:OPENFIT_PLAY_KEYSTORE" `

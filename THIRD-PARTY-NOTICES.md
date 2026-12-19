@@ -259,7 +259,7 @@ The following table includes all remaining lockfile entries, including optional 
 
 - The exercise catalog records Fitbod as its research source, with individual exercise URLs and a retrieval date in [docs/exercise-catalog.json](docs/exercise-catalog.json).
 - The training-plan catalog records its provenance and source URLs in [docs/training-plans.de.json](docs/training-plans.de.json), including CrossFit benchmarks and the NHS Pilates course. Its provenance notes distinguish original OpenFit example plans from sessions following a cited source.
-- Scientific references for set suggestions are linked from [SetSuggestion.vue](client/src/SetSuggestion.vue).
+- Scientific references for set suggestions are linked from [SetSuggestion.vue](client/src/features/workouts/SetSuggestion.vue).
 
 These references acknowledge external sources. OpenFit's MIT license does not grant rights to the referenced publishers' material or trademarks.
 

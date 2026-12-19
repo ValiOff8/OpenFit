@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openTraining, sealTraining } from '../client/src/crypto';
-import { blankSet, countSets, editSet, isTrainingRecord, maxDayExercises, type TrainingEntry } from '../client/src/training';
-import { beginWorkout, resumeWorkout, updateWorkoutExercises } from '../client/src/workout';
+import { openTraining, sealTraining } from '../client/src/storage/encryption';
+import { blankSet, countSets, editSet, isTrainingRecord, maxDayExercises, type TrainingEntry } from '../client/src/features/training/training';
+import { beginWorkout, resumeWorkout, updateWorkoutExercises } from '../client/src/features/workouts/workout';
 import { chooseExercise, settled, openAddExercise, overview, workoutList, choosePlan, expandWeekday, finishDay, goToDays, trainingDate, home, startDay } from './day-ui';
 
 test.use({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Berlin' });

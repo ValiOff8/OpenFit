@@ -3,9 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run build:android:offline",
-    "build:android": "npm run build:android:offline",
-    "build:android:offline": "vue-tsc --noEmit && vite build --mode android-offline",
+    "build": "vue-tsc --noEmit && vite build --mode android-offline",
     "test": "playwright test"
   },
   "dependencies": {

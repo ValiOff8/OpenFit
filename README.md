@@ -54,7 +54,7 @@ Build the offline debug APK and install it on a connected Android device or emul
 
 ```sh
 npm ci
-npm run build:android:offline
+npm run build
 dotnet build android/OpenFit.Android.csproj -p:OpenFitEdition=Offline
 adb install -r android/bin/Offline/Debug/net10.0-android/org.openfit.offline-Signed.apk
 ```

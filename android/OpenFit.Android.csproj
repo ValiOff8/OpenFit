@@ -28,7 +28,7 @@
   </ItemGroup>
   <Target Name="ValidateOpenFitBuild" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(OpenFitEdition)' != 'Offline'" Text="OpenFit only supports OpenFitEdition=Offline." />
-    <Error Condition="!Exists('$(OpenFitFrontendAssets)/index.html')" Text="Run npm run build:android:offline in the repository root before building for Android." />
+    <Error Condition="!Exists('$(OpenFitFrontendAssets)/index.html')" Text="Run npm run build in the repository root before building for Android." />
     <Error Condition="'$(Configuration)' == 'Release' and ('$(AndroidKeyStore)' != 'true' or !Exists('$(AndroidSigningKeyStore)') or '$(AndroidSigningKeyAlias)' == '' or '$(AndroidSigningKeyPass)' == '' or '$(AndroidSigningStorePass)' == '')" Text="Set AndroidKeyStore and all AndroidSigning properties to sign a Release Android package." />
   </Target>
 </Project>

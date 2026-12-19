@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { _android, expect, test, type Page } from '@playwright/test';
-import type { makeExport } from '../client/src/dataBackup';
+import type { makeExport } from '../client/src/storage/backup';
 import { button, choosePlan, finishDay, settled, startDay } from './day-ui';
 import { addExercise, setFields } from './training-ui';
 import { save } from './weight-ui';
