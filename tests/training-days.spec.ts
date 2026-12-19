@@ -379,7 +379,8 @@ test('a remote template edit preserves sets already being typed', async ({ brows
     await expect(peer.getByLabel('Select training day').locator('option')).toHaveCount(2);
     await expect(peer.getByLabel('Select training day').locator('option:checked')).toHaveText('Legday');
     await home(peer);
-    await expect(peer.getByRole('region', { name: 'Lunge' }).getByText('20 kg × 8')).toBeVisible();
+    const logged = peer.getByRole('region', { name: 'Lunge' }).getByRole('list', { name: 'Logged sets' });
+    await expect(logged.getByText('20 kg × 8', { exact: true })).toBeVisible();
     await settled(peer);
     await newWorkout(peer);
     await expect(peer.locator('.day-exercise h2')).toHaveText('Squat');
