@@ -17,7 +17,7 @@ internal static class AppBridge
     internal static async Task<string?> Request(string? payload)
     {
         if (payload is null) return null;
-        var response = payload.StartsWith(ChartExport.Prefix, StringComparison.Ordinal)
+        BridgeResponse? response = payload.StartsWith(ChartExport.Prefix, StringComparison.Ordinal)
             ? await ChartExport.Save(payload)
             : await RequestJson(payload);
         return response is null ? null : JsonSerializer.Serialize(response, BridgeJson.Default.BridgeResponse);
@@ -45,14 +45,14 @@ internal static class AppBridge
         const string key = "dark-mode";
         try
         {
-            var preferences = Android.App.Application.Context.GetSharedPreferences("openfit-appearance", Android.Content.FileCreationMode.Private)!;
+            Android.Content.ISharedPreferences preferences = Android.App.Application.Context.GetSharedPreferences("openfit-appearance", Android.Content.FileCreationMode.Private)!;
             switch (message)
             {
                 case { Method: "GET", Body: "" }:
                     if (!preferences.Contains(key)) return new(message.Id, 200, "null");
                     return new(message.Id, 200, preferences.GetBoolean(key, false) ? "true" : "false");
                 case { Method: "POST", Body: "true" or "false" }:
-                    using (var editor = preferences.Edit()!)
+                    using (Android.Content.ISharedPreferencesEditor editor = preferences.Edit()!)
                     {
                         editor.PutBoolean(key, message.Body == "true");
                         // Acknowledge the toggle only after the value is on disk, even if the app stops immediately.

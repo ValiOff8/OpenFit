@@ -24,15 +24,15 @@ internal static class ChartExport
 
         try
         {
-            var destination = await MainThread.InvokeOnMainThreadAsync(() =>
+            Android.Net.Uri? destination = await MainThread.InvokeOnMainThreadAsync(() =>
             {
-                var activity = Platform.CurrentActivity as MainActivity ?? throw new InvalidOperationException();
+                MainActivity activity = Platform.CurrentActivity as MainActivity ?? throw new InvalidOperationException();
                 return activity.ChooseDocument("image/png", image.FileName);
             }).ConfigureAwait(false);
             if (destination is null) return new(image.Id, 204, "");
             if (destination.Scheme != ContentResolver.SchemeContent) return new(image.Id, 400, "");
-            var resolver = Android.App.Application.Context.ContentResolver!;
-            using var stream = resolver.OpenOutputStream(destination, "wt") ?? throw new IOException();
+            ContentResolver resolver = Android.App.Application.Context.ContentResolver!;
+            using Stream stream = resolver.OpenOutputStream(destination, "wt") ?? throw new IOException();
             await stream.WriteAsync(image.Png);
             return new(image.Id, 200, "");
         }

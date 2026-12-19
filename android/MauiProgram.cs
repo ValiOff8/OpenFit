@@ -22,11 +22,11 @@ public sealed class OpenFitApp : Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var web = new HybridWebView();
-        var page = new ContentPage { Content = web, SafeAreaEdges = SafeAreaEdges.All };
+        HybridWebView web = new();
+        ContentPage page = new() { Content = web, SafeAreaEdges = SafeAreaEdges.All };
         web.RawMessageReceived += async (_, args) =>
         {
-            var message = args.Message;
+            string? message = args.Message;
             if (message is "openfit:back:enabled" or "openfit:back:disabled" or "openfit:leave")
             {
                 web.Dispatcher.Dispatch(() =>
@@ -41,12 +41,12 @@ public sealed class OpenFitApp : Application
             const string appearancePrefix = "openfit:appearance:";
             if (message?.StartsWith(appearancePrefix, StringComparison.Ordinal) == true)
             {
-                var appearance = message[appearancePrefix.Length..].Split(':', 2);
-                if (appearance is ["light" or "dark", var hex] &&
+                string[] appearance = message[appearancePrefix.Length..].Split(':', 2);
+                if (appearance is ["light" or "dark", string hex] &&
                     hex.Length == 7 && hex[0] == '#' && hex[1..].All(Uri.IsHexDigit))
                 {
-                    var background = Color.FromArgb(hex);
-                    var dark = appearance[0] == "dark";
+                    Color background = Color.FromArgb(hex);
+                    bool dark = appearance[0] == "dark";
                     page.Dispatcher.Dispatch(() =>
                     {
                         page.BackgroundColor = background;
@@ -57,9 +57,9 @@ public sealed class OpenFitApp : Application
                 return;
             }
 
-            var response = await AppBridge.Request(message);
+            string? response = await AppBridge.Request(message);
             if (response is not null) web.Dispatcher.Dispatch(() => web.SendRawMessage(response));
         };
-        return new Window(page) { Title = "OpenFit" };
+        return new(page) { Title = "OpenFit" };
     }
 }

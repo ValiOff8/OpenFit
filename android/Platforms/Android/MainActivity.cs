@@ -25,7 +25,7 @@ public sealed class MainActivity : MauiAppCompatActivity
     {
         if (webBack is null)
         {
-            webBack = new WebBackCallback(web);
+            webBack = new(web);
             OnBackPressedDispatcher.AddCallback(this, webBack);
         }
         // Once ready, the WebView handles navigation and asks before leaving the app.
@@ -35,7 +35,7 @@ public sealed class MainActivity : MauiAppCompatActivity
     public override void OnWindowFocusChanged(bool hasFocus)
     {
         base.OnWindowFocusChanged(hasFocus);
-        if (hasFocus && Window?.DecorView is { } decor)
+        if (hasFocus && Window?.DecorView is Android.Views.View decor)
         {
             // MAUI calculates safe-area padding from the page bounds, which can still
             // reflect the background window during the first inset dispatch on return.
@@ -49,7 +49,7 @@ public sealed class MainActivity : MauiAppCompatActivity
         documentChoice = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            using var intent = new Intent(fileName is null ? Intent.ActionOpenDocument : Intent.ActionCreateDocument);
+            using Intent intent = new(fileName is null ? Intent.ActionOpenDocument : Intent.ActionCreateDocument);
             intent.AddCategory(Intent.CategoryOpenable);
             intent.SetType(mimeType);
             if (fileName is not null) intent.PutExtra(Intent.ExtraTitle, fileName);
@@ -75,7 +75,7 @@ public sealed class MainActivity : MauiAppCompatActivity
 
     internal void ApplySystemBars(AndroidColor background, bool dark)
     {
-        if (Window is not { } window) return;
+        if (Window is not Android.Views.Window window) return;
 
         window.SetBackgroundDrawable(new ColorDrawable(background));
         if (OperatingSystem.IsAndroidVersionAtLeast(35))
@@ -89,7 +89,7 @@ public sealed class MainActivity : MauiAppCompatActivity
             window.SetNavigationBarColor(background);
         }
 
-        if (WindowCompat.GetInsetsController(window, window.DecorView) is { } controller)
+        if (WindowCompat.GetInsetsController(window, window.DecorView) is WindowInsetsControllerCompat controller)
         {
             controller.AppearanceLightStatusBars = !dark;
             controller.AppearanceLightNavigationBars = !dark;
