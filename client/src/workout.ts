@@ -147,7 +147,7 @@ export interface RecordedWorkout {
 export function recordedWorkouts(rows: ViewRow<TrainingRecord>[], day?: string): RecordedWorkout[] {
   const groups = new Map<string, RecordedExercise[]>();
   for (const { id, local, stamp } of rows) {
-    if (local?.kind !== 'session' || day && toDateInput(local.measuredAt).slice(0, 10) !== day) continue;
+    if (local.kind !== 'session' || day && toDateInput(local.measuredAt).slice(0, 10) !== day) continue;
     const key = (local.workout?.id ?? 'legacy') + '/' + local.measuredAt;
     const group = groups.get(key) ?? [];
     group.push({ id, entry: local, stamp });

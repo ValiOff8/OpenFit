@@ -18,7 +18,7 @@ internal static class DataFile
         {
             if (request.Path is "/data-file/open" or "/data-file/create")
             {
-                if (request.Token != "" || request.Body != "") return new(request.Id, 400, "");
+                if (request.FileHandle is not null || request.Body != "") return new(request.Id, 400, "");
                 var create = request.Path == "/data-file/create";
                 var uri = await MainThread.InvokeOnMainThreadAsync(() =>
                 {
@@ -35,7 +35,7 @@ internal static class DataFile
                 writing = create;
                 return new(request.Id, 200, handle);
             }
-            if (stream is null || request.Token != handle) return new(request.Id, 409, "");
+            if (stream is null || request.FileHandle != handle) return new(request.Id, 409, "");
             switch (request.Path)
             {
                 case "/data-file/read" when !writing && request.Body == "":

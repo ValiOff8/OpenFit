@@ -13,12 +13,12 @@ export function welcome(): TutorialProgress {
   return { step: 0, planned: false, group: 0, exercise: 0, sets: 0 };
 }
 
-const key = (accountId: string) => 'tutorial:' + accountId;
+const key = (vaultId: string) => 'tutorial:' + vaultId;
 
-export async function initialTutorial(accountId: string, firstLaunch: boolean): Promise<TutorialProgress | undefined> {
+export async function initialTutorial(vaultId: string, firstLaunch: boolean): Promise<TutorialProgress | undefined> {
   if (firstLaunch) return welcome();
   try {
-    const saved = await readPreference(key(accountId));
+    const saved = await readPreference(key(vaultId));
     if (typeof saved !== 'string' || saved === 'closed') return;
     const progress: TutorialProgress = JSON.parse(saved);
     const { step, planned, group, exercise, sets } = progress;
@@ -30,7 +30,7 @@ export async function initialTutorial(accountId: string, firstLaunch: boolean): 
   }
 }
 
-export function rememberTutorial(accountId: string, progress?: TutorialProgress) {
+export function rememberTutorial(vaultId: string, progress?: TutorialProgress) {
   const active = progress && progress.step > 0 && progress.step <= 7;
-  return writePreference(key(accountId), active ? JSON.stringify(progress) : 'closed');
+  return writePreference(key(vaultId), active ? JSON.stringify(progress) : 'closed');
 }

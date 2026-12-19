@@ -38,14 +38,13 @@ const visible = computed(() => {
 });
 const count = computed(() => visible.value.filter(({ slot }) => slot && !slot.day.rest).length);
 const restCount = computed(() => visible.value.filter(({ slot }) => slot?.day.rest).length);
-const blocked = computed(() => props.busy || !!props.scheduleRow?.conflict);
 const list = useTemplateRef<HTMLElement>('list');
 const moveDialog = useTemplateRef<HTMLDialogElement>('moveDialog');
 const moveFrom = ref(0);
 const notice = ref('');
 const editing = ref<{ day: TrainingDay; index: number; weekday: string; dayStamp: string | null; stamp: string | null }>();
 const dayStamp = (slot: TrainingDayChoice) => slot.personal?.row.stamp ?? null;
-const unavailable = (slot: TrainingDayChoice) => !!props.scheduleRow?.local && !slot.personal?.row.local;
+const unavailable = (slot: TrainingDayChoice) => !!props.scheduleRow && !slot.personal;
 function edit(position: number) {
   const { slot, index, label } = visible.value[position];
   if (!slot || index === undefined || unavailable(slot)) return;
@@ -63,7 +62,7 @@ function closeEditor() {
 const picker = useTemplateRef<InstanceType<typeof TrainingPlanPicker>>('picker');
 defineExpose({ backAction: computed(() => editing.value ? closeEditor : undefined), browsePlans: () => picker.value?.browsePlans() });
 async function move(from: number, to: number) {
-  if (blocked.value || from === to || !visible.value[from]?.slot || !visible.value[to]?.slot) return;
+  if (props.busy || from === to || !visible.value[from]?.slot || !visible.value[to]?.slot) return;
   const positions = visible.value.filter(row => row.index !== undefined).map(row => row.index!);
   const moved = [...positions];
   const origin = positions.indexOf(visible.value[from].index!);
@@ -95,10 +94,10 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
 </script>
 <template>
   <PlanDayEditor v-if="editing" :key="editing.index" :weekday="editing.weekday" :initial="editing.day" :exercises="catalog"
-    :busy="blocked" :save="save" :save-exercise="saveExercise" @close="closeEditor" />
+    :busy="busy" :save="save" :save-exercise="saveExercise" @close="closeEditor" />
   <section v-else class="weekly-planner" aria-label="Weekly plan">
-    <TrainingPlanPicker ref="picker" starting :preferences="preferences" :days="days" :training="training" :busy="blocked" :save="chooseTemplate" />
-    <div v-if="canUndo" class="template-feedback"><span>Template applied.</span><button type="button" class="quiet" :disabled="blocked" @click="emit('undo')">Undo</button></div>
+    <TrainingPlanPicker ref="picker" starting :preferences="preferences" :days="days" :training="training" :busy="busy" :save="chooseTemplate" />
+    <div v-if="canUndo" class="template-feedback"><span>Template applied.</span><button type="button" class="quiet" :disabled="busy" @click="emit('undo')">Undo</button></div>
     <div class="week-heading"><h2>Your week</h2><small>{{ count }} training {{ count === 1 ? 'day' : 'days' }} · {{ restCount }} rest {{ restCount === 1 ? 'day' : 'days' }}</small></div>
     <FeatureTip v-if="count" feature="week">Hold and drag a day to move it, or open the day and choose Move day.</FeatureTip>
     <div ref="list" class="weekday-list">
@@ -107,7 +106,7 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
         'insert-before': from >= 0 && boundary === i, 'insert-after': from >= 0 && boundary === 7 && i === 6,
       }">
         <button type="button" class="weekday-toggle" data-reorder-item :aria-expanded="expanded === i" :aria-controls="'weekday-panel-' + i"
-          :disabled="!slot" @touchstart.passive="slot && !blocked && touchStart($event, i)" @pointerdown="slot && !blocked && pointerStart($event, i)"
+          :disabled="!slot" @touchstart.passive="slot && !busy && touchStart($event, i)" @pointerdown="slot && !busy && pointerStart($event, i)"
           @contextmenu.prevent @click="!suppressClick() && (expanded = expanded === i ? -1 : i)">
           <DayIcon :icon="slot ? dayIcon(slot.day) : 'rest'" />
           <span class="weekday-title"><small>{{ label }}</small><strong>{{ slot ? slot.day.rest ? 'Rest day' : slot.day.name : 'Before plan start' }}</strong></span>
@@ -126,9 +125,9 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
                 </template><span v-if="!exercise.targets.length">—</span></td>
               </tr></tbody>
             </table>
-            <div class="week-detail-actions"><button class="quiet" type="button" :disabled="blocked" :aria-label="'Move ' + label" @click="openMove(i)">Move day</button>
-              <button type="button" class="secondary" :disabled="blocked || unavailable(slot) || !!slot.personal?.row.conflict" :aria-label="'Edit day for ' + label" @click="edit(i)">Edit day →</button></div>
-            <DayHistory v-if="!slot.day.rest && slot.exercises.length && training.some(row => row.local?.kind === 'session')" :exercises="slot.exercises" :rows="training" />
+            <div class="week-detail-actions"><button class="quiet" type="button" :disabled="busy" :aria-label="'Move ' + label" @click="openMove(i)">Move day</button>
+              <button type="button" class="secondary" :disabled="busy || unavailable(slot)" :aria-label="'Edit day for ' + label" @click="edit(i)">Edit day →</button></div>
+            <DayHistory v-if="!slot.day.rest && slot.exercises.length && training.some(row => row.local.kind === 'session')" :exercises="slot.exercises" :rows="training" />
           </template>
         </div>
       </article>

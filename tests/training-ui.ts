@@ -51,8 +51,8 @@ export async function addTraining(page: Page, date: string, sets: [string, strin
   await saveTraining(page);
 }
 
-export async function saveTraining(page: Page, label = 'Save workout') {
-  await page.getByRole('button', { name: label, exact: true }).click();
+export async function saveTraining(page: Page) {
+  await page.getByRole('button', { name: 'Save workout', exact: true }).click();
   await expect.poll(() => setFields(page, 1).getByLabel('Weight in kg')
     .evaluateAll(inputs => inputs.every(input => !(input as HTMLInputElement).value))).toBe(true);
 }

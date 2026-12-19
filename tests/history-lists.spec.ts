@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator } from '@playwright/test';
 import { createDay, dayHistory, goToDays, showHistory } from './day-ui';
 import { progress, addExercise, addTraining, goToTraining, history } from './training-ui';
-import { register, save } from './weight-ui';
+import { save } from './weight-ui';
 
 const date = (day: number) => `2026-03-${String(day).padStart(2, '0')}T12:15`;
 
@@ -35,7 +34,7 @@ async function checkHistory(region: Locator, label: string, oldestWeight: string
 }
 
 test('weight history reveals older measurements inside a scrollable list', async ({ page }) => {
-  await register(page, 'fit-' + randomUUID().slice(0, 12));
+  await page.goto('/');
   const region = page.getByRole('region', { name: 'History', exact: true });
 
   for (let day = 2; day <= 9; day++) await save(page, String(69 + day), date(day));
@@ -47,7 +46,7 @@ test('weight history reveals older measurements inside a scrollable list', async
 
 test('training and training day histories reveal older workouts on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await register(page, 'fit-' + randomUUID().slice(0, 12));
+  await page.goto('/');
   await goToTraining(page);
   await addExercise(page, 'Squat');
   for (let day = 1; day <= 9; day++) await addTraining(page, date(day), [[String(59 + day), '8']]);

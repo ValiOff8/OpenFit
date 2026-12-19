@@ -1,11 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { startDay, home, finishDay, choosePlan, chooseExercise, workoutList, workoutNames, expandWeekday, goToDays, goToSavedDays, trainingDate } from './day-ui';
-import { pull, register, signIn } from './weight-ui';
 
-test('a scheduled day can be customized offline and reused after sync', async ({ browser, page }) => {
-  const account = 'fit-' + randomUUID().slice(0, 12);
-  await register(page, account);
+test('a scheduled day can be customised and reused after a restart', async ({ page }) => {
+  await page.goto('/');
   await goToDays(page);
   const template = page.getByLabel('Starting template', { exact: true });
   await template.click();
@@ -19,9 +16,6 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await expect(workoutList(page).getByText('3 × 8–12 reps', { exact: true }).first()).toBeVisible();
   await finishDay(page);
   await goToDays(page);
-  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await page.context().setOffline(true);
   const thursday = await expandWeekday(page, 3);
   await thursday.getByRole('button', { name: 'Edit day for Thursday' }).click();
   await page.getByLabel('Training day name').fill('My Thursday');
@@ -41,7 +35,6 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await expect(thursday.locator('tbody td:first-child')).toHaveText(expected);
   await expect(thursday.locator('tbody tr').nth(1)).toContainText('4 × 6–10');
   await page.reload();
-  await signIn(page, account);
   await goToDays(page);
   await trainingDate(page, '2026-03-26');
   await startDay(page);
@@ -53,61 +46,10 @@ test('a scheduled day can be customized offline and reused after sync', async ({
   await trainingDate(page, '2026-03-25');
   await home(page);
   await expect(page.locator('.rest-context')).toContainText('My Thursday');
-  await page.context().setOffline(false);
-  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
-
-  const peer = await browser.newContext();
-  try {
-    const other = await peer.newPage();
-    await signIn(other, account);
-    await goToDays(other);
-    await expect(other.getByLabel('Starting template')).toHaveAttribute('value', 'bb-upper-lower');
-    const remote = await expandWeekday(other, 3);
-    await expect(remote.locator('.weekday-title')).toContainText('My Thursday');
-    await expect(remote.locator('tbody td:first-child')).toHaveText(expected);
-    await remote.getByRole('button', { name: 'Move Thursday' }).click();
-    await other.getByRole('dialog', { name: 'Move Thursday to' }).getByRole('button', { name: 'Monday' }).click();
-    await expect(other.getByText('Synced', { exact: true })).toBeVisible();
-    await page.reload();
-    await signIn(page, account);
-    await goToDays(page);
-    await expect(page.locator('.weekday-title strong').first()).toHaveText('My Thursday');
-  } finally { await peer.close(); }
 });
 
-test('a concurrent template replacement keeps both schedules available for conflict resolution', async ({ page, browser }) => {
-  const account = 'fit-' + randomUUID().slice(0, 12);
-  await register(page, account);
-  await goToDays(page);
-  await choosePlan(page, 'bb-body-part');
-  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
-  const peer = await browser.newContext();
-  try {
-    const other = await peer.newPage();
-    await signIn(other, account);
-    await goToDays(other);
-    await expect(other.locator('.weekday-title strong').first()).toHaveText('Back');
-    await peer.setOffline(true);
-    await (await expandWeekday(other, 6)).getByRole('button', { name: 'Move Sunday' }).click();
-    await other.getByRole('dialog', { name: 'Move Sunday to' }).getByRole('button', { name: 'Friday' }).click();
-    await expect(other.locator('.weekday-title strong').last()).toHaveText('Arms');
-    await choosePlan(page, 'bb-upper-lower');
-    await expect(page.getByText('Synced', { exact: true })).toBeVisible();
-    await peer.setOffline(false);
-    const conflict = other.getByRole('region', { name: 'Weekly plan conflict' });
-    await expect(conflict).toContainText('Upper / Lower Split');
-    await expect(conflict).toContainText('Five-Day Body Part Split');
-    await conflict.getByRole('button', { name: 'Keep local version' }).click();
-    await expect(other.getByText('Synced', { exact: true })).toBeVisible();
-    await pull(page);
-    await expect(page.locator('.weekday-title strong')).toHaveText(['Back', 'Chest', 'Legs and Calves', 'Rest day', 'Rest day', 'Shoulders', 'Arms']);
-    await expect((await expandWeekday(page, 5)).locator('tbody tr').first()).toContainText('Shoulder Press');
-  } finally { await peer.close(); }
-});
-
-test('a full training day with targets on all 100 exercises fits encrypted sync', async ({ page }) => {
-  const account = 'fit-' + randomUUID().slice(0, 12);
-  await register(page, account);
+test('a full training day with targets on all 100 exercises survives a restart', async ({ page }) => {
+  await page.goto('/');
   await goToSavedDays(page);
   await page.getByRole('button', { name: 'New training day' }).click();
   await page.getByLabel('Training day name').fill('Full exercise day');
@@ -130,12 +72,9 @@ test('a full training day with targets on all 100 exercises fits encrypted sync'
     await editor.getByLabel('Sets', { exact: true }).fill('30');
     await editor.getByLabel('Reps', { exact: true }).fill('900–1000');
   }
-  const upload = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/training-days/changes'));
   await page.getByRole('button', { name: 'Save training day' }).click();
-  expect((await upload).postDataJSON().cipher.length).toBeGreaterThan(8192);
-  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Training day name')).toHaveCount(0);
   await page.reload();
-  await signIn(page, account);
   await goToSavedDays(page);
   await expect(page.locator('.plan-targets li').filter({ hasText: '30 × 900–1000 reps' })).toHaveCount(100);
 });

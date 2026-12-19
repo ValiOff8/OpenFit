@@ -25,7 +25,6 @@ const names = computed(() => new Map(availableExercises(props.rows).map(item => 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const selectedKey = ref('');
 const selected = computed(() => workouts.value.find(item => item.key === selectedKey.value));
-const conflict = computed(() => selected.value?.exercises.some(item => props.rows.some(row => row.id === item.id && row.conflict)));
 watch(selected, item => { if (!item) dialog.value?.close(); });
 
 function exerciseName(id: string) { return names.value.get(id) ?? 'Unavailable exercise'; }
@@ -83,7 +82,6 @@ function edit(item: RecordedWorkout) {
           </article>
         </div>
         <p v-if="active" class="muted">Finish the current workout before editing another.</p>
-        <p v-else-if="conflict" class="muted">Resolve the conflict under By exercise before editing.</p>
         <button v-else type="button" :disabled="busy" @click="edit(selected)">Add or edit sets</button>
       </template>
     </dialog>

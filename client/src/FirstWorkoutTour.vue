@@ -14,7 +14,6 @@ defineProps<{ running: boolean }>();
 const progress = defineModel<TutorialProgress>({ required: true });
 const emit = defineEmits<{ exit: [destination?: 'home' | 'plans' | 'free'] }>();
 const step = computed(() => progress.value.step);
-const localOnly = __OPENFIT_OFFLINE__;
 const page = useTemplateRef<HTMLElement>('page');
 const editor = useTemplateRef<HTMLFormElement>('editor');
 
@@ -100,7 +99,7 @@ watch(step, value => {
       <TutorialArt :complete="step === 8" />
       <div v-if="step === 0" class="card">
         <h1>Welcome to OpenFit</h1>
-        <p>Try a practice workout.<br>{{ localOnly ? 'No account needed.' : 'Your history won’t change.' }}</p>
+        <p>Try a practice workout.<br>No account needed.</p>
         <button type="button" @click="go(1)">Take a quick tour</button>
         <button type="button" class="quiet" @click="emit('exit')">Skip for now</button>
       </div>

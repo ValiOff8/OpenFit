@@ -3,14 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vue-tsc --noEmit && vite build",
-    "build:android": "vue-tsc --noEmit && vite build --mode android",
+    "build": "npm run build:android:offline",
+    "build:android": "npm run build:android:offline",
     "build:android:offline": "vue-tsc --noEmit && vite build --mode android-offline",
-    "test": "playwright test",
-    "setup:keys": "node server/opaque-worker.mjs --setup"
+    "test": "playwright test"
   },
   "dependencies": {
-    "@serenity-kit/opaque": "1.1.0",
     "vue": "3.5.46"
   },
   "devDependencies": {

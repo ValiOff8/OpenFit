@@ -72,12 +72,12 @@ const strip = computed(() => {
   }));
 });
 
-const personalDays = computed(() => props.days.flatMap(({ local }) => local && !local.weekly ? [local] : [])
+const personalDays = computed(() => props.days.flatMap(({ local }) => !local.weekly ? [local] : [])
   .sort((a, b) => a.name.localeCompare(b.name, displayLocale)));
 const exerciseNames = computed(() => {
   const names = new Map(Array.from(catalogById, ([id, item]) => [id, item.name]));
   for (const { id, local } of props.training) {
-    if (local?.kind === 'exercise') names.set(id, exerciseOptionLabel({ id, name: local.name }));
+    if (local.kind === 'exercise') names.set(id, exerciseOptionLabel({ id, name: local.name }));
   }
   return names;
 });

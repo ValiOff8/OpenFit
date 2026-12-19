@@ -10,7 +10,6 @@ import type { Vault } from './vault';
 
 const props = defineProps<{ vault: Vault; busy: boolean; restore: (data: BackupData) => Promise<string> }>();
 const emit = defineEmits<{ active: [value: boolean] }>();
-const localOnly = __OPENFIT_OFFLINE__;
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput');
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const pending = shallowRef<BackupData>();
@@ -96,8 +95,7 @@ async function importFile() {
       <p>This file contains {{ decimalNumber.format(pending.weights.length) }} body weight {{ pending.weights.length === 1 ? 'measurement' : 'measurements' }},
         {{ decimalNumber.format(setCount) }} recorded training {{ setCount === 1 ? 'set' : 'sets' }} and
         {{ decimalNumber.format(calorieCount) }} calorie {{ calorieCount === 1 ? 'entry' : 'entries' }}<span v-if="pending.activeWorkout">, plus a workout in progress</span>.</p>
-      <p>Your current history, plans, workout and settings will be replaced.
-        <template v-if="!localOnly">Changes to your history and training days will also sync to your account.</template></p>
+      <p>Your current history, plans, workout and settings will be replaced.</p>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
       <button type="button" class="quiet" autofocus :disabled="task === 'import'" @click="dialog?.close()">Cancel</button>
       <button type="button" :disabled="disabled" @click="importFile">{{ task === 'import' ? 'Importing…' : 'Replace and import' }}</button>

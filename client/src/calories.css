@@ -49,7 +49,7 @@
 .calorie-time select { width: 75px; }
 .calorie-window { padding: 12px 0; border-block: 1px solid var(--border); }
 .calorie-window h3 { margin: 0 0 8px; font-size: 15px; }
-.calorie-window dl, .calorie-window dd, .calorie-conflicts dd { margin: 0; }
+.calorie-window dl, .calorie-window dd { margin: 0; }
 .calorie-window dl { display: grid; gap: 5px; font-size: 14px; }
 .calorie-window dt { color: var(--muted); }
 .calorie-window dd, .calorie-history summary { font-weight: 650; }
@@ -61,8 +61,6 @@
 .calorie-history li > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .calorie-history li b { max-width: 100%; overflow-wrap: anywhere; }
 .calorie-history p { padding-bottom: 12px; }
-.calorie-conflicts dd { overflow-wrap: anywhere; }
-.calorie-conflicts dt { font-weight: 650; }
 @media (max-width: 375px) {
   .calorie-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

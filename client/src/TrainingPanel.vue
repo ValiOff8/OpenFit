@@ -17,14 +17,12 @@ import { weightInput, weightUnit } from './units';
 import type { ViewRow } from './vault';
 
 type TrainingRow = ViewRow<TrainingRecord>;
-const localOnly = __OPENFIT_OFFLINE__;
 const props = defineProps<{
   progress: boolean;
   running: boolean;
   rows: TrainingRow[];
   busy: boolean;
   saveRecord: (id: string, value: TrainingRecord | null, stamp?: string) => Promise<boolean>;
-  useServer: (row: TrainingRow) => Promise<boolean>;
 }>();
 const emit = defineEmits<{ start: [ExerciseChoice]; history: []; browse: []; navigate: [restore: () => void] }>();
 const logging = ref(false);
@@ -34,40 +32,31 @@ const browser = useTemplateRef<InstanceType<typeof ExerciseBrowser>>('browser');
 const activeSelect = useTemplateRef<{ focus: () => void }>('activeSelect');
 const exerciseForm = ref<'new' | 'rename'>();
 const exerciseRevision = ref<{ id: string; stamp: string; initial: Exercise }>();
-const editing = ref<TrainingRow>();
+const editing = ref<{ row: TrainingRow; session: TrainingEntry }>();
 const trainingDate = ref<string | null>(null);
 const sets = ref<SetDraft[]>([]);
 const error = ref(false);
 
-const source = (row: TrainingRow) => row.local ?? row.remote ?? row.previous;
-const getExercise = (value: TrainingRecord | null) => value?.kind === 'exercise' ? value : null;
-const getSession = (value: TrainingRecord | null) => value?.kind === 'session' ? value : null;
-const personal = computed(() => props.rows.flatMap(row => {
-  const exercise = getExercise(source(row));
-  return exercise ? [{ row, exercise }] : [];
-}));
+const personal = computed(() => props.rows.flatMap(row =>
+  row.local.kind === 'exercise' ? [{ row, exercise: row.local }] : []));
 const personalChoices = computed<ExerciseChoice[]>(() => personal.value.map(({ row, exercise }) => ({
   id: row.id, name: exercise.name, muscleGroup: exercise.muscleGroup,
 })));
 const exercises = computed(() => [...personalChoices.value, ...catalogExercises]);
 const quickChoices = computed(() => {
-  const used = new Set(props.rows.map(row => getSession(source(row))?.exerciseId));
+  const used = new Set(props.rows.flatMap(({ local }) => local.kind === 'session' ? [local.exerciseId] : []));
   const catalog = catalogExercises.filter(item => used.has(item.id) || item.id === selected.value);
   return [...personalChoices.value, ...catalog].sort(compareExercises);
 });
 const active = computed(() => quickChoices.value.find(item => item.id === selected.value) ?? quickChoices.value[0]);
 const activePersonal = computed(() => personal.value.find(item => item.row.id === active.value?.id));
-const conflictExercises = computed(() => new Set(props.rows
-  .filter(row => row.conflict)
-  .map(row => getSession(source(row))?.exerciseId ?? row.id)));
 const exerciseOptions = computed(() => quickChoices.value.map(item => ({
-  value: item.id, label: exerciseOptionLabel(item) + (conflictExercises.value.has(item.id) ? ' · Conflict' : ''),
+  value: item.id, label: exerciseOptionLabel(item),
 })));
 const history = computed(() => props.rows.flatMap(row => {
-  const session = getSession(source(row));
-  return session && session.exerciseId === active.value?.id ? [{ row, session }] : [];
-}).sort((a, b) => Number(b.row.conflict) - Number(a.row.conflict) ||
-  Date.parse(b.session.measuredAt) - Date.parse(a.session.measuredAt)));
+  const session = row.local;
+  return session.kind === 'session' && session.exerciseId === active.value?.id ? [{ row, session }] : [];
+}).sort((a, b) => Date.parse(b.session.measuredAt) - Date.parse(a.session.measuredAt)));
 const exerciseSeries = computed(() => trainingSeries(history.value.map(({ row }) => row), 'session'));
 
 function resetEntry() {
@@ -144,11 +133,9 @@ async function saveExercise(exercise: Exercise) {
   }
 }
 
-async function editEntry(row: TrainingRow) {
-  const session = getSession(source(row));
-  if (!session) return;
+async function editEntry(row: TrainingRow, session: TrainingEntry) {
   error.value = false;
-  editing.value = row;
+  editing.value = { row, session };
   trainingDate.value = toDateInput(session.measuredAt);
   sets.value = session.sets.map(editSet);
   await nextTick();
@@ -158,7 +145,7 @@ async function editEntry(row: TrainingRow) {
 async function saveEntry() {
   error.value = false;
   const exerciseId = active.value?.id;
-  const original = editing.value ? getSession(source(editing.value)) : null;
+  const original = editing.value?.session;
   const measured = entryTime(trainingDate.value, original?.measuredAt);
   const last = sets.value.at(-1);
   const items = parseSets(last && !last.weight && !last.reps ? sets.value.slice(0, -1) : sets.value);
@@ -166,22 +153,16 @@ async function saveEntry() {
     error.value = true;
     return;
   }
-  const id = editing.value?.id ?? crypto.randomUUID();
+  const id = editing.value?.row.id ?? crypto.randomUUID();
   const measuredAt = measured.toISOString();
   const workout = original?.measuredAt === measuredAt ? original.workout
     : { ...original?.workout, id: crypto.randomUUID(), name: original?.workout?.name ?? 'Recorded workout', position: 0 };
   const session: TrainingEntry = { kind: 'session', exerciseId, measuredAt, sets: items, workout };
-  if (await props.saveRecord(id, session, editing.value?.stamp)) resetEntry();
+  if (await props.saveRecord(id, session, editing.value?.row.stamp)) resetEntry();
 }
 
 async function remove(row: TrainingRow) {
-  if (await props.saveRecord(row.id, null, row.stamp) && editing.value?.id === row.id) resetEntry();
-}
-
-async function acceptServer(row: TrainingRow) {
-  if (!await props.useServer(row)) return;
-  if (editing.value?.id === row.id) resetEntry();
-  if (exerciseRevision.value?.id === row.id) resetExercise();
+  if (await props.saveRecord(row.id, null, row.stamp) && editing.value?.row.id === row.id) resetEntry();
 }
 </script>
 
@@ -217,21 +198,13 @@ async function acceptServer(row: TrainingRow) {
         </div>
         <div class="exercise-actions">
           <button type="button" :disabled="busy" @click="toggleBrowser">Browse exercises</button>
-          <button v-if="activePersonal && !activePersonal.row.conflict" type="button" class="quiet" :disabled="busy"
+          <button v-if="activePersonal" type="button" class="quiet" :disabled="busy"
             @click="openExercise('rename')">Rename exercise</button>
         </div>
       </div>
 
       <ExerciseBrowser v-if="!exerciseForm && (browsing || !active)" ref="browser" :exercises="exercises"
         :selected-ids="active ? [active.id] : []" :busy="busy" @choose="chooseExercise" />
-      <p v-if="activePersonal?.row.pending && !activePersonal.row.conflict" class="exercise-pending entry-status pending">Exercise pending</p>
-      <div v-if="activePersonal?.row.conflict" class="exercise-conflict">
-        <p><strong>Exercise conflict</strong> · Server: {{ getExercise(activePersonal.row.remote)?.name ?? 'deleted' }}</p>
-        <div class="exercise-actions">
-          <button type="button" class="quiet" :disabled="busy" @click="openExercise('rename')">Edit name</button>
-          <button type="button" class="quiet" :disabled="busy" @click="acceptServer(activePersonal.row)">Use server version</button>
-        </div>
-      </div>
       <ExerciseForm v-if="exerciseForm" :key="exerciseForm" :initial="exerciseRevision?.initial" :busy="busy"
         @save="saveExercise" @cancel="resetExercise" />
       <div v-if="active && !browsing && !exerciseForm" class="exercise-actions library-actions">
@@ -242,14 +215,14 @@ async function acceptServer(row: TrainingRow) {
 
     <div v-if="progress && active" class="dashboard training-dashboard">
       <section v-if="logging || editing" class="card editor" aria-labelledby="training-editor-heading">
-        <h2 id="training-editor-heading">{{ editing?.conflict ? 'Resolve workout conflict' : editing ? 'Edit workout' : 'Log workout' }}</h2>
+        <h2 id="training-editor-heading">{{ editing ? 'Edit workout' : 'Log workout' }}</h2>
         <form @submit.prevent="saveEntry">
           <EntryDate v-model="trainingDate" id="training-date" label="Workout date and time" :busy="busy" :editing="!!editing" />
-          <small v-if="editing && trainingDate !== toDateInput(getSession(source(editing))!.measuredAt)" class="muted">
+          <small v-if="editing && trainingDate !== toDateInput(editing.session.measuredAt)" class="muted">
             Only this exercise moves. To change the whole workout, open it under Overall.
           </small>
           <SetFields v-model="sets" :busy="busy" />
-          <button :disabled="busy">{{ editing?.conflict ? 'Save as new workout version' : 'Save workout' }}</button>
+          <button :disabled="busy">Save workout</button>
           <button v-if="editing" type="button" class="quiet" :disabled="busy" @click="resetEntry">Cancel</button>
         </form>
       </section>
@@ -263,34 +236,16 @@ async function acceptServer(row: TrainingRow) {
           <template #heading><h2 id="training-history-heading">Set history</h2></template>
           <template #empty><p class="muted">There are no sets for this exercise yet.</p></template>
           <template #default="{ items }">
-            <article v-for="{ row, session } in items" :key="row.id" class="training-history-entry"
-              :class="{ 'training-conflict': row.conflict }">
+            <article v-for="{ row, session } in items" :key="row.id" class="training-history-entry">
               <div class="training-entry-header">
-                <div>
-                  <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
-                  <p v-if="!row.local" class="muted">Deleted</p>
-                  <p v-if="row.conflict" class="entry-status pending">Conflict</p>
-                  <p v-else-if="row.pending" class="entry-status pending">Pending</p>
-                  <p v-else-if="!localOnly" class="entry-status">Up to date</p>
-                </div>
+                <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
                 <div class="row-actions">
-                  <button v-if="row.local || row.conflict" type="button" class="quiet" :disabled="busy"
-                    @click="editEntry(row)">{{ row.conflict ? 'Edit workout version' : 'Edit workout' }}</button>
-                  <ConfirmDelete v-if="row.local || row.conflict && row.remote" label="Delete workout"
+                  <button type="button" class="quiet" :disabled="busy" @click="editEntry(row, session)">Edit workout</button>
+                  <ConfirmDelete label="Delete workout"
                     question="Delete this workout?" :disabled="busy" @confirm="remove(row)" />
                 </div>
               </div>
-              <SetHistory v-if="getSession(row.local)" :sets="getSession(row.local)!.sets"
-                :planned="getSession(row.local)!.workout?.plannedSets" label="Local sets" />
-              <div v-if="row.conflict" class="server-training">
-                <template v-if="getSession(row.remote)">
-                  <strong>Server version</strong>
-                  <p>{{ dateTime.format(new Date(getSession(row.remote)!.measuredAt)) }}</p>
-                  <SetHistory :sets="getSession(row.remote)!.sets" :planned="getSession(row.remote)!.workout?.plannedSets" label="Server sets" />
-                </template>
-                <p v-else>Server version deleted</p>
-                <button type="button" class="quiet" :disabled="busy" @click="acceptServer(row)">Use server version</button>
-              </div>
+              <SetHistory :sets="session.sets" :planned="session.workout?.plannedSets" label="Saved sets" />
             </article>
           </template>
         </HistoryList>

@@ -2,7 +2,7 @@
 
 OpenFit is licensed under the [MIT License](LICENSE), copyright (c) 2026 ValiOff8. Third-party components retain their own copyrights and licenses.
 
-This inventory records the npm lockfile and locally restored NuGet packages on 2026-12-03. It covers both the offline and self-hosted editions, including build and test dependencies. A listed dependency is not necessarily included in every release artifact.
+This inventory covers the app, its build tools and its test dependencies. It uses the npm lockfile and the Android NuGet restore from 3 December 2026. A listed dependency is not necessarily included in every release artifact.
 
 License expressions are taken from `package-lock.json` and the restored NuGet packages' `.nuspec` metadata. The upstream packages' license texts and bundled third-party notices describe the terms for their contents.
 
@@ -12,8 +12,7 @@ Versions below are resolved versions from [package-lock.json](package-lock.json)
 
 | Component | Version | Use | License |
 | --- | --- | --- | --- |
-| [@serenity-kit/opaque](https://www.npmjs.com/package/@serenity-kit/opaque/v/1.1.0) | 1.1.0 | OPAQUE authentication in the self-hosted client and server worker | MIT |
-| [vue](https://www.npmjs.com/package/vue/v/3.5.46) | 3.5.46 | Frontend UI in both editions | MIT |
+| [vue](https://www.npmjs.com/package/vue/v/3.5.46) | 3.5.46 | Frontend UI | MIT |
 | [@playwright/test](https://www.npmjs.com/package/@playwright/test/v/1.60.0) | 1.60.0 | Browser and integration tests | Apache-2.0 |
 | [@types/node](https://www.npmjs.com/package/@types/node/v/24.19.4) | 24.19.4 | Node.js type definitions for development | MIT |
 | [@vitejs/plugin-vue](https://www.npmjs.com/package/@vitejs/plugin-vue/v/6.0.1) | 6.0.1 | Vue compilation during builds | MIT |
@@ -23,7 +22,7 @@ Versions below are resolved versions from [package-lock.json](package-lock.json)
 
 ## .NET and Android dependencies
 
-The direct NuGet references are `Microsoft.Maui.Controls` 10.0.110 (MIT) in [the Android project](android/OpenFit.Android.csproj) and `Npgsql` 10.0.4 (PostgreSQL) in [the server project](server/OpenFit.Api.csproj). Both target .NET 10; the Android app uses .NET MAUI.
+The [Android project](android/OpenFit.Android.csproj) targets .NET 10 and directly references `Microsoft.Maui.Controls` 10.0.110 (MIT).
 
 The restored Android graph also includes Microsoft.Extensions, AndroidX, Material Components, Gson, Glide, Kotlin, coroutines, serialization, annotations and Tink. The binding packages often declare multiple licenses: for example, `MIT AND Apache-2.0` covers the binding and upstream library. Glide packages additionally declare `BSD-2-Clause`.
 
@@ -147,7 +146,6 @@ This is a restore snapshot, not an inventory extracted from an APK. Runtime pack
 | [Xamarin.KotlinX.Coroutines.Core.Jvm](https://www.nuget.org/packages/Xamarin.KotlinX.Coroutines.Core.Jvm/1.10.2.1/License) | 1.10.2.1 | Android | MIT AND Apache-2.0 |
 | [Xamarin.KotlinX.Serialization.Core](https://www.nuget.org/packages/Xamarin.KotlinX.Serialization.Core/1.9.0.1/License) | 1.9.0.1 | Android | MIT AND Apache-2.0 |
 | [Xamarin.KotlinX.Serialization.Core.Jvm](https://www.nuget.org/packages/Xamarin.KotlinX.Serialization.Core.Jvm/1.9.0.1/License) | 1.9.0.1 | Android | MIT AND Apache-2.0 |
-| [Npgsql](https://www.nuget.org/packages/Npgsql/10.0.4/License) | 10.0.4 | Server | PostgreSQL |
 
 </details>
 
@@ -257,10 +255,6 @@ The following table includes all remaining lockfile entries, including optional 
 
 </details>
 
-## Deployment components
-
-The self-hosted deployment uses Node.js 24 and .NET 10 container images, PostgreSQL 17 and Caddy 2. Image references are recorded in [the Dockerfile](deploy/Dockerfile) and [Compose configuration](deploy/compose.yaml). These images are separate upstream distributions with their own license files and notices, including those for bundled operating-system packages. Their complete contents are outside the package inventories above.
-
 ## Exercise and training-plan sources
 
 - The exercise catalog records Fitbod as its research source, with individual exercise URLs and a retrieval date in [docs/exercise-catalog.json](docs/exercise-catalog.json).
@@ -271,4 +265,4 @@ These references acknowledge external sources. OpenFit's MIT license does not gr
 
 ## Updating this inventory
 
-When dependencies change, refresh the npm rows from `package-lock.json` and the NuGet rows from each project's restored `obj/project.assets.json` and package `.nuspec` files. Preserve upstream license and NOTICE files alongside the components to which they apply.
+When dependencies change, refresh the npm rows from `package-lock.json` and the NuGet rows from the Android project's restored `obj/project.assets.json` and package `.nuspec` files. Preserve upstream license and NOTICE files alongside the components to which they apply.

@@ -109,18 +109,18 @@ test('height changes recalculate old measurements and clearing height preserves 
   await expect(trend.locator('canvas')).toBeHidden();
 });
 
-test('daily totals count only local sets and flag a day with unsynced changes', () => {
+test('daily totals combine working sets from separate entries and exclude warm-ups', () => {
   const local: TrainingEntry = { kind: 'session', measuredAt: '2026-10-04T10:00:00Z',
     exerciseId: 'squat', sets: [{ grams: 50000, reps: 8 }] };
-  const row = { id: 'a', local, remote: local, previous: null, stamp: '1', pending: false, conflict: false };
+  const row = { id: 'a', local, stamp: '1' };
   const [volume, reps, sets] = trainingSeries([
     row,
-    { ...row, id: 'b', conflict: true, local: { ...local, sets: [{ grams: 60000, reps: 5 }] } },
-    { ...row, id: 'c', pending: true, local: null, previous: local },
+    { ...row, id: 'b', local: { ...local, sets: [{ grams: 60000, reps: 5 }] } },
+    { ...row, id: 'c', local: { ...local, sets: [{ grams: 20000, reps: 10, warmup: true }] } },
   ], 'day');
-  expect(volume.points).toMatchObject([{ value: 700, pending: true }]);
-  expect(reps.points).toMatchObject([{ value: 13, pending: true }]);
-  expect(sets.points).toMatchObject([{ value: 2, pending: true }]);
+  expect(volume.points).toMatchObject([{ value: 700 }]);
+  expect(reps.points).toMatchObject([{ value: 13 }]);
+  expect(sets.points).toMatchObject([{ value: 2 }]);
 });
 
 test('overall progress totals all exercises by local day in the selected range', async ({ page }) => {

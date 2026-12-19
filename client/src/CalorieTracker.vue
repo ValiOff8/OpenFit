@@ -3,18 +3,17 @@ import FeatureTip from './FeatureTip.vue';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { clockTime, commentLength, groupNameLength, mealGroups, shortDate, trackingDate, useCalorieDay,
   wholeCalories, type CalorieRecord, type CalorieSettings } from './calories';
-import { dateTime, decimalNumber } from './format';
+import { decimalNumber } from './format';
 import type { ViewRow } from './vault';
 
 const props = defineProps<{
   rows: ViewRow<CalorieRecord>[]; settings: CalorieSettings; busy: boolean;
-  save: (id: string, record: CalorieRecord | null, stamp: string | null) => Promise<boolean>;
-  useServer: (row: ViewRow<CalorieRecord>) => Promise<boolean>;
+  save: (id: string, record: CalorieRecord, stamp: string | null) => Promise<boolean>;
 }>();
 defineEmits<{ settings: [] }>();
 const day = useCalorieDay(() => props.settings.dayStartMinutes);
 const entries = computed(() => props.rows.flatMap(row => {
-  if (row.local?.kind !== 'entry') return [];
+  if (row.local.kind !== 'entry') return [];
   const at = new Date(row.local.measuredAt);
   return at >= day.value.start && at < day.value.end ? [{ id: row.id, entry: row.local, at }] : [];
 }).sort((a, b) => b.at.getTime() - a.at.getTime()));
@@ -22,12 +21,11 @@ const used = computed(() => entries.value.reduce((sum, { entry }) => sum + entry
 const groups = computed(() => {
   const names = new Map(mealGroups.map(name => [name.toLowerCase(), name]));
   for (const { local } of props.rows) {
-    const name = local?.kind === 'group' ? local.name : local?.kind === 'entry' ? local.group : undefined;
+    const name = local.kind === 'group' ? local.name : local.kind === 'entry' ? local.group : undefined;
     if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
   }
   return [...names.values()];
 });
-const conflicts = computed(() => props.rows.filter(row => row.conflict));
 const amount = ref<number | ''>('');
 const comment = ref('');
 const group = ref('');
@@ -69,17 +67,6 @@ async function logEntry() {
   comment.value = '';
   creating.value = false;
   status.value = decimalNumber.format(kcal) + ' kcal logged in ' + group.value + '.';
-}
-
-function describe(record: CalorieRecord | null) {
-  if (!record) return 'Deleted';
-  if (record.kind === 'group') return 'Group · ' + record.name;
-  if (record.kind === 'settings') {
-    const limit = record.dailyLimit === null ? 'No daily limit' : decimalNumber.format(record.dailyLimit) + ' kcal daily limit';
-    const hour = String(Math.floor(record.dayStartMinutes / 60)).padStart(2, '0');
-    return limit + ' · Day starts at ' + hour + ':' + String(record.dayStartMinutes % 60).padStart(2, '0');
-  }
-  return [dateTime.format(new Date(record.measuredAt)), record.group, decimalNumber.format(record.kcal) + ' kcal', record.comment].filter(Boolean).join(' · ');
 }
 </script>
 
@@ -140,13 +127,5 @@ function describe(record: CalorieRecord | null) {
       </ul>
       <p v-else class="muted">No entries for this tracking day.</p>
     </details>
-    <section v-if="conflicts.length" class="card calorie-conflicts" aria-labelledby="calorie-conflicts-title">
-      <h2 id="calorie-conflicts-title">Calorie changes to review</h2>
-      <div v-for="row in conflicts" :key="row.id">
-        <dl><dt>Your version</dt><dd>{{ describe(row.local) }}</dd><dt>Server version</dt><dd>{{ describe(row.remote) }}</dd></dl>
-        <button type="button" class="quiet" :disabled="busy" @click="save(row.id, row.local, row.stamp)">Keep my version</button>
-        <button type="button" class="quiet" :disabled="busy" @click="useServer(row)">Use server version</button>
-      </div>
-    </section>
   </section>
 </template>

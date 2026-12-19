@@ -7,7 +7,6 @@ export interface ChartPoint {
   id: string;
   value: number;
   measuredAt: string;
-  pending: boolean;
 }
 
 export interface ChartSeries {
@@ -40,7 +39,7 @@ export function trainingSeries(rows: readonly ViewRow<TrainingRecord>[], groupBy
   const warmups: NonNullable<ChartSeries['warmups']> = [];
   for (const row of rows) {
     const session = row.local;
-    if (session?.kind !== 'session') continue;
+    if (session.kind !== 'session') continue;
     const id = daily ? toDateInput(session.measuredAt).slice(0, 10) : row.id;
     const measuredAt = daily ? new Date(id + 'T00:00:00').toISOString() : session.measuredAt;
     const working = session.sets.filter(set => !set.warmup);
@@ -49,11 +48,9 @@ export function trainingSeries(rows: readonly ViewRow<TrainingRecord>[], groupBy
     if (!working.length) continue;
     let sample = samples.get(id);
     if (!sample) {
-      sample = { id, measuredAt,
-        pending: false, volumeGrams: 0, heaviestGrams: 0, reps: 0, sets: 0 };
+      sample = { id, measuredAt, volumeGrams: 0, heaviestGrams: 0, reps: 0, sets: 0 };
       samples.set(id, sample);
     }
-    sample.pending ||= row.pending || row.conflict;
     for (const set of working) {
       sample.volumeGrams += set.grams * set.reps;
       sample.heaviestGrams = Math.max(sample.heaviestGrams, set.grams);
@@ -63,7 +60,7 @@ export function trainingSeries(rows: readonly ViewRow<TrainingRecord>[], groupBy
   }
   const points = (measure: (sample: TrainingSample) => number) =>
     Array.from(samples.values(), sample => ({
-      id: sample.id, measuredAt: sample.measuredAt, pending: sample.pending, value: measure(sample),
+      id: sample.id, measuredAt: sample.measuredAt, value: measure(sample),
     }));
   const series: ChartSeries[] = [
     { label: 'Volume', title: daily ? 'Daily volume' : 'Training volume', unit: weightUnit.value,
@@ -84,19 +81,16 @@ export function weeklyWeightAverage(measurements: readonly WeightSample[]): Char
   let start = 0;
   let end = 0;
   let grams = 0;
-  let pending = 0;
   return ordered.map(({ id, time, measuredAt }) => {
     const cutoff = time - 7 * millisecondsPerDay;
     while (start < end && ordered[start].time <= cutoff) {
       grams -= ordered[start].grams;
-      pending -= Number(ordered[start].pending);
       start++;
     }
     while (end < ordered.length && ordered[end].time <= time) {
       grams += ordered[end].grams;
-      pending += Number(ordered[end].pending);
       end++;
     }
-    return { id, measuredAt, value: Math.round(grams / (end - start)) / 1000, pending: pending > 0 };
+    return { id, measuredAt, value: Math.round(grams / (end - start)) / 1000 };
   });
 }

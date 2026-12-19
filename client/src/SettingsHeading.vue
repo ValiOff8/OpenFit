@@ -10,7 +10,7 @@ onMounted(async () => {
     const { status, content } = await bridgeRequest('GET', '/app/version');
     if (status === 200) version.value = content;
   } catch {
-    // Settings also works when the native host is unavailable.
+    // Keep Settings available if Android cannot report the version.
   }
 });
 </script>

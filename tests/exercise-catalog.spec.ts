@@ -1,16 +1,13 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { startDay, settled, workoutNames, enterSets, goToSavedDays } from './day-ui';
 import { progress, goToTraining, history } from './training-ui';
-import { register, signIn } from './weight-ui';
 
-test('catalog and custom exercises share search, training days and synced history', async ({ browser, page }, testInfo) => {
-  const account = 'fit-' + randomUUID().slice(0, 12);
+test('catalog and custom exercises share search, training days and saved history', async ({ page }, testInfo) => {
   const search = page.getByRole('searchbox', { name: 'Search exercises' });
   const chest = page.getByRole('button', { name: /^Chest \d+/ });
   const bench = 'Flat Barbell Bench Press';
   const custom = 'Bench press with a pause';
-  await register(page, account);
+  await page.goto('/');
   await goToTraining(page);
   await expect(page.locator('.exercise-browser [role=status]')).toHaveText('222 exercises');
   await expect(page.locator('.muscle-tile')).toHaveCount(17);
@@ -50,12 +47,9 @@ test('catalog and custom exercises share search, training days and synced histor
   await page.getByRole('button', { name: 'Save training day' }).click();
   await startDay(page);
   await expect(await workoutNames(page)).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await page.context().setOffline(true);
   await enterSets(page, bench, [['50', '8']]);
   await settled(page);
   await page.reload();
-  await signIn(page, account);
   await progress(page);
   await page.getByLabel('Select exercise', { exact: true }).selectOption(benchId);
   await expect(history(page).getByText('50 kg', { exact: true })).toBeVisible();
@@ -67,18 +61,4 @@ test('catalog and custom exercises share search, training days and synced histor
   await expect(page.getByRole('button', { name: 'Rename exercise' })).toBeVisible();
   await progress(page);
   await expect(history(page).getByRole('article')).toHaveCount(0);
-  await page.context().setOffline(false);
-  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
-
-  const peer = await browser.newContext();
-  try {
-    const other = await peer.newPage();
-    await signIn(other, account);
-    await goToSavedDays(other);
-    await startDay(other);
-    await expect(await workoutNames(other)).toHaveText([bench, 'Strict Overhand Pull-Up', custom]);
-    await progress(other);
-    await other.getByLabel('Select exercise', { exact: true }).selectOption(benchId);
-    await expect(history(other).getByText('50 kg', { exact: true })).toBeVisible();
-  } finally { await peer.close(); }
 });

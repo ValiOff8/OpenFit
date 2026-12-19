@@ -79,7 +79,6 @@ const warmupLabel = computed(() => {
   return total ? total + (total === 1 ? ' warm-up' : ' warm-ups') + ' excluded' : '';
 });
 const countLabel = computed(() => count.value + ' ' + (count.value === 1 ? props.singular : props.plural));
-const hasPending = computed(() => model.value?.values.some(point => point.pending));
 const totals = computed(() => {
   const ids = new Set(model.value?.values.map(point => point.id));
   return props.series.map(item => item.points.reduce((sum, point) => ids.has(point.id) ? sum + point.value : sum, 0));
@@ -176,7 +175,6 @@ function draw() {
 function drawPlot(ctx: CanvasRenderingContext2D, width: number, height: number,
   scale: NonNullable<typeof model.value>, style: CSSStyleDeclaration) {
   const lineColor = style.getPropertyValue('--chart-line').trim();
-  const surfaceColor = style.getPropertyValue('--surface').trim();
   const { left, right, top, bottom, x, y } = layout(width, height, scale);
   ctx.font = '12px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
@@ -226,11 +224,11 @@ function drawPlot(ctx: CanvasRenderingContext2D, width: number, height: number,
   ctx.stroke();
 
   for (const point of scale.values) {
-    if (scale.values.length > 150 && !point.pending && point.id !== selection.value) continue;
+    if (scale.values.length > 150 && point.id !== selection.value) continue;
     const selected = point.id === selection.value;
     ctx.beginPath();
     ctx.arc(x(point.time), y(point.value), selected ? 6 : 3.5, 0, 2 * Math.PI);
-    ctx.fillStyle = point.pending ? surfaceColor : lineColor;
+    ctx.fillStyle = lineColor;
     ctx.fill();
     ctx.lineWidth = selected ? 2.5 : 1.5;
     ctx.stroke();
@@ -249,7 +247,6 @@ async function exportPng() {
       active.value ? valueLabel(active.value.value) + ' · ' + (props.dailyTotals ? day : dateTime).format(active.value.time) : countLabel.value,
       change.value === undefined ? '' : changeLabel.value + ' ' + valueLabel(change.value, true),
       warmupLabel.value,
-      hasPending.value ? '○ Not synced yet' : '',
     ].filter(Boolean).join('   ·   ');
     await exportChartPng({
       subject: props.subject, metric: metric.value.title ?? metric.value.label, period: periodLabel(days.value),
@@ -326,7 +323,6 @@ watch([model, selection, theme], draw, { flush: 'post' });
         <span v-if="dailyTotals">{{ metric.title }}</span>
         <span v-else-if="active"><template v-if="title"><strong>{{ valueLabel(active.value) }}</strong> · </template>{{ dateTime.format(active.time) }}</span>
         <span v-else>{{ countLabel }}</span>
-        <span v-if="hasPending" class="chart-legend">Not synced yet</span>
         <button type="button" class="quiet" :disabled="exporting" @click="exportPng">Export PNG</button>
       </figcaption>
     </figure>

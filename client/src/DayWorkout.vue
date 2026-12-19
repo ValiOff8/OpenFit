@@ -29,7 +29,7 @@ const workoutTime = computed(() => entryTime(date.value, startedAt));
 const adding = ref(false);
 const editor = useTemplateRef<HTMLElement>('editor');
 const finishDialog = useTemplateRef<HTMLDialogElement>('finishDialog');
-const prompt = ref<'finish' | 'change' | 'conflict'>('finish');
+const prompt = ref<'finish' | 'change' | 'discard'>('finish');
 const active = computed(() => entries.value.find(entry => entry.id === selected.value) ?? entries.value[0]);
 const finished = computed(() => entries.value.filter(item => item.done && item.sets.length).length);
 const skipped = computed(() => entries.value.filter(item => item.done && !item.sets.length).length);
@@ -148,7 +148,7 @@ async function persist() {
     return true;
   } catch (reason) {
     if (!(reason instanceof WorkoutChangedError)) throw reason;
-    // Keep unsent input without overwriting a newer edit from Progress or sync.
+    // Keep the draft without overwriting a newer edit from Progress.
     await props.save([], checkpoint(lastSaved));
     workoutChanged.value = true;
     error.value = reason.message;
@@ -193,7 +193,7 @@ async function showPrompt(action: typeof prompt.value) {
 async function finish(nextDay?: TrainingDayChoice) {
   if (busy.value) return;
   finishing.value = true;
-  const discard = prompt.value === 'conflict' && workoutChanged.value;
+  const discard = prompt.value === 'discard' && workoutChanged.value;
   try {
     await nextTick();
     if (await flush() || discard && workoutChanged.value) {
@@ -265,7 +265,7 @@ defineExpose({ flush, workoutChanged, revealSet, deferPlanUpdates: computed(() =
       </section>
     </template>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-    <button v-if="workoutChanged" type="button" class="quiet" :disabled="busy" @click="showPrompt('conflict')">Close changed workout</button>
+    <button v-if="workoutChanged" type="button" class="quiet" :disabled="busy" @click="showPrompt('discard')">Close changed workout</button>
     <button v-else-if="error" type="button" class="quiet" :disabled="busy || saving" @click="flush">Retry save</button>
     <div class="workout-options">
       <button class="quiet disclosure" type="button" :aria-expanded="optionsOpen" aria-controls="workout-options" @click="optionsOpen = !optionsOpen">Workout options</button>
@@ -283,7 +283,7 @@ defineExpose({ flush, workoutChanged, revealSet, deferPlanUpdates: computed(() =
     :busy="busy" :add="addExercise" @close="adding = false" />
   <dialog ref="finishDialog" class="sheet" aria-labelledby="finish-title">
     <h2 id="finish-title">{{ prompt === 'change' ? 'Change training day' : prompt === 'finish' ? 'Finish workout?' : 'Close changed workout?' }}</h2>
-    <template v-if="prompt === 'conflict'">
+    <template v-if="prompt === 'discard'">
       <p>This workout changed elsewhere. Closing discards unsaved changes and keeps the latest saved sets in Progress.</p>
       <button type="button" :disabled="busy" @click="finish()">Close workout</button>
     </template>

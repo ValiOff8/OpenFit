@@ -17,7 +17,7 @@ import { availableExercises, exerciseOptionLabel } from './exerciseCatalog';
 import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale, toDateInput } from './format';
 import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type TrainingDay, type TrainingRecord, type WeekSchedule } from './training';
-import { dayExercise, exerciseItems, itemTarget, localToday, nextTrainingDay, planCatalog, suggestedSession, type PlanPreferences } from './trainingPlans';
+import { dayExercise, exerciseItems, localToday, nextTrainingDay, planCatalog, suggestedSession, type PlanPreferences } from './trainingPlans';
 import type { ViewRow } from './vault';
 
 
@@ -36,14 +36,12 @@ const props = defineProps<{
   saveExercise: (id: string, value: Exercise) => Promise<boolean>;
   library: boolean;
   running: boolean;
-  useServer: (row: Pick<ViewRow<TrainingDay>, 'id' | 'stamp'>) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ exercises: []; plans: []; home: []; undo: []; keepSchedule: []; start: [WorkoutDraft] }>();
+const emit = defineEmits<{ exercises: []; plans: []; home: []; undo: []; start: [WorkoutDraft] }>();
 const planner = useTemplateRef<InstanceType<typeof WeeklyPlanner>>('planner');
 const picker = useTemplateRef<InstanceType<typeof TrainingPlanPicker>>('picker');
 const savedLibrary = ref(false);
 const exercises = computed(() => availableExercises(props.training));
-const weekConflicts = computed(() => props.days.filter(row => row.conflict && (row.local ?? row.remote ?? row.previous)?.weekly));
 const byId = computed(() => new Map(exercises.value.map(exercise => [exercise.id, { id: exercise.id, name: exerciseOptionLabel(exercise) }])));
 const plan = computed(() => planCatalog.plans.find(item => item.id === props.planPreferences.activeId));
 const choices = computed(() => props.library && savedLibrary.value && !plan.value ? props.view.personal : props.view.choices);
@@ -77,21 +75,21 @@ const choice = computed(() => choices.value.find(item => item.value === (props.l
 const active = computed(() => choice.value?.personal);
 const dayLabel = computed(() => plan.value && !plan.value.schedule ? 'Benchmark version' : 'Select training day');
 const dayOptions = computed(() => {
-  const options = choices.value.map(({ value, day, personal }) => ({
-    value, label: day.name + (!plan.value && personal?.row.conflict ? ' · Conflict' : ''),
+  const options = choices.value.map(({ value, day }) => ({
+    value, label: day.name,
   }));
   if (plan.value && !suggested.value) options.unshift({
     value: '', label: !date.value ? 'Choose a training date' : isRest.value ? 'Rest day' : 'Before plan start',
   });
   return options;
 });
-const currentDay = computed(() => active.value ? active.value.row.local : choice.value?.day);
+const currentDay = computed(() => choice.value?.day);
 const targetSession = computed(() => session.value ?? planCatalog.sessions[currentDay.value?.template?.sessionId ?? '']);
 const members = computed(() => currentDay.value ? choice.value!.exercises : []);
-const trainingDays = computed(() => choices.value.map(({ value, day, personal, exercises, disabled }) => {
+const trainingDays = computed(() => choices.value.map(({ value, day, exercises, disabled }) => {
   const targets = exercises.map(setTarget);
   const sets = targets.every(Boolean) ? targets.reduce<number>((n, count) => n + count!, 0) : 0;
-  return { value, label: day.name + (!plan.value && personal?.row.conflict ? ' · Conflict' : ''), sets, size: exercises.length, disabled,
+  return { value, label: day.name, sets, size: exercises.length, disabled,
     scheduled: !!props.view.calendar.schedule && value === suggested.value,
     preferred: value === sessionId.value };
 }));
@@ -246,23 +244,6 @@ async function save() {
     form.value = undefined;
   }
 }
-function describe(day: TrainingDay | null) {
-  return day ? day.name + ' · ' + day.exerciseIds.map((id, index) => {
-    const name = byId.value.get(id)?.name ?? 'Unavailable exercise';
-    const target = day.targets?.[index];
-    return target ? name + ' (' + itemTarget({ exerciseId: id }, target) + ')' : name;
-  }).join(', ') : 'Deleted';
-}
-function describeSchedule(schedule: WeekSchedule | null, server: boolean) {
-  if (!schedule) return 'No schedule';
-  const title = planCatalog.plans.find(item => item.id === schedule.planId)?.name ?? 'My training days';
-  const names = schedule.slots.map(id => {
-    const row = props.days.find(day => day.id === id);
-    const day = server && row?.conflict ? row.remote : row?.local;
-    return day?.rest ? 'Rest day' : day?.name ?? 'Day unavailable';
-  });
-  return [title, ...names].join(' · ');
-}
 async function remove() {
   const draft = form.value;
   if (draft?.stamp && await props.saveDay(draft.id, null, draft.stamp)) form.value = undefined;
@@ -270,22 +251,6 @@ async function remove() {
 </script>
 
 <template>
-  <section v-if="library && scheduleRow?.conflict" class="exercise-conflict" aria-label="Weekly plan conflict">
-    <h3>Weekly plan conflict</h3>
-    <p><strong>On this device</strong><br>{{ describeSchedule(scheduleRow.local, false) }}</p>
-    <p><strong>On the server</strong><br>{{ describeSchedule(scheduleRow.remote, true) }}</p>
-    <button class="quiet" type="button" :disabled="busy" @click="useServer(scheduleRow)">Use server version</button>
-    <button class="quiet" type="button" :disabled="busy" @click="emit('keepSchedule')">Keep local version</button>
-  </section>
-  <template v-if="library">
-    <section v-for="row in weekConflicts" :key="row.id" class="exercise-conflict" aria-label="Training day conflict">
-      <h3>Training day conflict</h3>
-      <p><strong>On this device</strong><br>{{ describe(row.local) }}</p>
-      <p><strong>On the server</strong><br>{{ describe(row.remote) }}</p>
-      <button type="button" class="quiet" :disabled="busy" @click="useServer(row)">Use server version</button>
-      <button type="button" class="quiet" :disabled="busy" @click="saveDay(row.id, row.local, row.stamp)">Keep local version</button>
-    </section>
-  </template>
   <WorkoutSummary v-if="!library && summary && !running" :workout="summary" @close="summary = undefined" />
   <section v-else-if="!library" class="training-home">
     <div class="home-heading">
@@ -340,7 +305,7 @@ async function remove() {
     <button v-if="!plan && !form" type="button" class="quiet" @click="savedLibrary = false">← Your week</button>
     <div id="plan-details" class="card exercise-card">
       <template v-if="!form">
-        <TrainingPlanPicker v-if="plan" ref="picker" starting :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="props.days" :training="training" />
+        <TrainingPlanPicker v-if="plan" ref="picker" starting :preferences="planPreferences" :busy="busy" :save="chooseTemplate" :days="props.days" :training="training" />
         <div v-if="plan && canUndo" class="template-feedback"><span>Template applied.</span><button type="button" class="quiet" :disabled="busy" @click="emit('undo')">Undo</button></div>
         <h2 v-else>Saved training days</h2>
         <div class="exercise-toolbar">
@@ -393,14 +358,6 @@ async function remove() {
         <ExerciseForm :busy="busy" @save="addCustomExercise" @cancel="creatingExercise = false" />
       </template>
     </div>
-    <div v-if="active?.row.conflict && !form" class="exercise-conflict">
-      <strong>Training day conflict</strong>
-      <p>Local: {{ describe(active.row.local) }}</p>
-      <p>Server: {{ describe(active.row.remote) }}</p>
-      <button type="button" class="quiet" :disabled="busy" @click="useServer(active.row)">Use server version</button>
-      <button type="button" class="quiet" :disabled="busy" @click="saveDay(active.row.id, active.row.local, active.row.stamp)">Keep local version</button>
-    </div>
-    <p v-else-if="active?.row.pending && !form" class="exercise-pending entry-status pending">Training day pending</p>
     <DayHistory v-if="currentDay && !form" :exercises="members" :rows="training" />
   </section>
 </template>

@@ -535,7 +535,6 @@ test('a planned break allows training, logging and resuming without moving the s
   await goToDays(page);
   await choosePlan(page, 'bb-upper-lower');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const date = page.getByLabel('Training date');
   const next = page.locator('.rest-context');
   const recorded = page.getByRole('region', { name: 'Workout history' });
   const count = (n: number) => recorded.getByRole('button', { name: new RegExp(n + ' sets? View sets') });
@@ -595,11 +594,12 @@ test('a planned break allows training, logging and resuming without moving the s
 
 test('offline bundle records and reopens entries without an API', async ({ context, page, baseURL }) => {
   const pageOrigin = new URL(baseURL!).origin;
+  const asset = /^\/(?:assets\/[\w.-]+\.(?:js|css)|icon(?:-dark)?\.svg|_framework\/hybridwebview\.js)?$/;
   const unexpectedRequests: string[] = [];
   await context.route('**/*', async route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.origin !== pageOrigin || url.pathname.startsWith('/api/') ||
+    if (request.method() !== 'GET' || url.origin !== pageOrigin || !asset.test(url.pathname) ||
         ['fetch', 'xhr'].includes(request.resourceType())) {
       unexpectedRequests.push(request.url());
       await route.abort();
@@ -609,6 +609,10 @@ test('offline bundle records and reopens entries without an API', async ({ conte
   });
   await page.goto('/');
   const theme = await recordEntries(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', /connect-src 'self'(?:;|$)/);
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   await page.reload();
   await expectEntries(page, theme);
 

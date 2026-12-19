@@ -42,17 +42,13 @@ The screenshots show the offline app in mobile and desktop browser viewports wit
 | :---: | :---: |
 | [<img src="docs/screenshots/progress-bodyweight.png" width="280" alt="Bodyweight page showing 73.9 kg, a BMI of 23.3 and the 30-day weight trend">](docs/screenshots/progress-bodyweight.png) | [<img src="docs/screenshots/progress-training.png" width="280" alt="Overall training statistics for six training days, with volume, reps, sets and a daily volume chart">](docs/screenshots/progress-training.png) |
 
-### Web view
+### Desktop preview
 
 | Light mode | Dark mode |
 | :---: | :---: |
 | [<img src="docs/screenshots/web-light.png" width="395" alt="Desktop Bodyweight page in light mode with seven weight measurements over 30 days">](docs/screenshots/web-light.png) | [<img src="docs/screenshots/web-dark.png" width="395" alt="Desktop Bodyweight page in dark mode showing the rolling 7-day average">](docs/screenshots/web-dark.png) |
 
-## Self-hosting
-
-Run the web edition on your own Linux server with Docker Compose. [Deployment guide](docs/operations.md#linux-server) · [Local setup](docs/operations.md#self-hosted-web-and-android)
-
-## Build and deploy
+## Build and install
 
 Build the offline debug APK and install it on a connected Android device or emulator. Run these commands from the repository root.
 
@@ -62,6 +58,8 @@ npm run build:android:offline
 dotnet build android/OpenFit.Android.csproj -p:OpenFitEdition=Offline
 adb install -r android/bin/Offline/Debug/net10.0-android/org.openfit.offline-Signed.apk
 ```
+
+See the [build and test guide](docs/operations.md) for prerequisites, local checks and release signing.
 
 ## License and third-party components
 

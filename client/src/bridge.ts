@@ -18,10 +18,10 @@ window.addEventListener('HybridWebViewMessageReceived', event => {
   pending.get(response.id)?.(response);
 });
 
-export function bridgeRequest(method: string, path: string, body?: unknown, token = ''): Promise<BridgeResponse> {
+export function bridgeRequest(method: 'GET' | 'POST', path: '/app/version' | '/preferences/dark-mode', body?: boolean) {
   const id = crypto.randomUUID();
   return sendMessage(id, JSON.stringify({
-    id, method, path, body: body === undefined ? '' : JSON.stringify(body), token,
+    id, method, path, body: body === undefined ? '' : JSON.stringify(body),
   }), 7500);
 }
 
@@ -32,9 +32,9 @@ export async function saveAndroidChartPng(fileName: string, png: string) {
   if (status !== 200 && status !== 204) throw new Error('Could not save PNG.');
 }
 
-export async function dataFileRequest(operation: 'open' | 'create' | 'read' | 'write' | 'close', token = '', body = '') {
+export async function dataFileRequest(operation: 'open' | 'create' | 'read' | 'write' | 'close', fileHandle?: string, body = '') {
   const id = crypto.randomUUID();
-  const result = await sendMessage(id, JSON.stringify({ id, method: 'POST', path: '/data-file/' + operation, token, body }));
+  const result = await sendMessage(id, JSON.stringify({ id, method: 'POST', path: '/data-file/' + operation, fileHandle, body }));
   if (result.status !== 200 && result.status !== 204) throw new Error('Could not access the selected JSON file.');
   return result;
 }

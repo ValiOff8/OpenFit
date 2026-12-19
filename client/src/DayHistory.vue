@@ -6,7 +6,6 @@ import SetHistory from './SetHistory.vue';
 import type { TrainingEntry, TrainingRecord } from './training';
 import type { ViewRow } from './vault';
 
-const localOnly = __OPENFIT_OFFLINE__;
 const props = defineProps<{
   exercises: { id: string; name: string }[];
   rows: ViewRow<TrainingRecord>[];
@@ -15,7 +14,7 @@ const expanded = ref('');
 const completed = computed(() => {
   const sessions = new Map<string, { row: ViewRow<TrainingRecord>; session: TrainingEntry }[]>();
   for (const row of props.rows) {
-    if (row.local?.kind !== 'session') continue;
+    if (row.local.kind !== 'session') continue;
     const list = sessions.get(row.local.exerciseId) ?? [];
     list.push({ row, session: row.local });
     sessions.set(row.local.exerciseId, list);
@@ -50,13 +49,9 @@ watch(completed, list => {
           </div>
           <section v-if="expanded === exercise.id" :id="'day-history-' + exercise.id" :aria-label="'History for ' + exercise.name">
             <HistoryList :items="exercise.history" label="Workouts" v-slot="{ items }">
-              <article v-for="{ row, session } in items" :key="row.id" class="training-history-entry"
-                :class="{ 'training-conflict': row.conflict }">
+              <article v-for="{ row, session } in items" :key="row.id" class="training-history-entry">
                 <div class="training-entry-header">
                   <h3><time :datetime="session.measuredAt">{{ dateTime.format(new Date(session.measuredAt)) }}</time></h3>
-                  <p v-if="row.conflict" class="entry-status pending">Conflict · Review this workout under Progress.</p>
-                  <p v-else-if="row.pending" class="entry-status pending">Pending</p>
-                  <p v-else-if="!localOnly" class="entry-status">Up to date</p>
                 </div>
                 <SetHistory :sets="session.sets" :planned="session.workout?.plannedSets" label="Saved sets" />
               </article>

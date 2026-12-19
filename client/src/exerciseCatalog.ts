@@ -18,7 +18,7 @@ const catalogNames = new Set(catalogExercises.map(exercise => exercise.name.toLo
 
 export function availableExercises(rows: ViewRow<TrainingRecord>[]): ExerciseChoice[] {
   const personal = rows.flatMap(({ id, local }) =>
-    local?.kind === 'exercise' ? [{ id, name: local.name, muscleGroup: local.muscleGroup }] : []
+    local.kind === 'exercise' ? [{ id, name: local.name, muscleGroup: local.muscleGroup }] : []
   );
   return [...personal, ...catalogExercises];
 }

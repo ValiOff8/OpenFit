@@ -20,8 +20,8 @@ export function provideFeatureTips() {
     pending: feature => pending.has(feature),
     seen(feature) { if (pending.delete(feature)) save(); },
   });
-  return async (accountId: string, firstLaunch: boolean) => {
-    key = 'tips:' + accountId;
+  return async (vaultId: string, firstLaunch: boolean) => {
+    key = 'tips:' + vaultId;
     if (firstLaunch) {
       pending = new Set(tips);
       save();

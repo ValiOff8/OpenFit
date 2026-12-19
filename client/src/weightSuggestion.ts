@@ -140,8 +140,8 @@ export function estimateWeight(model: Model, reps: number, profile: Equipment & 
 
 export function lastMatchingSet(rows: ViewRow<TrainingRecord>[], exerciseId: string, workoutId: string, before: number, range?: number[]) {
   let match: { set: TrainingSet; time: number } | undefined;
-  for (const { id, local, conflict } of rows) {
-    if (conflict || id === workoutId || local?.kind !== 'session' || local.exerciseId !== exerciseId) continue;
+  for (const { id, local } of rows) {
+    if (id === workoutId || local.kind !== 'session' || local.exerciseId !== exerciseId) continue;
     const time = Date.parse(local.measuredAt);
     if (!(time <= before) || (match && time <= match.time)) continue;
     // A lighter extra set must not replace the last planned starting weight.

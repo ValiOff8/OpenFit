@@ -1,16 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { startDay, home, createDay, dayHistory, goToDays, showHistory } from './day-ui';
 import { backdate } from './entry-date-ui';
 import { progress, logPast, addExercise, addTraining, goToTraining, history, setFields, trainingChart } from './training-ui';
-import { goToWeight, register, row, save, signIn } from './weight-ui';
+import { goToWeight, row, save } from './weight-ui';
 
 const section = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const units = (page: Page, name: 'Metric' | 'Imperial') => page.getByRole('radio', { name, exact: true });
 
 test('unit settings convert existing measurements, charts, and workout drafts', async ({ page }) => {
-  const account = 'fit-' + randomUUID().slice(0, 12);
-  await register(page, account);
+  await page.goto('/');
   await save(page, '80.001');
   await page.getByLabel('Weight in kg', { exact: true }).fill('75.125');
 
@@ -82,7 +80,6 @@ test('unit settings convert existing measurements, charts, and workout drafts', 
   await expect(trainingSet.getByLabel('Weight in lb')).toHaveValue('88.46');
 
   await page.reload();
-  await signIn(page, account, undefined, false);
   await goToWeight(page);
   await expect(row(page, '176.372 lb')).toBeVisible();
   await expect(row(page, '220.462 lb')).toBeVisible();

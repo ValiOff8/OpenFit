@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenFit.Mobile;
 
-internal record BridgeRequest(Guid Id, string Method, string Path, string Body, string Token);
+internal record BridgeRequest(Guid Id, string Method, string Path, string Body, string? FileHandle = null);
 internal record BridgeResponse(Guid Id, int Status, string Content);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -31,17 +31,13 @@ internal static class AppBridge
         catch (JsonException) { return null; }
         if (message is null || message.Id == Guid.Empty) return null;
 
-        if (message is { Method: "GET", Path: "/app/version", Body: "", Token: "" })
+        if (message is { Method: "GET", Path: "/app/version", Body: "" })
             return new(message.Id, 200, AppInfo.Current.VersionString);
         if (message.Method == "POST" && message.Path?.StartsWith("/data-file/", StringComparison.Ordinal) == true)
             return await Task.Run(() => DataFile.Request(message));
         if (message.Path == "/preferences/dark-mode")
             return await Task.Run(() => DarkModePreference(message));
-#if OPENFIT_OFFLINE
         return new(message.Id, 404, "");
-#else
-        return await ApiBridge.Request(message);
-#endif
     }
 
     private static BridgeResponse DarkModePreference(BridgeRequest message)
@@ -52,10 +48,10 @@ internal static class AppBridge
             var preferences = Android.App.Application.Context.GetSharedPreferences("openfit-appearance", Android.Content.FileCreationMode.Private)!;
             switch (message)
             {
-                case { Method: "GET", Body: "", Token: "" }:
+                case { Method: "GET", Body: "" }:
                     if (!preferences.Contains(key)) return new(message.Id, 200, "null");
                     return new(message.Id, 200, preferences.GetBoolean(key, false) ? "true" : "false");
-                case { Method: "POST", Body: "true" or "false", Token: "" }:
+                case { Method: "POST", Body: "true" or "false" }:
                     using (var editor = preferences.Edit()!)
                     {
                         editor.PutBoolean(key, message.Body == "true");
