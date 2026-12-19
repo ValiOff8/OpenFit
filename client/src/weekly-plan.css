@@ -14,7 +14,6 @@
 .week-heading { flex-wrap: wrap; margin: 20px 1px 3px; }
 .week-heading h2, .plan-day-editor h2 { margin: 0; font-size: 22px; }
 .week-heading small, .weekday-toggle small { color: var(--muted); font-size: 13px; }
-.week-hint { color: var(--muted); font-size: 13px; margin: 0 1px 10px; }
 .weekday-list { border: 1px solid var(--border); border-radius: 15px; background: var(--surface); }
 .weekday { position: relative; }
 .weekday:first-child { border-radius: 14px 14px 0 0; }

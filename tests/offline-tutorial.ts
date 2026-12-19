@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { button, home, settled } from './day-ui';
+import { button, choosePlan, goToDays, home, settled, startDay } from './day-ui';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -138,4 +138,59 @@ test('replay and skip preserve a real workout, its set and unfinished input', as
   await expect(page.getByLabel('Weight in kg')).toHaveValue('12,');
   await expect(page.getByRole('list', { name: 'Logged sets' })).toContainText('12 kg × 15');
   await expect(tour(page)).toHaveCount(0);
+});
+
+test('a previous installation with no tutorial preference goes straight to Training', async ({ page }) => {
+  await page.goto('/');
+  await expect(tour(page)).toBeVisible();
+  // The vault exists, but no choice or practice step has been stored.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
+  await expect(tour(page)).toHaveCount(0);
+  await tap(page, 'Settings');
+  await tap(page, 'Replay tutorial');
+  await practise(page);
+  await tap(page, 'Skip tour');
+  await page.reload();
+  await expect(button(page, 'Train without a plan')).toBeVisible();
+});
+
+test('first-use tips appear in context and stay dismissed on later visits', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-03-30T12:00:00'));
+  await page.goto('/');
+  await tap(page, 'Skip for now');
+  const tip = page.getByRole('complementary', { name: 'Tip' });
+  await tap(page, 'Progress');
+  await tap(page, 'Calories');
+  await expect(tip).toContainText('Set limit');
+  await page.screenshot({ path: info.outputPath('calories-tip.png') });
+  await home(page);
+  await tap(page, 'Progress');
+  await tap(page, 'Calories');
+  await expect(tip).toHaveCount(0);
+  await home(page);
+  await tap(page, 'Settings');
+  await expect(tip).toContainText('Export JSON');
+  await tap(page, 'Dismiss tip');
+  await goToDays(page);
+  await choosePlan(page, 'bb-upper-lower');
+  await expect(tip).toContainText('Hold and drag');
+  await tap(page, 'Dismiss tip');
+  await startDay(page);
+  await page.getByLabel('Weight in kg').fill('60');
+  await page.getByLabel('Reps', { exact: true }).fill('8');
+  await tap(page, 'Log set');
+  await expect(tip).toContainText('one-rep max');
+  await tap(page, 'Dismiss tip');
+  await tap(page, 'Use for this workout');
+  await expect(tip).toContainText('suggested weight');
+  await tap(page, 'Dismiss tip');
+  await settled(page);
+  await page.reload();
+  await tap(page, 'Settings');
+  await expect(button(page, 'Export JSON')).toBeVisible();
+  await expect(tip).toHaveCount(0);
+  await goToDays(page);
+  await expect(page.getByRole('heading', { name: 'Your week' })).toBeVisible();
+  await expect(tip).toHaveCount(0);
 });

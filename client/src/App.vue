@@ -8,6 +8,7 @@ import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
 import { savingTheme, setTheme, theme, themeSaveFailed } from './theme';
 import FirstWorkoutTour from './FirstWorkoutTour.vue';
+import { provideFeatureTips } from './featureTips';
 import { initialTutorial, rememberTutorial, welcome, type TutorialProgress } from './tutorial';
 import DataTransfer from './DataTransfer.vue';
 import type { BackupData } from './dataBackup';
@@ -83,6 +84,7 @@ const previousWeek = shallowRef<{ copy: WeekCopy; stamp: string; dayStamps: (str
 const canUndoTemplate = computed(() => !!previousWeek.value && previousWeek.value.stamp === scheduleRow.value?.stamp &&
   planView.value.slots.every((slot, i) => slot.personal?.row.stamp === previousWeek.value!.dayStamps[i]));
 const section = ref<Section>('home');
+const loadTips = provideFeatureTips();
 const tutorial = ref<TutorialProgress>();
 const tourPanel = useTemplateRef<InstanceType<typeof FirstWorkoutTour>>('tourPanel');
 const practising = computed(() => !!tutorial.value && tutorial.value.step > 0 && tutorial.value.step <= 7);
@@ -227,9 +229,11 @@ async function loadVault(firstLaunch = false) {
   if (!await applyImportedSettings()) error.value = 'Could not restore display settings. OpenFit will retry on the next launch.';
   heightCm.value = await vault.value!.heightCm();
   if (!ready.value) {
-    workout.value = await vault.value!.activeWorkout();
+    const current = vault.value!;
+    const [active] = await Promise.all([current.activeWorkout(), loadTips(current.accountId, firstLaunch)]);
+    workout.value = active;
     if (workout.value) await selectSection('workout');
-    else tutorial.value = await initialTutorial(vault.value!.accountId, firstLaunch);
+    else tutorial.value = await initialTutorial(current.accountId, firstLaunch);
   }
   await refresh();
   ready.value = true;

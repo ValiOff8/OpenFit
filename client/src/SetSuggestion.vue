@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import EstimateFromSet from './EstimateFromSet.vue';
+import FeatureTip from './FeatureTip.vue';
 import ReserveChoices from './ReserveChoices.vue';
 import WeightDetails from './WeightDetails.vue';
 import WorkingWeight from './WorkingWeight.vue';
@@ -113,12 +114,16 @@ function choose(choice: Choice) {
       :aria-pressed="selected === match" :aria-description="match.caption" @click="choose(match)">
       <span>Last match<small>{{ match.caption }}</small></span><strong>{{ selected === match ? 'In set' : 'Use ' + formatWeight(match.grams) }}</strong>
     </button>
+    <FeatureTip v-if="match || estimate && (first || expanded)" feature="weight">
+      You can use a suggested weight and still change it before logging the set.
+    </FeatureTip>
     <button v-if="first && weights.profile && !weights.load && weights.canEstimate" class="quiet" type="button"
       aria-haspopup="dialog" @click="details = 'view'">Estimate unavailable ›</button>
 
     <template v-if="optional">
       <section v-if="asking && source" class="prompt-max" aria-label="Estimate your 1RM">
         <div class="prompt-title"><h3>Estimate your 1RM</h3><button type="button" class="quiet" @click="skip">Skip</button></div>
+        <FeatureTip v-if="!match" feature="maximum">Your one-rep max is the most you could lift once. Use a set to estimate it or tap Skip.</FeatureTip>
         <p v-if="first && !match && source.time">Previous set · {{ shortDate.format(source.time) }} · {{ formatWeight(source.grams) }} × {{ source.reps }} reps</p>
         <p>How many more reps could you have done in {{ first ? 'that set' : 'set 1' }}?</p>
         <ReserveChoices v-model="left" optional @skip="skip" />

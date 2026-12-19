@@ -3,6 +3,7 @@ import { computed, nextTick, onUnmounted, ref, shallowRef, useTemplateRef, watch
 import { readExport, type BackupData } from './dataBackup';
 import { readAndroidDataFile, saveDataFile } from './dataFile';
 import { decimalNumber } from './format';
+import FeatureTip from './FeatureTip.vue';
 import { theme } from './theme';
 import { unitSystem } from './units';
 import type { Vault } from './vault';
@@ -79,6 +80,7 @@ async function importFile() {
   <section class="data-transfer" aria-labelledby="data-transfer-heading">
     <h2 id="data-transfer-heading">Data transfer</h2>
     <p>Save your OpenFit data in one readable JSON file or restore a previous export.</p>
+    <FeatureTip feature="backup">Choose Export JSON to make a backup. Keep the file private.</FeatureTip>
     <div class="transfer-actions">
       <button type="button" class="quiet" :disabled="disabled" @click="exportFile">Export JSON</button>
       <button type="button" class="quiet" :disabled="disabled" @click="chooseFile">Import JSON</button>

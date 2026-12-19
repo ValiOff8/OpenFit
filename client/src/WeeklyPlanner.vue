@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import DayHistory from './DayHistory.vue';
+import FeatureTip from './FeatureTip.vue';
 import DayIcon from './DayIcon.vue';
 import PlanDayEditor from './PlanDayEditor.vue';
 import TrainingPlanPicker from './TrainingPlanPicker.vue';
@@ -98,7 +99,7 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
     <TrainingPlanPicker starting :preferences="preferences" :days="days" :training="training" :busy="blocked" :save="chooseTemplate" />
     <div v-if="canUndo" class="template-feedback"><span>Template applied.</span><button type="button" class="quiet" :disabled="blocked" @click="emit('undo')">Undo</button></div>
     <div class="week-heading"><h2>Your week</h2><small>{{ count }} training {{ count === 1 ? 'day' : 'days' }} · {{ restCount }} rest {{ restCount === 1 ? 'day' : 'days' }}</small></div>
-    <p class="week-hint">Hold and drag a day to move it.</p>
+    <FeatureTip v-if="count" feature="week">Hold and drag a day to move it, or open the day and choose Move day.</FeatureTip>
     <div ref="list" class="weekday-list">
       <article v-for="({ label, slot }, i) in visible" :key="label" class="weekday" :class="{
         expanded: expanded === i, 'rest-slot': slot?.day.rest, lifted: from === i,

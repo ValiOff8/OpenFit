@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FeatureTip from './FeatureTip.vue';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { clockTime, commentLength, groupNameLength, mealGroups, shortDate, trackingDate, useCalorieDay,
   wholeCalories, type CalorieRecord, type CalorieSettings } from './calories';
@@ -98,6 +99,7 @@ function describe(record: CalorieRecord | null) {
         v-if="settings.dailyLimit !== null && used > settings.dailyLimit"> · {{ decimalNumber.format(used - settings.dailyLimit) }} kcal over limit</template></span>
         <span>{{ clockTime.format(day.start) }}–{{ clockTime.format(day.through) }}</span></div>
     </section>
+    <FeatureTip v-if="settings.dailyLimit === null" feature="calories">Tap Set limit to see how many calories you have left today.</FeatureTip>
     <form class="card calorie-log" aria-labelledby="calorie-log-title" novalidate @submit.prevent="logEntry" @input="error = status = ''">
       <h2 id="calorie-log-title">Log calories</h2>
       <div class="calorie-field">
