@@ -118,6 +118,7 @@ function backToToday() {
   resetSelection();
 }
 function closePicker() { freeWorkout.value = false; }
+function pickExercise() { freeWorkout.value = true; }
 const backAction = computed(() => {
   if (planner.value?.backAction) return planner.value.backAction;
   if (props.library && form.value && creatingExercise.value) return () => { creatingExercise.value = false; };
@@ -139,7 +140,7 @@ function afterWorkout(measuredAt?: string, completed?: WorkoutDraft) {
     summary.value = completed;
   }
 }
-defineExpose({ backAction, afterWorkout });
+defineExpose({ backAction, afterWorkout, pickExercise });
 function startWorkout(id: string) {
   selectDay(id);
   if (choice.value && !choice.value.disabled) emit('start', beginTrainingDay(choice.value, date.value));
@@ -317,12 +318,12 @@ async function remove() {
           </li>
         </ul>
         <p class="muted">Edit your plan in <strong>Plans &amp; exercises</strong>.</p>
-        <button type="button" class="quiet" @click="freeWorkout = true">＋ Train without a plan</button>
+        <button type="button" class="quiet" @click="pickExercise">＋ Train without a plan</button>
       </template>
       <div v-else-if="!running" class="card first-training">
         <h2>Start training</h2>
         <p class="muted">Pick an exercise to log your first set.</p>
-        <button type="button" @click="freeWorkout = true">Train without a plan</button>
+        <button type="button" @click="pickExercise">Train without a plan</button>
         <button class="quiet" type="button" @click="emit('plans')">Choose a plan ›</button>
       </div>
       <WorkoutHistory v-if="!running && date" :key="date" :rows="training" :day="date" :busy="busy" @edit="emit('start', $event)" />

@@ -124,7 +124,8 @@ form > button:first-of-type { margin-top: 8px; }
 .summary { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 38px 0 23px; }
 .tracking { margin: auto; padding-bottom: calc(42px + var(--safe-bottom)); }
 .tracking.focused { max-width: 640px; }
-.tracking > h1 { margin-top: 20px; }
+.screens > h1 { margin-top: 20px; }
+.replay-tour { margin-top: 18px; width: 100%; }
 html { scroll-padding-bottom: calc(90px + var(--safe-bottom)); }
 .sections { position: fixed; bottom: 0; inset-inline: 0; z-index: 4; margin: auto; max-width: 680px; display: grid; grid-template-columns: 1fr 1.53fr 1fr; padding: 7px 4px calc(8px + var(--safe-bottom)); background: var(--surface); border: 1px solid var(--border); border-radius: 18px 18px 0 0; }
 .sections button.quiet { display: grid; justify-items: center; gap: 3px; padding: 2px; color: var(--muted); font-size: 13px; }

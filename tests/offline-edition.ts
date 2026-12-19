@@ -111,6 +111,24 @@ async function mockAndroidBack(page: Page) {
   };
 }
 
+test('Android Back steps through practice without reopening it on the next launch', async ({ page }) => {
+  const back = await mockAndroidBack(page);
+  const tour = page.getByRole('region', { name: 'OpenFit tutorial' });
+  await tour.getByRole('button', { name: 'Take a quick tour' }).click();
+  await tour.getByRole('button', { name: 'Train without a plan' }).click();
+  await expect(tour).toContainText('Step 2 of 7');
+  await back();
+  await expect(tour).toContainText('Step 1 of 7');
+  await back();
+  await expect(tour.getByRole('heading', { name: 'Welcome to OpenFit' })).toBeVisible();
+  await back();
+  await expect(tour).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Start training' })).toBeVisible();
+  await expect(tour).toHaveCount(0);
+  await checkExitPrompt(page, back);
+});
+
 test('the installed app version appears only in Settings', async ({ page }) => {
   await mockAndroidBack(page);
   const version = page.getByText('Version 1.2.3', { exact: true });
@@ -192,6 +210,7 @@ test('a free workout supports adding custom exercises, cancelling and going back
     await page.getByRole('searchbox').fill('pushup');
     await button('Push-Up').click();
   };
+  await button('Skip for now').click();
   await start();
   await expect(button('Add exercise')).toHaveCount(0);
   const picker = await openAddExercise(page);

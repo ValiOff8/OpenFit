@@ -7,6 +7,8 @@ import { base64, random, type Weight } from './crypto';
 import { AccountVault, claimVault, Vault, type ViewRow } from './vault';
 import { dateTime, entryTime, toDateInput } from './format';
 import { savingTheme, setTheme, theme, themeSaveFailed } from './theme';
+import FirstWorkoutTour from './FirstWorkoutTour.vue';
+import { initialTutorial, rememberTutorial, welcome, type TutorialProgress } from './tutorial';
 import DataTransfer from './DataTransfer.vue';
 import type { BackupData } from './dataBackup';
 import ThemeToggle from './ThemeToggle.vue';
@@ -81,6 +83,16 @@ const previousWeek = shallowRef<{ copy: WeekCopy; stamp: string; dayStamps: (str
 const canUndoTemplate = computed(() => !!previousWeek.value && previousWeek.value.stamp === scheduleRow.value?.stamp &&
   planView.value.slots.every((slot, i) => slot.personal?.row.stamp === previousWeek.value!.dayStamps[i]));
 const section = ref<Section>('home');
+const tutorial = ref<TutorialProgress>();
+const tourPanel = useTemplateRef<InstanceType<typeof FirstWorkoutTour>>('tourPanel');
+const practising = computed(() => !!tutorial.value && tutorial.value.step > 0 && tutorial.value.step <= 7);
+watch(tutorial, (next, previous) => {
+  // Replaying over an active workout must never take precedence over resuming it.
+  if (!previous || !vault.value || workout.value) return;
+  void rememberTutorial(vault.value.accountId, next).catch(() => {
+    error.value = 'Could not save your tutorial progress on this device.';
+  });
+});
 const previousPages = ref<VisitedPage[]>([]);
 const trainingProgress = computed(() => section.value === 'exercise-progress' || section.value === 'overall');
 const category = computed(() => section.value === 'exercises' ? 'plans'
@@ -190,7 +202,7 @@ function openDeviceVault() {
     const device = await Vault.device();
     release = device.release;
     vault.value = device.vault;
-    try { await loadVault(); }
+    try { await loadVault(device.firstLaunch); }
     catch (reason) {
       vault.value = undefined;
       release();
@@ -200,7 +212,7 @@ function openDeviceVault() {
   });
 }
 
-async function unlockOnline(user: string, pass: string, session: Session, raw: BufferSource) {
+async function unlockOnline(user: string, pass: string, session: Session, raw: BufferSource, firstLaunch = false) {
   vault.value = await AccountVault.online(user, session.accountId, pass, raw);
   accountName.value = user;
   token = session.token;
@@ -208,15 +220,16 @@ async function unlockOnline(user: string, pass: string, session: Session, raw: B
   password.value = '';
   code.value = '';
   phase.value = 'waiting';
-  await loadVault();
+  await loadVault(firstLaunch);
 }
 
-async function loadVault() {
+async function loadVault(firstLaunch = false) {
   if (!await applyImportedSettings()) error.value = 'Could not restore display settings. OpenFit will retry on the next launch.';
   heightCm.value = await vault.value!.heightCm();
   if (!ready.value) {
     workout.value = await vault.value!.activeWorkout();
     if (workout.value) await selectSection('workout');
+    else tutorial.value = await initialTutorial(vault.value!.accountId, firstLaunch);
   }
   await refresh();
   ready.value = true;
@@ -316,7 +329,7 @@ async function submitAuth() {
                 ? await api<Session>('/auth/recover', credentials, old.token)
                 : await api<Session>('/auth/registration', { ...credentials, accountId: id, username: user });
               pendingAccount.value = undefined;
-              try { await unlockOnline(user, pass, session, raw); }
+              try { await unlockOnline(user, pass, session, raw, !recovering); }
               finally { raw.fill(0); }
             },
           };
@@ -408,6 +421,10 @@ function rememberPage(restore?: () => void) {
 }
 
 async function selectSection(next: Section, previous?: VisitedPage) {
+  if (tutorial.value) {
+    tutorial.value = undefined;
+    window.scrollTo(0, 0);
+  }
   if (!previous && next === 'home' && workout.value) next = 'workout';
   if (!previous && next === section.value) return;
   const panel = workoutPanel.value;
@@ -426,6 +443,14 @@ async function selectSection(next: Section, previous?: VisitedPage) {
   window.scrollTo(0, previous?.scroll ?? 0);
 }
 
+async function exitTutorial(destination?: 'home' | 'plans' | 'free') {
+  await selectSection(destination === 'free' ? 'home' : destination ?? section.value);
+  if (destination === 'free' && !workout.value) {
+    await nextTick();
+    daysPanel.value?.pickExercise();
+  }
+}
+
 function backToCalories() {
   if (section.value !== 'calorie-settings') return;
   const previous = previousPages.value.at(-1);
@@ -441,6 +466,7 @@ const leaveApp = useAndroidBack(() => {
   if (!ready.value) return;
   return () => {
     if (busy.value) return;
+    if (tourPanel.value) return tourPanel.value.back();
     const local = daysPanel.value?.backAction ?? trainingPanel.value?.backAction ?? caloriePanel.value?.backAction;
     if (local) return local();
     const previous = previousPages.value.at(-1);
@@ -463,6 +489,7 @@ async function lock() {
   reconnectPassword = '';
   syncRequested = false;
   vault.value = undefined;
+  tutorial.value = undefined;
   rows.value = [];
   calorieRows.value = [];
   heightCm.value = undefined;
@@ -780,7 +807,7 @@ function offlineUnavailable() { offlineWarning.value = true; }
 function flushOnHide() { void workoutPanel.value?.flush(); }
 function visibilityChanged() {
   if (document.visibilityState === 'hidden') flushOnHide();
-  else if (workout.value && !transferActive.value && !document.querySelector('dialog[open]')) {
+  else if (workout.value && !tutorial.value && !transferActive.value && !document.querySelector('dialog[open]')) {
     if (section.value === 'workout') workoutPanel.value?.revealSet();
     else void selectSection('home');
   }
@@ -819,7 +846,7 @@ onUnmounted(() => {
       <div class="brand"><img :src="theme === 'dark' ? './icon-dark.svg' : './icon.svg'" width="36" height="36" alt="">OpenFit</div>
       <div v-if="vault" class="top-actions">
         <button v-if="section === 'calorie-settings'" class="quiet" type="button" @click="backToCalories">Back to calories</button>
-        <button v-else class="quiet" type="button" :aria-pressed="category === 'settings'"
+        <button v-else class="quiet" type="button" :aria-pressed="!tutorial && category === 'settings'" :disabled="practising"
           @click="selectSection(section === 'calories' ? 'calorie-settings' : 'settings')">Settings</button>
         <button v-if="!localOnly" class="quiet" type="button" :disabled="busy || syncing" @click="lock">Lock</button>
       </div>
@@ -869,7 +896,8 @@ onUnmounted(() => {
       <template v-else>
         <nav class="sections" aria-label="Sections">
           <button v-for="(label, key) in sections" :key="key" type="button" class="quiet"
-            :aria-current="category === key ? 'page' : undefined" :class="{ running: key === 'home' && workout }" @click="selectSection(key)">
+            :aria-current="(tutorial ? 'home' : category) === key ? 'page' : undefined" :disabled="practising"
+            :class="{ running: key === 'home' && workout }" @click="selectSection(key)">
             <span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path v-if="key === 'home'" transform="rotate(40 12 12)" d="M7 12h10M4 5h3v14H4zM1 8h3v8H1zM17 5h3v14h-3zM20 8h3v8h-3z"/>
               <path v-else-if="key === 'plans'" d="M12 6Q9 3 2 4V19Q9 18 12 21Q15 18 22 19V4Q15 3 12 6V21"/>
@@ -877,6 +905,8 @@ onUnmounted(() => {
             </svg></span>{{ label }}
           </button>
         </nav>
+        <FirstWorkoutTour v-if="tutorial" ref="tourPanel" v-model="tutorial" :running="!!workout" @exit="exitTutorial" />
+        <div v-show="!tutorial" class="screens">
         <template v-if="category === 'plans' || category === 'progress'">
           <h1>{{ sections[category] }}</h1>
           <div class="subnav" role="group" :aria-label="sections[category]">
@@ -938,6 +968,7 @@ onUnmounted(() => {
             <TrainingPlanPicker :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="dayRows" :training="trainingRows" />
             <DataTransfer v-if="vault" :vault="vault" :busy="busy || syncing || savingUnits || savingTheme" :restore="restoreData"
               @active="transferActive = $event" />
+            <button type="button" class="secondary replay-tour" :disabled="busy || transferActive" @click="tutorial = welcome()">Replay tutorial</button>
             <div v-if="!localOnly" class="password-setting">
               <button type="button" class="quiet disclosure" :aria-expanded="changePassword" :aria-controls="changePassword ? 'change-password-form' : undefined"
                 @click="changePassword = !changePassword">Change password</button>
@@ -1049,6 +1080,7 @@ onUnmounted(() => {
               </template>
             </HistoryList>
           </section>
+        </div>
         </div>
       </template>
     </main>

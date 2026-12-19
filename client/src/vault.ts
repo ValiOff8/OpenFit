@@ -160,7 +160,7 @@ export class Vault {
       };
       const vault = new Vault(deviceProfile, state, state.deviceKey);
       if (!saved) await vault.commit(state);
-      return { vault, release };
+      return { vault, release, firstLaunch: !saved };
     } catch (reason) {
       release();
       throw reason;

@@ -8,6 +8,7 @@ test('reopens the exact exercise and set across midnight, plan changes and parti
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const nav = (name: string) => page.getByRole('navigation').getByRole('button', { name, exact: true });
   await page.goto('/');
+  await button('Skip for now').click();
   await page.getByRole('button', { name: /Choose a plan/ }).click();
   await choosePlan(page, 'bb-upper-lower');
   await nav('Training').click();
@@ -69,6 +70,7 @@ test('reopens the exact exercise and set across midnight, plan changes and parti
 
 test('a free workout survives reopening with only reps, before any completed set', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('button', { name: /Train without a plan/ }).click();
   await page.getByRole('searchbox').fill('pushup');
   await page.getByRole('button', { name: 'Push-Up', exact: true }).click();

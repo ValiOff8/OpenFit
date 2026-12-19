@@ -14,6 +14,7 @@ export async function register(page: Page, name: string, navigate = true) {
   const code = await page.getByTestId('recovery-code').textContent();
   expect(code).toMatch(/^[a-zA-Z0-9_-]{43}$/);
   await page.getByRole('button', { name: 'Continue after saving the code' }).click();
+  await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
   await goToWeight(page);
   return code!;
