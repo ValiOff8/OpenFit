@@ -727,7 +727,34 @@ test('offline APK works on first launch in airplane mode and keeps entries after
 
     let page = await launch();
     expect(await page.evaluate(() => isSecureContext && 'HybridWebView' in window)).toBe(true);
-    const back = () => shell('input keyevent KEYCODE_BACK');
+    const keyboardOpen = async () => (await shell('dumpsys input_method | grep mInputShown')).includes('mInputShown=true');
+    const back = async () => {
+      // Android consumes Back while the soft keyboard is open. Test the app's own Back action after it closes.
+      if (await keyboardOpen()) {
+        await shell('input keyevent KEYCODE_BACK');
+        await expect.poll(keyboardOpen).toBe(false);
+      }
+      await shell('input keyevent KEYCODE_BACK');
+    };
+    await test.step('practise a set in airplane mode, then start with an empty history', async () => {
+      const tour = page.getByRole('region', { name: 'OpenFit tutorial' });
+      const tap = (name: string) => tour.getByRole('button', { name, exact: true }).click();
+      await tap('Take a quick tour');
+      await tap('Choose a plan');
+      await back();
+      await expect(tour).toContainText('Step 1 of 7');
+      await tap('Train without a plan');
+      await tap('Chest');
+      await tap('Flat Barbell Bench Press');
+      await tap('Log set');
+      await tap('Finish exercise');
+      await tap('Finish workout');
+      await expect(tour.getByRole('listitem')).toHaveText(/60 kg.*8 reps/);
+      await tap('Finish tour');
+      await tap('Explore OpenFit');
+      await expect(tour).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Workout history' })).toHaveCount(0);
+    });
     await checkBackNavigation(page, back);
     await checkExitPrompt(page, back);
     const foreground = /(?:topResumedActivity|mResumedActivity)[^\n]*org\.openfit\.offline/;

@@ -2,6 +2,14 @@
 
 OpenFit tracks strength training, body weight and calories on Android. It works offline from the first launch and keeps your entries encrypted on your device. No account is required.
 
+## First workout
+
+Choose **Take a quick tour** to try a sample training day or pick an exercise by muscle group. Practise logging a set, finishing the exercise and reviewing the workout summary. Practice sets stay out of your history and backups.
+
+OpenFit remembers your place in the tour on this device. If you restart the app, the example weights and reps reset. A real workout in progress always takes priority.
+
+Choose **Skip for now** to start training straight away. You can return to the tour under **Settings → General → Replay tutorial**.
+
 ## Features
 
 - Choose from 12 training plans, customise your training days or train without a plan.

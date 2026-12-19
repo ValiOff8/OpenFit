@@ -106,6 +106,8 @@ test('can skip, replay, go back and resume a sample plan without applying it', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await finish(page);
   await tap(page, 'Choose a plan');
+  await expect(page.getByRole('dialog', { name: 'Training plans' })).toBeVisible();
+  await tap(page, 'Close plans');
   await expect(page.getByLabel('Starting template')).toHaveText('My training days');
   await home(page);
   await expect(button(page, 'Train without a plan')).toBeVisible();

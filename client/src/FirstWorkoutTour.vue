@@ -107,12 +107,15 @@ watch(step, value => {
       <div v-else class="card">
         <h1>You’re ready to train!</h1>
         <p>Your practice workout wasn’t saved.</p>
-        <button v-if="running" type="button" @click="emit('exit', 'home')">Return to workout</button>
+        <template v-if="running">
+          <button type="button" @click="emit('exit', 'home')">Return to workout</button>
+          <button type="button" class="quiet" @click="emit('exit')">Back to settings</button>
+        </template>
         <template v-else>
           <button type="button" @click="emit('exit', 'plans')">Choose a plan</button>
           <button type="button" class="quiet outlined" @click="emit('exit', 'free')">Train without a plan</button>
+          <button type="button" class="quiet" @click="emit('exit', 'home')">Explore OpenFit</button>
         </template>
-        <button type="button" class="quiet" @click="emit('exit', 'home')">Explore OpenFit</button>
       </div>
     </div>
     <div v-else :key="step" class="practice">

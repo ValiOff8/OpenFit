@@ -14,6 +14,8 @@ const props = defineProps<{
   save: (preferences: PlanPreferences, apply?: boolean) => Promise<boolean>;
 }>();
 const open = ref(false);
+function browsePlans() { if (!props.busy) open.value = true; }
+defineExpose({ browsePlans });
 const plan = computed(() => planCatalog.plans.find(item => item.id === props.preferences.activeId));
 const schedule = computed(() => plan.value?.schedule);
 const startDate = computed(() => props.preferences.startDates[props.preferences.activeId] ?? localToday());
@@ -37,7 +39,7 @@ function changeStart(event: Event) {
     <div class="exercise-control" :class="{ 'starting-template': starting }">
       <label for="training-plan">{{ starting ? 'Starting template' : 'Training plan' }}</label>
       <button type="button" id="training-plan" class="catalog-trigger" :value="plan?.id ?? ''" :disabled="busy"
-        aria-haspopup="dialog" aria-describedby="plan-name" :aria-expanded="open" @click="open = true">
+        aria-haspopup="dialog" aria-describedby="plan-name" :aria-expanded="open" @click="browsePlans">
         <span id="plan-name">{{ plan?.name ?? 'My training days' }}</span>
         <span class="catalog-chevron" aria-hidden="true"></span>
       </button>

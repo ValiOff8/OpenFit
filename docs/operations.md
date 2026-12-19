@@ -1,6 +1,6 @@
 # OpenFit operations
 
-Both editions build from the same source. The Offline Android edition (`org.openfit.offline`) opens directly to the tracker and stores entries on the device. The self-hosted edition provides accounts and encrypted sync on the web and through the Android APK (`org.openfit.prototype`). Android can install both editions side by side, with separate local data.
+Both editions build from the same source. The Offline Android edition (`org.openfit.offline`) offers an optional practice workout on first launch and stores entries on the device. The self-hosted edition provides accounts and encrypted sync on the web and through the Android APK (`org.openfit.prototype`). Android can install both editions side by side, with separate local data.
 
 ## Linux server
 

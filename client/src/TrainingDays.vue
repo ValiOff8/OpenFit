@@ -40,6 +40,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ exercises: []; plans: []; home: []; undo: []; keepSchedule: []; start: [WorkoutDraft] }>();
 const planner = useTemplateRef<InstanceType<typeof WeeklyPlanner>>('planner');
+const picker = useTemplateRef<InstanceType<typeof TrainingPlanPicker>>('picker');
 const savedLibrary = ref(false);
 const exercises = computed(() => availableExercises(props.training));
 const weekConflicts = computed(() => props.days.filter(row => row.conflict && (row.local ?? row.remote ?? row.previous)?.weekly));
@@ -140,7 +141,8 @@ function afterWorkout(measuredAt?: string, completed?: WorkoutDraft) {
     summary.value = completed;
   }
 }
-defineExpose({ backAction, afterWorkout, pickExercise });
+function browsePlans() { (planner.value ?? picker.value)?.browsePlans(); }
+defineExpose({ backAction, afterWorkout, pickExercise, browsePlans });
 function startWorkout(id: string) {
   selectDay(id);
   if (choice.value && !choice.value.disabled) emit('start', beginTrainingDay(choice.value, date.value));
@@ -338,7 +340,7 @@ async function remove() {
     <button v-if="!plan && !form" type="button" class="quiet" @click="savedLibrary = false">← Your week</button>
     <div id="plan-details" class="card exercise-card">
       <template v-if="!form">
-        <TrainingPlanPicker v-if="plan" starting :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="props.days" :training="training" />
+        <TrainingPlanPicker v-if="plan" ref="picker" starting :preferences="planPreferences" :busy="busy || !!scheduleRow?.conflict" :save="chooseTemplate" :days="props.days" :training="training" />
         <div v-if="plan && canUndo" class="template-feedback"><span>Template applied.</span><button type="button" class="quiet" :disabled="busy" @click="emit('undo')">Undo</button></div>
         <h2 v-else>Saved training days</h2>
         <div class="exercise-toolbar">

@@ -449,10 +449,9 @@ async function selectSection(next: Section, previous?: VisitedPage) {
 
 async function exitTutorial(destination?: 'home' | 'plans' | 'free') {
   await selectSection(destination === 'free' ? 'home' : destination ?? section.value);
-  if (destination === 'free' && !workout.value) {
-    await nextTick();
-    daysPanel.value?.pickExercise();
-  }
+  await nextTick();
+  if (destination === 'free' && !workout.value) daysPanel.value?.pickExercise();
+  if (destination === 'plans') daysPanel.value?.browsePlans();
 }
 
 function backToCalories() {
