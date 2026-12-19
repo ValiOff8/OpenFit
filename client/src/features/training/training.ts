@@ -13,7 +13,7 @@ export interface TrainingSet {
 }
 
 // Written on Finish. Older entries have no durable workout identity.
-export interface CompletedWorkout {
+interface CompletedWorkout {
   id: string;
   name: string;
   position: number;

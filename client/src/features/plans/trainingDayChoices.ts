@@ -33,6 +33,8 @@ export function templateDays(plan?: PlanTemplate): TrainingDay[] {
   });
 }
 
+export type TrainingPlanView = ReturnType<typeof trainingPlanView>;
+
 export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSchedule | undefined,
   rows: SavedRecord<TrainingDay>[], training: SavedRecord<TrainingRecord>[]) {
   const exercises = new Map(availableExercises(training).map(item => [item.id, { id: item.id, name: exerciseOptionLabel(item) }]));
@@ -100,6 +102,8 @@ export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSch
 
 export function beginTrainingDay(choice: TrainingDayChoice, date: string) {
   const draft = beginWorkout(choice.day.name, choice.exercises, date);
-  draft.source = choice.day.weekly ? { dayId: choice.value } : choice.personal ? { dayId: choice.personal.row.id } : choice.day.template;
+  if (choice.day.weekly) draft.source = { dayId: choice.value };
+  else if (choice.personal) draft.source = { dayId: choice.personal.row.id };
+  else draft.source = choice.day.template;
   return draft;
 }

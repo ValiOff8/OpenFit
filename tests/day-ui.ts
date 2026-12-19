@@ -72,7 +72,7 @@ export async function choosePlan(page: Page, id: string) {
   await expect(picker).toBeHidden();
 }
 
-export async function savedDays(page: Page) {
+async function savedDays(page: Page) {
   const link = page.getByRole('button', { name: /Saved training days/ });
   if (await link.isVisible()) await link.click();
 }

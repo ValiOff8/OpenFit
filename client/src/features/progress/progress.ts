@@ -3,7 +3,7 @@ import type { TrainingRecord } from '../training/training';
 import { toDisplayWeight, weightUnit } from '../settings/units';
 import type { SavedRecord } from '../../shared/records';
 
-export interface ChartPoint {
+interface ChartPoint {
   id: string;
   value: number;
   measuredAt: string;

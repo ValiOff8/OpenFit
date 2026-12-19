@@ -4,7 +4,7 @@ import ConfirmDelete from '../../shared/components/ConfirmDelete.vue';
 import DayHistory from '../workouts/DayHistory.vue';
 import WorkoutSummary from '../workouts/WorkoutSummary.vue';
 import { beginWorkout, setTarget, type WorkoutDraft } from '../workouts/workout';
-import { beginTrainingDay, type trainingPlanView } from './trainingDayChoices';
+import { beginTrainingDay, type TrainingPlanView } from './trainingDayChoices';
 import WeeklyPlanner from './WeeklyPlanner.vue';
 import DayIconPicker from './DayIconPicker.vue';
 import ExerciseBrowser from '../training/ExerciseBrowser.vue';
@@ -23,7 +23,7 @@ import type { SavedRecord } from '../../shared/records';
 
 const props = defineProps<{
   days: SavedRecord<TrainingDay>[];
-  view: ReturnType<typeof trainingPlanView>;
+  view: TrainingPlanView;
   scheduleRow?: SavedRecord<WeekSchedule>;
   training: SavedRecord<TrainingRecord>[];
   busy: boolean;

@@ -59,7 +59,7 @@ const curves = {
   leg: [8.69, 10.69, 13.05, 15.79, 18.96, 22.59, 26.74],
 };
 type Model = keyof typeof curves;
-export interface WeightTarget { model: Model; range?: number[] }
+interface WeightTarget { model: Model; range?: number[] }
 
 export function weightTarget(exercise: DayExercise, catalog?: ExerciseChoice): WeightTarget | undefined {
   if (catalog && catalog.tracking !== 'weight_reps') return;
@@ -138,7 +138,7 @@ export function estimateWeight(model: Model, reps: number, profile: Equipment & 
   return { grams, rounded, percent, raw, stepGrams };
 }
 
-export function lastMatchingSet(rows: SavedRecord<TrainingRecord>[], exerciseId: string, workoutId: string, before: number, range?: number[]) {
+function lastMatchingSet(rows: SavedRecord<TrainingRecord>[], exerciseId: string, workoutId: string, before: number, range?: number[]) {
   let match: { set: TrainingSet; time: number } | undefined;
   for (const { id, data } of rows) {
     if (id === workoutId || data.kind !== 'session' || data.exerciseId !== exerciseId) continue;
