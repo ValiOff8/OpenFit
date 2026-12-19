@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useAndroidBack } from '../platform/androidBack';
-import type { Weight } from '../storage/encryption';
-import { Vault, type ViewRow } from '../storage/vault';
+import type { Weight } from '../features/bodyweight/weight';
+import { Vault } from '../storage/vault';
+import type { SavedRecord } from '../shared/records';
 import { dateTime, entryTime, toDateInput } from '../shared/utilities/format';
 import { savingTheme, setTheme, theme, themeSaveFailed } from '../features/settings/theme';
 import FirstWorkoutTour from '../features/tutorial/FirstWorkoutTour.vue';
@@ -48,18 +49,18 @@ const unitOptions = [
 const busy = ref(false);
 const error = ref('');
 const vault = shallowRef<Vault>();
-const rows = ref<ViewRow[]>([]);
+const rows = ref<SavedRecord<Weight>[]>([]);
 const heightCm = ref<number>();
-const calorieRows = ref<ViewRow<CalorieRecord>[]>([]);
+const calorieRows = ref<SavedRecord<CalorieRecord>[]>([]);
 const calorieSettingsRow = computed(() => calorieRows.value.find(row => row.id === calorieSettingsId));
 const calorieSettings = computed(() => {
-  const record = calorieSettingsRow.value?.local;
+  const record = calorieSettingsRow.value?.data;
   return record?.kind === 'settings' ? record : defaultCalorieSettings;
 });
-const trainingRows = ref<ViewRow<TrainingRecord>[]>([]);
-const dayRows = ref<ViewRow<TrainingDay>[]>([]);
-const scheduleRow = ref<ViewRow<WeekSchedule>>();
-const layout = computed(() => scheduleRow.value?.local);
+const trainingRows = ref<SavedRecord<TrainingRecord>[]>([]);
+const dayRows = ref<SavedRecord<TrainingDay>[]>([]);
+const scheduleRow = ref<SavedRecord<WeekSchedule>>();
+const layout = computed(() => scheduleRow.value?.data);
 const planPreferences = ref<PlanPreferences>({ activeId: '', startDates: {} });
 const planView = computed(() => trainingPlanView(planCatalog.plans.find(plan => plan.id === planPreferences.value.activeId),
   layout.value, dayRows.value, trainingRows.value));
@@ -113,7 +114,7 @@ const weightDialog = useTemplateRef<HTMLDialogElement>('weightDialog');
 const exitDialog = useTemplateRef<HTMLDialogElement>('exitDialog');
 const newWeight = ref(createWeightDraft());
 const editedWeight = ref(createWeightDraft());
-const editing = ref<ViewRow>();
+const editing = ref<SavedRecord<Weight>>();
 const showWeightSheet = ref(false);
 const sheetDraft = computed({
   get: () => editing.value ? editedWeight.value : newWeight.value,
@@ -123,8 +124,8 @@ let release: (() => void) | undefined;
 let refreshId = 0;
 
 const sorted = computed(() => [...rows.value].sort((a, b) =>
-  Date.parse(b.local.measuredAt) - Date.parse(a.local.measuredAt)));
-const measurements = computed(() => sorted.value.map(({ local, id }) => ({ ...local, id })));
+  Date.parse(b.data.measuredAt) - Date.parse(a.data.measuredAt)));
+const measurements = computed(() => sorted.value.map(({ data, id }) => ({ ...data, id })));
 const overallSeries = computed(() => trainingSeries(trainingRows.value, 'day'));
 const latest = computed(() => measurements.value[0]);
 const latestBmi = computed(() => latest.value && heightCm.value !== undefined
@@ -206,7 +207,7 @@ async function refresh() {
   const incoming = ++refreshId;
   const current = vault.value!;
   const [weights, training, days, preferences, calories] = await Promise.all([
-    current.view(), current.training(), current.days(), current.planPreferences(), current.calories(),
+    current.bodyWeight(), current.training(), current.days(), current.planPreferences(), current.calories(),
   ]);
   if (incoming === refreshId && current === vault.value) {
     rows.value = weights;
@@ -277,9 +278,9 @@ const leaveApp = useAndroidBack(() => {
   };
 });
 
-async function openWeight(row?: ViewRow) {
+async function openWeight(row?: SavedRecord<Weight>) {
   editing.value = row;
-  if (row) editedWeight.value = createWeightDraft(row.local);
+  if (row) editedWeight.value = createWeightDraft(row.data);
   error.value = '';
   showWeightSheet.value = true;
   await nextTick();
@@ -306,23 +307,23 @@ function saveCalorie(id: string, value: CalorieRecord, stamp: string | null) {
   });
 }
 
-function saveWeight(draft: WeightDraft, row?: ViewRow) {
+function saveWeight(draft: WeightDraft, row?: SavedRecord<Weight>) {
   void action(async () => {
     const grams = parseWeightGrams(draft.input, draft.system);
-    const measured = entryTime(draft.date, row?.local.measuredAt);
+    const measured = entryTime(draft.date, row?.data.measuredAt);
     if (!Number.isInteger(grams) || grams < 100 || grams > 500_000 || !Number.isFinite(measured.valueOf())) {
       throw new Error(`Enter a weight from ${weightInput(100)} to ${weightInput(500_000)} ${weightUnit.value} and a valid date and time.`);
     }
-    await vault.value!.save(row?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, row?.stamp);
+    await vault.value!.saveWeight(row?.id ?? crypto.randomUUID(), { grams, measuredAt: measured.toISOString() }, row?.stamp);
     if (!row) newWeight.value = createWeightDraft();
     weightDialog.value?.close();
     await refresh();
   });
 }
 
-function remove(row: ViewRow) {
+function remove(row: SavedRecord<Weight>) {
   void action(async () => {
-    await vault.value!.save(row.id, null, row.stamp);
+    await vault.value!.saveWeight(row.id, null, row.stamp);
     if (editing.value?.id === row.id) weightDialog.value?.close();
     await refresh();
   });
@@ -677,8 +678,8 @@ onUnmounted(() => {
                 <ul class="entries">
                   <li v-for="row in items" :key="row.id">
                     <div>
-                      <strong>{{ formatWeight(row.local.grams) }}</strong>
-                      <small><time :datetime="row.local.measuredAt">{{ formatDate(row.local) }}</time></small>
+                      <strong>{{ formatWeight(row.data.grams) }}</strong>
+                      <small><time :datetime="row.data.measuredAt">{{ formatDate(row.data) }}</time></small>
                     </div>
                     <div class="row-actions">
                       <button type="button" class="quiet" :disabled="busy" @click="openWeight(row)">Edit</button>

@@ -1,3 +1,4 @@
+import { isWeight, type Weight } from '../features/bodyweight/weight';
 import { isTrainingDay, isTrainingRecord, isWeekSchedule, scheduleId, type TrainingDay, type TrainingRecord, type WeekSchedule } from '../features/training/training';
 import { isCalorieRecord, type CalorieRecord } from '../features/calories/calories';
 
@@ -26,17 +27,6 @@ export async function open(key: CryptoKey, cipher: string, label: string) {
   const nonce = fromBase64(iv);
   if (nonce.length !== 12) throw new Error('Invalid encrypted entry.');
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce, additionalData: utf8.encode(label) }, key, fromBase64(bytes));
-}
-
-export interface Weight {
-  grams: number;
-  measuredAt: string;
-}
-
-export function isWeight(value: unknown): value is Weight {
-  const weight = value as Weight | null;
-  return !!weight && Number.isInteger(weight.grams) && weight.grams >= 100 && weight.grams <= 500_000 &&
-    typeof weight.measuredAt === 'string' && Number.isFinite(Date.parse(weight.measuredAt));
 }
 
 export const sealWeight = (key: CryptoKey, vaultId: string, id: string, weight: Weight) =>
@@ -102,18 +92,5 @@ export async function openStoredDay(key: CryptoKey, vaultId: string, id: string,
     return day;
   }
   if (!isTrainingDay(day)) throw new Error('Invalid encrypted training day.');
-  return day;
-}
-
-export async function openDay(key: CryptoKey, vaultId: string, id: string, cipher: string) {
-  const day = await openStoredDay(key, vaultId, id, cipher);
-  if ('targets' in day && day.targets?.some(target => target?.restSeconds !== undefined)) {
-    // Older versions saved a rest interval per exercise. Keep the remaining targets when copying or editing a day.
-    day.targets = day.targets.map(target => {
-      if (!target) return null;
-      const { restSeconds, ...targets } = target;
-      return Object.keys(targets).length ? targets : null;
-    });
-  }
   return day;
 }

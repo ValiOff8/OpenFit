@@ -43,6 +43,8 @@ aapt2 dump permissions android/bin/Offline/Debug/net10.0-android/org.openfit.off
 
 ## Test an update
 
+Before updating an existing installation, use **Export JSON** to keep a separate backup. The first launch upgrades the local IndexedDB database to version 2. It moves the encrypted entries into separate stores and retains the device key. If the upgrade fails, the transaction rolls back and **Retry opening local storage** starts it again. Earlier builds that request database version 1 cannot open the upgraded database.
+
 Use the same package ID (`org.openfit.offline`) and signing key for both builds. Install the earlier APK, log a measurement and start a workout. Install the new APK with `adb install -r`. Check that the measurement and the unfinished workout are still available, then finish the workout and check the saved sets in **Progress → Training**.
 
 ## Sign the Google Play bundle

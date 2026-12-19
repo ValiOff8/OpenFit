@@ -1,4 +1,4 @@
-import { isWeight, type Weight } from './encryption';
+import { isWeight, type Weight } from '../features/bodyweight/weight';
 import { isCalorieRecord, type CalorieRecord } from '../features/calories/calories';
 import { catalogById, catalogExercises } from '../features/training/exerciseCatalog';
 import { isExerciseTarget, isRecordId, isTrainingDay, isTrainingRecord, isWeekSchedule, maxDayExercises,

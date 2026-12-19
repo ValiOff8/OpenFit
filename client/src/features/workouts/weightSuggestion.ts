@@ -3,7 +3,7 @@ import { displayLocale, toDateInput } from '../../shared/utilities/format';
 import { maxSetGrams, parseSets, type TrainingRecord, type TrainingSet } from '../training/training';
 import type { DayExercise } from '../plans/trainingPlans';
 import { fromDisplayWeight, toDisplayWeight, weightUnit, type UnitSystem } from '../settings/units';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 import type { ExerciseDraft } from './workout';
 
 export const defaultReserve = 0;
@@ -138,15 +138,15 @@ export function estimateWeight(model: Model, reps: number, profile: Equipment & 
   return { grams, rounded, percent, raw, stepGrams };
 }
 
-export function lastMatchingSet(rows: ViewRow<TrainingRecord>[], exerciseId: string, workoutId: string, before: number, range?: number[]) {
+export function lastMatchingSet(rows: SavedRecord<TrainingRecord>[], exerciseId: string, workoutId: string, before: number, range?: number[]) {
   let match: { set: TrainingSet; time: number } | undefined;
-  for (const { id, local } of rows) {
-    if (id === workoutId || local.kind !== 'session' || local.exerciseId !== exerciseId) continue;
-    const time = Date.parse(local.measuredAt);
+  for (const { id, data } of rows) {
+    if (id === workoutId || data.kind !== 'session' || data.exerciseId !== exerciseId) continue;
+    const time = Date.parse(data.measuredAt);
     if (!(time <= before) || (match && time <= match.time)) continue;
     // A lighter extra set must not replace the last planned starting weight.
-    const working = local.sets.filter(set => !set.warmup);
-    for (let i = Math.min(working.length, local.workout?.plannedSets ?? working.length) - 1; i >= 0; i--) {
+    const working = data.sets.filter(set => !set.warmup);
+    for (let i = Math.min(working.length, data.workout?.plannedSets ?? working.length) - 1; i >= 0; i--) {
       const set = working[i];
       if (set.grams > 0 && (!range || set.reps >= range[0] && set.reps <= range[1])) {
         match = { set, time };
@@ -169,7 +169,7 @@ function sameSet(a: ReferenceSet, b?: ReferenceSet) {
 
 export function startingWeights(
   exercise: ExerciseDraft, catalog: ExerciseChoice | undefined,
-  history: ViewRow<TrainingRecord>[], saved: WeightProfile | undefined, workoutTime: Date,
+  history: SavedRecord<TrainingRecord>[], saved: WeightProfile | undefined, workoutTime: Date,
 ) {
   const target = weightTarget(exercise, catalog);
   const before = Math.min(Date.now(), workoutTime.valueOf());

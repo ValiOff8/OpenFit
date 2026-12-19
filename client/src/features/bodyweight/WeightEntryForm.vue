@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Weight } from '../../storage/encryption';
+import type { Weight } from './weight';
 import { toDateInput } from '../../shared/utilities/format';
 import { convertWeightInput, unitSystem, weightInput, weightUnit, type UnitSystem } from '../settings/units';
 

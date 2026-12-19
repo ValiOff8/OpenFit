@@ -4,24 +4,24 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { clockTime, commentLength, groupNameLength, mealGroups, shortDate, trackingDate, useCalorieDay,
   wholeCalories, type CalorieRecord, type CalorieSettings } from './calories';
 import { decimalNumber } from '../../shared/utilities/format';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 const props = defineProps<{
-  rows: ViewRow<CalorieRecord>[]; settings: CalorieSettings; busy: boolean;
+  rows: SavedRecord<CalorieRecord>[]; settings: CalorieSettings; busy: boolean;
   save: (id: string, record: CalorieRecord, stamp: string | null) => Promise<boolean>;
 }>();
 defineEmits<{ settings: [] }>();
 const day = useCalorieDay(() => props.settings.dayStartMinutes);
 const entries = computed(() => props.rows.flatMap(row => {
-  if (row.local.kind !== 'entry') return [];
-  const at = new Date(row.local.measuredAt);
-  return at >= day.value.start && at < day.value.end ? [{ id: row.id, entry: row.local, at }] : [];
+  if (row.data.kind !== 'entry') return [];
+  const at = new Date(row.data.measuredAt);
+  return at >= day.value.start && at < day.value.end ? [{ id: row.id, entry: row.data, at }] : [];
 }).sort((a, b) => b.at.getTime() - a.at.getTime()));
 const used = computed(() => entries.value.reduce((sum, { entry }) => sum + entry.kcal, 0));
 const groups = computed(() => {
   const names = new Map(mealGroups.map(name => [name.toLowerCase(), name]));
-  for (const { local } of props.rows) {
-    const name = local.kind === 'group' ? local.name : local.kind === 'entry' ? local.group : undefined;
+  for (const { data } of props.rows) {
+    const name = data.kind === 'group' ? data.name : data.kind === 'entry' ? data.group : undefined;
     if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
   }
   return [...names.values()];

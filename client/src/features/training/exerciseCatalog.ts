@@ -1,6 +1,6 @@
 import { displayLocale } from '../../shared/utilities/format';
 import type { TrainingRecord } from './training';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 export interface ExerciseChoice {
   id: string;
@@ -16,9 +16,9 @@ export const catalogExercises: ExerciseChoice[] = __OPENFIT_EXERCISES__;
 export const catalogById = new Map(catalogExercises.map(exercise => [exercise.id, exercise]));
 const catalogNames = new Set(catalogExercises.map(exercise => exercise.name.toLowerCase()));
 
-export function availableExercises(rows: ViewRow<TrainingRecord>[]): ExerciseChoice[] {
-  const personal = rows.flatMap(({ id, local }) =>
-    local.kind === 'exercise' ? [{ id, name: local.name, muscleGroup: local.muscleGroup }] : []
+export function availableExercises(rows: SavedRecord<TrainingRecord>[]): ExerciseChoice[] {
+  const personal = rows.flatMap(({ id, data }) =>
+    data.kind === 'exercise' ? [{ id, name: data.name, muscleGroup: data.muscleGroup }] : []
   );
   return [...personal, ...catalogExercises];
 }

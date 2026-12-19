@@ -1,8 +1,10 @@
 import { toDateInput } from '../../shared/utilities/format';
 import { countSets, describeSets, editSet, maxDayExercises, parseSets, type Exercise, type RecordedExercise, type SetDraft, type TrainingDay, type TrainingEntry, type TrainingRecord } from '../training/training';
 import type { DayExercise } from '../plans/trainingPlans';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 import type { WorkoutSuggestion } from './weightSuggestion';
+
+export class WorkoutChangedError extends Error {}
 
 type WorkoutSource = { dayId: string } | NonNullable<TrainingDay['template']>;
 export interface WorkoutAddition { custom?: Exercise }
@@ -124,7 +126,7 @@ export function resumeWorkout(draft: WorkoutDraft | LegacyDraft): WorkoutDraft {
 
 export function beginWorkout(name: string, exercises: DayExercise[], day?: string, recorded?: RecordedExercise[]): WorkoutDraft {
   const startedAt = recorded?.[0]?.entry.measuredAt ?? new Date().toISOString();
-  const local = toDateInput(startedAt);
+  const localDate = toDateInput(startedAt);
   const saved: WorkoutDraft['saved'] = {};
   const entries = exercises.map(exercise => {
     const previous = recorded?.find(record => record.entry.exerciseId === exercise.id);
@@ -134,7 +136,7 @@ export function beginWorkout(name: string, exercises: DayExercise[], day?: strin
   });
   return { version: 2, overview: true, name, startedAt, entries, saved, selected: entries[0].id,
     completedId: recorded?.[0]?.entry.workout?.id,
-    date: day && day !== local.slice(0, 10) ? day + local.slice(10) : null };
+    date: day && day !== localDate.slice(0, 10) ? day + localDate.slice(10) : null };
 }
 
 export interface RecordedWorkout {
@@ -144,13 +146,13 @@ export interface RecordedWorkout {
   exercises: RecordedExercise[];
 }
 
-export function recordedWorkouts(rows: ViewRow<TrainingRecord>[], day?: string): RecordedWorkout[] {
+export function recordedWorkouts(rows: SavedRecord<TrainingRecord>[], day?: string): RecordedWorkout[] {
   const groups = new Map<string, RecordedExercise[]>();
-  for (const { id, local, stamp } of rows) {
-    if (local.kind !== 'session' || day && toDateInput(local.measuredAt).slice(0, 10) !== day) continue;
-    const key = (local.workout?.id ?? 'legacy') + '/' + local.measuredAt;
+  for (const { id, data, stamp } of rows) {
+    if (data.kind !== 'session' || day && toDateInput(data.measuredAt).slice(0, 10) !== day) continue;
+    const key = (data.workout?.id ?? 'legacy') + '/' + data.measuredAt;
     const group = groups.get(key) ?? [];
-    group.push({ id, entry: local, stamp });
+    group.push({ id, entry: data, stamp });
     groups.set(key, group);
   }
   const workouts: RecordedWorkout[] = [];

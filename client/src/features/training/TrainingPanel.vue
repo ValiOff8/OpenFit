@@ -14,9 +14,9 @@ import { dateTime, entryTime, toDateInput } from '../../shared/utilities/format'
 import { trainingSeries } from '../progress/progress';
 import { blankSet, editSet, maxSetGrams, parseSets, type Exercise, type SetDraft, type TrainingEntry, type TrainingRecord } from './training';
 import { weightInput, weightUnit } from '../settings/units';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
-type TrainingRow = ViewRow<TrainingRecord>;
+type TrainingRow = SavedRecord<TrainingRecord>;
 const props = defineProps<{
   progress: boolean;
   running: boolean;
@@ -38,13 +38,13 @@ const sets = ref<SetDraft[]>([]);
 const error = ref(false);
 
 const personal = computed(() => props.rows.flatMap(row =>
-  row.local.kind === 'exercise' ? [{ row, exercise: row.local }] : []));
+  row.data.kind === 'exercise' ? [{ row, exercise: row.data }] : []));
 const personalChoices = computed<ExerciseChoice[]>(() => personal.value.map(({ row, exercise }) => ({
   id: row.id, name: exercise.name, muscleGroup: exercise.muscleGroup,
 })));
 const exercises = computed(() => [...personalChoices.value, ...catalogExercises]);
 const quickChoices = computed(() => {
-  const used = new Set(props.rows.flatMap(({ local }) => local.kind === 'session' ? [local.exerciseId] : []));
+  const used = new Set(props.rows.flatMap(({ data }) => data.kind === 'session' ? [data.exerciseId] : []));
   const catalog = catalogExercises.filter(item => used.has(item.id) || item.id === selected.value);
   return [...personalChoices.value, ...catalog].sort(compareExercises);
 });
@@ -54,7 +54,7 @@ const exerciseOptions = computed(() => quickChoices.value.map(item => ({
   value: item.id, label: exerciseOptionLabel(item),
 })));
 const history = computed(() => props.rows.flatMap(row => {
-  const session = row.local;
+  const session = row.data;
   return session.kind === 'session' && session.exerciseId === active.value?.id ? [{ row, session }] : [];
 }).sort((a, b) => Date.parse(b.session.measuredAt) - Date.parse(a.session.measuredAt)));
 const exerciseSeries = computed(() => trainingSeries(history.value.map(({ row }) => row), 'session'));

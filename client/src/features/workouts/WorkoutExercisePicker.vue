@@ -4,11 +4,11 @@ import ExerciseBrowser from '../training/ExerciseBrowser.vue';
 import ExerciseForm from '../training/ExerciseForm.vue';
 import { availableExercises, type ExerciseChoice } from '../training/exerciseCatalog';
 import type { Exercise, TrainingRecord } from '../training/training';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 import type { WorkoutAddition } from './workout';
 
 const props = defineProps<{
-  history: ViewRow<TrainingRecord>[];
+  history: SavedRecord<TrainingRecord>[];
   selectedIds: string[];
   busy: boolean;
   add: (exercise: ExerciseChoice, addition: WorkoutAddition) => Promise<void>;

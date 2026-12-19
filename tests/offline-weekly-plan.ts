@@ -7,19 +7,22 @@ test('a workout from an older template week follows its own day when a repeated 
   await page.clock.setFixedTime(new Date('2026-11-30T12:00:00'));
   await page.goto('/');
   await goToDays(page);
-  // Older profiles stored the selected template without individual weekly day records.
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (value, key) {
-      if (value.planPreferencesCipher && value.dayRows) {
-        IDBObjectStore.prototype.put = put;
-        const { dayRows, ...profile } = value;
-        return put.call(this, profile, key);
-      }
-      return put.call(this, value, key);
-    };
-  });
   await choosePlan(page, 'bb-push-pull-legs');
+  // Older profiles stored the selected template without individual weekly day records.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('openfit-v1');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = db.transaction('days', 'readwrite');
+    transaction.objectStore('days').clear();
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+  });
   await page.reload();
   await startDay(page);
   const names = await workoutNames(page);

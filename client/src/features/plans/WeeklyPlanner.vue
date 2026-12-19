@@ -11,11 +11,11 @@ import { blockTitle, localToday, scheduleIndex, type PlanPreferences, type PlanT
 import { weekdays, type TrainingDayChoice } from './trainingDayChoices';
 import type { Exercise, TrainingDay, TrainingRecord, WeekSchedule } from '../training/training';
 import { useListReorder } from '../../shared/utilities/useListReorder';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 const props = defineProps<{
-  slots: TrainingDayChoice[]; calendar: PlanTemplate; scheduleRow?: ViewRow<WeekSchedule>;
-  preferences: PlanPreferences; days: ViewRow<TrainingDay>[]; training: ViewRow<TrainingRecord>[]; busy: boolean;
+  slots: TrainingDayChoice[]; calendar: PlanTemplate; scheduleRow?: SavedRecord<WeekSchedule>;
+  preferences: PlanPreferences; days: SavedRecord<TrainingDay>[]; training: SavedRecord<TrainingRecord>[]; busy: boolean;
   chooseTemplate: (preferences: PlanPreferences, apply?: boolean) => Promise<boolean>; canUndo: boolean;
   saveWeekday: (index: number, day: TrainingDay, dayStamp: string | null, stamp: string | null) => Promise<boolean>;
   rearrange: (order: number[], stamp: string | null) => Promise<boolean>;
@@ -127,7 +127,7 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
             </table>
             <div class="week-detail-actions"><button class="quiet" type="button" :disabled="busy" :aria-label="'Move ' + label" @click="openMove(i)">Move day</button>
               <button type="button" class="secondary" :disabled="busy || unavailable(slot)" :aria-label="'Edit day for ' + label" @click="edit(i)">Edit day →</button></div>
-            <DayHistory v-if="!slot.day.rest && slot.exercises.length && training.some(row => row.local.kind === 'session')" :exercises="slot.exercises" :rows="training" />
+            <DayHistory v-if="!slot.day.rest && slot.exercises.length && training.some(row => row.data.kind === 'session')" :exercises="slot.exercises" :rows="training" />
           </template>
         </div>
       </article>

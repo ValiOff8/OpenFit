@@ -4,20 +4,20 @@ import { dateTime } from '../../shared/utilities/format';
 import HistoryList from '../../shared/components/HistoryList.vue';
 import SetHistory from '../training/SetHistory.vue';
 import type { TrainingEntry, TrainingRecord } from '../training/training';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 const props = defineProps<{
   exercises: { id: string; name: string }[];
-  rows: ViewRow<TrainingRecord>[];
+  rows: SavedRecord<TrainingRecord>[];
 }>();
 const expanded = ref('');
 const completed = computed(() => {
-  const sessions = new Map<string, { row: ViewRow<TrainingRecord>; session: TrainingEntry }[]>();
+  const sessions = new Map<string, { row: SavedRecord<TrainingRecord>; session: TrainingEntry }[]>();
   for (const row of props.rows) {
-    if (row.local.kind !== 'session') continue;
-    const list = sessions.get(row.local.exerciseId) ?? [];
-    list.push({ row, session: row.local });
-    sessions.set(row.local.exerciseId, list);
+    if (row.data.kind !== 'session') continue;
+    const list = sessions.get(row.data.exerciseId) ?? [];
+    list.push({ row, session: row.data });
+    sessions.set(row.data.exerciseId, list);
   }
   return props.exercises.flatMap(exercise => {
     const history = sessions.get(exercise.id);

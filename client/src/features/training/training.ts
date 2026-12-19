@@ -70,7 +70,7 @@ export interface WeekSchedule {
   planId: string;
   slots: string[];
   startDate: string;
-  // Reuse a template's day records on its next application. Another device may still reference its last schedule.
+  // Reuse the customised days when switching back to this template.
   inactiveSlots?: Record<string, string[]>;
 }
 export interface DayChange { id: string; day: TrainingDay | null; stamp: string | null }

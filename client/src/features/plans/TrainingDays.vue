@@ -18,14 +18,14 @@ import { editTargets, parseTargets, type TargetDraft } from './exerciseTargets';
 import { displayLocale, toDateInput } from '../../shared/utilities/format';
 import { maxDayExercises, maxExerciseName, type Exercise, type ExerciseTargets, type TrainingDay, type TrainingRecord, type WeekSchedule } from '../training/training';
 import { dayExercise, exerciseItems, localToday, nextTrainingDay, planCatalog, suggestedSession, type PlanPreferences } from './trainingPlans';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 
 const props = defineProps<{
-  days: ViewRow<TrainingDay>[];
+  days: SavedRecord<TrainingDay>[];
   view: ReturnType<typeof trainingPlanView>;
-  scheduleRow?: ViewRow<WeekSchedule>;
-  training: ViewRow<TrainingRecord>[];
+  scheduleRow?: SavedRecord<WeekSchedule>;
+  training: SavedRecord<TrainingRecord>[];
   busy: boolean;
   planPreferences: PlanPreferences;
   chooseTemplate: (preferences: PlanPreferences, apply?: boolean) => Promise<boolean>;

@@ -110,13 +110,13 @@ test('height changes recalculate old measurements and clearing height preserves 
 });
 
 test('daily totals combine working sets from separate entries and exclude warm-ups', () => {
-  const local: TrainingEntry = { kind: 'session', measuredAt: '2026-10-04T10:00:00Z',
+  const data: TrainingEntry = { kind: 'session', measuredAt: '2026-10-04T10:00:00Z',
     exerciseId: 'squat', sets: [{ grams: 50000, reps: 8 }] };
-  const row = { id: 'a', local, stamp: '1' };
+  const row = { id: 'a', data, stamp: '1' };
   const [volume, reps, sets] = trainingSeries([
     row,
-    { ...row, id: 'b', local: { ...local, sets: [{ grams: 60000, reps: 5 }] } },
-    { ...row, id: 'c', local: { ...local, sets: [{ grams: 20000, reps: 10, warmup: true }] } },
+    { ...row, id: 'b', data: { ...data, sets: [{ grams: 60000, reps: 5 }] } },
+    { ...row, id: 'c', data: { ...data, sets: [{ grams: 20000, reps: 10, warmup: true }] } },
   ], 'day');
   expect(volume.points).toMatchObject([{ value: 700 }]);
   expect(reps.points).toMatchObject([{ value: 13 }]);

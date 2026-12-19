@@ -6,11 +6,11 @@ import HistoryList from '../../shared/components/HistoryList.vue';
 import SetHistory from '../training/SetHistory.vue';
 import { countSets, describeSets, type TrainingRecord } from '../training/training';
 import { dayExercise } from '../plans/trainingPlans';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 import { beginWorkout, exerciseResult, recordedWorkouts, type RecordedWorkout, type WorkoutDraft } from '../workouts/workout';
 
 const props = defineProps<{
-  rows: ViewRow<TrainingRecord>[];
+  rows: SavedRecord<TrainingRecord>[];
   day?: string;
   active?: WorkoutDraft;
   busy: boolean;

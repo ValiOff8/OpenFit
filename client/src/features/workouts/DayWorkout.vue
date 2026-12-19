@@ -8,14 +8,17 @@ import WorkoutExercisePicker from './WorkoutExercisePicker.vue';
 import { maxDayExercises, parseSets, type TrainingEntry, type TrainingRecord, type WorkoutChange } from '../training/training';
 import { blockTitle, dayExercise } from '../plans/trainingPlans';
 import { beginTrainingDay, type TrainingDayChoice } from '../plans/trainingDayChoices';
-import { type ViewRow, WorkoutChangedError } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 import { startingWeights, type SaveWeightProfile, type WeightProfile } from './weightSuggestion';
-import { exerciseResult, hasInput, reached, workoutEntry, type ExerciseDraft, type WorkoutAddition, type WorkoutDraft } from './workout';
+import {
+  exerciseResult, hasInput, reached, workoutEntry, WorkoutChangedError,
+  type ExerciseDraft, type WorkoutAddition, type WorkoutDraft,
+} from './workout';
 
 const props = defineProps<{
   workout: WorkoutDraft;
   days: TrainingDayChoice[];
-  history: ViewRow<TrainingRecord>[];
+  history: SavedRecord<TrainingRecord>[];
   profiles?: Record<string, WeightProfile>;
   saveProfile: SaveWeightProfile;
   busy: boolean;

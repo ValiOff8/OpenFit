@@ -1,7 +1,7 @@
 import { toDateInput } from '../../shared/utilities/format';
 import type { TrainingRecord } from '../training/training';
 import { toDisplayWeight, weightUnit } from '../settings/units';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 export interface ChartPoint {
   id: string;
@@ -33,12 +33,12 @@ interface TrainingSample extends Omit<ChartPoint, 'value'> {
   sets: number;
 }
 
-export function trainingSeries(rows: readonly ViewRow<TrainingRecord>[], groupBy: 'session' | 'day'): ChartSeries[] {
+export function trainingSeries(rows: readonly SavedRecord<TrainingRecord>[], groupBy: 'session' | 'day'): ChartSeries[] {
   const daily = groupBy === 'day';
   const samples = new Map<string, TrainingSample>();
   const warmups: NonNullable<ChartSeries['warmups']> = [];
   for (const row of rows) {
-    const session = row.local;
+    const session = row.data;
     if (session.kind !== 'session') continue;
     const id = daily ? toDateInput(session.measuredAt).slice(0, 10) : row.id;
     const measuredAt = daily ? new Date(id + 'T00:00:00').toISOString() : session.measuredAt;

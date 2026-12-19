@@ -2,13 +2,13 @@ import { availableExercises, exerciseOptionLabel } from '../training/exerciseCat
 import { displayLocale } from '../../shared/utilities/format';
 import type { TrainingDay, TrainingRecord, WeekSchedule } from '../training/training';
 import { dayExercise, exerciseItems, planCatalog, sessionExercises, type DayExercise, type PlanTemplate } from './trainingPlans';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 import { beginWorkout, type WorkoutDraft } from '../workouts/workout';
 
 export interface TrainingDayChoice {
   value: string;
   day: TrainingDay;
-  personal?: { row: ViewRow<TrainingDay>; day: TrainingDay };
+  personal?: { row: SavedRecord<TrainingDay>; day: TrainingDay };
   exercises: DayExercise[];
   disabled: boolean;
 }
@@ -34,10 +34,10 @@ export function templateDays(plan?: PlanTemplate): TrainingDay[] {
 }
 
 export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSchedule | undefined,
-  rows: ViewRow<TrainingDay>[], training: ViewRow<TrainingRecord>[]) {
+  rows: SavedRecord<TrainingDay>[], training: SavedRecord<TrainingRecord>[]) {
   const exercises = new Map(availableExercises(training).map(item => [item.id, { id: item.id, name: exerciseOptionLabel(item) }]));
   const personalDays = rows.flatMap(row => {
-    const day = row.local;
+    const day = row.data;
     return !day.weekly ? [{ row, day }] : [];
   }).sort((a, b) => a.day.name.localeCompare(b.day.name, displayLocale) || a.row.id.localeCompare(b.row.id));
 
@@ -52,16 +52,16 @@ export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSch
 
   const rowsById = new Map(rows.map(row => [row.id, row]));
   function savedWorkoutDay(source: NonNullable<WorkoutDraft['source']>) {
-    let row: ViewRow<TrainingDay> | undefined;
+    let row: SavedRecord<TrainingDay> | undefined;
     if ('dayId' in source) row = rowsById.get(source.dayId);
     else {
-      const matches = rows.filter(({ local }) => local.template?.planId === source.planId && local.template.sessionId === source.sessionId);
-      const personal = matches.filter(({ local }) => !local.weekly);
+      const matches = rows.filter(({ data }) => data.template?.planId === source.planId && data.template.sessionId === source.sessionId);
+      const personal = matches.filter(({ data }) => !data.weekly);
       const candidates = personal.length ? personal : matches;
       if (candidates.length === 1) row = candidates[0];
     }
     if (!row) return;
-    const day = row.local;
+    const day = row.data;
     const members = day.rest ? [] : choice(row.id, day).exercises;
     // Keep the workout intact if a referenced custom exercise is missing.
     if (!day.rest && members.length !== day.exerciseIds.length) return;
@@ -82,7 +82,7 @@ export function trainingPlanView(plan: PlanTemplate | undefined, layout: WeekSch
   const defaults = templateDays(plan);
   const slots = (layout?.slots ?? defaults.map((_, i) => 'initial-' + i)).map((id, i) => {
     const row = rowsById.get(id);
-    if (row) return choice(id, row.local, { row, day: row.local });
+    if (row) return choice(id, row.data, { row, day: row.data });
     const seed = defaults[i];
     if (!layout && seed?.template) {
       const legacy = legacySession(seed.template.sessionId);

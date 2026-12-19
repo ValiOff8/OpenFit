@@ -5,13 +5,13 @@ import { catalogById, exerciseOptionLabel, fold } from '../training/exerciseCata
 import { displayLocale } from '../../shared/utilities/format';
 import type { TrainingDay, TrainingRecord } from '../training/training';
 import { planCatalog, planGroups, sessionExercises, type PlanTemplate } from './trainingPlans';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 const props = defineProps<{
   plan?: PlanTemplate;
   applyTemplate?: boolean;
-  days: ViewRow<TrainingDay>[];
-  training: ViewRow<TrainingRecord>[];
+  days: SavedRecord<TrainingDay>[];
+  training: SavedRecord<TrainingRecord>[];
   choose: (id: string) => Promise<boolean>;
 }>();
 defineEmits<{ close: [] }>();
@@ -72,12 +72,12 @@ const strip = computed(() => {
   }));
 });
 
-const personalDays = computed(() => props.days.flatMap(({ local }) => !local.weekly ? [local] : [])
+const personalDays = computed(() => props.days.flatMap(({ data }) => !data.weekly ? [data] : [])
   .sort((a, b) => a.name.localeCompare(b.name, displayLocale)));
 const exerciseNames = computed(() => {
   const names = new Map(Array.from(catalogById, ([id, item]) => [id, item.name]));
-  for (const { id, local } of props.training) {
-    if (local.kind === 'exercise') names.set(id, exerciseOptionLabel({ id, name: local.name }));
+  for (const { id, data } of props.training) {
+    if (data.kind === 'exercise') names.set(id, exerciseOptionLabel({ id, name: data.name }));
   }
   return names;
 });

@@ -3,14 +3,14 @@ import { computed, ref } from 'vue';
 import PlanBrowser from './PlanBrowser.vue';
 import type { TrainingDay, TrainingRecord } from '../training/training';
 import { localToday, planCatalog, type PlanPreferences } from './trainingPlans';
-import type { ViewRow } from '../../storage/vault';
+import type { SavedRecord } from '../../shared/records';
 
 const props = defineProps<{
   preferences: PlanPreferences;
   busy: boolean;
   starting?: boolean;
-  days: ViewRow<TrainingDay>[];
-  training: ViewRow<TrainingRecord>[];
+  days: SavedRecord<TrainingDay>[];
+  training: SavedRecord<TrainingRecord>[];
   save: (preferences: PlanPreferences, apply?: boolean) => Promise<boolean>;
 }>();
 const open = ref(false);
