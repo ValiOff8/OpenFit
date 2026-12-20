@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue';
 import ConfirmDelete from '../../shared/components/ConfirmDelete.vue';
 import SetInputs from '../training/SetInputs.vue';
 import SetSuggestion from './SetSuggestion.vue';
+import RestTimer from './RestTimer.vue';
 import { blankSet, countSets, maxSetGrams, maxSets, numberedSets, parseSets, type SetDraft } from '../training/training';
 import { convertWeightInput, weightInput, weightUnit } from '../settings/units';
 import type { SaveWeightProfile, StartingWeights } from './weightSuggestion';
@@ -19,6 +20,7 @@ const editor = useTemplateRef<HTMLFieldSetElement>('editor');
 const warning = useTemplateRef<HTMLDialogElement>('warning');
 const invalid = ref(false);
 const expanded = ref(false);
+const lastLog = ref<{ id: string; time: number }>();
 const rows = computed(() => numberedSets(props.entry.sets));
 const count = computed(() => countSets(props.entry.sets).working);
 const full = computed(() => reached(props.entry));
@@ -80,6 +82,7 @@ function log() {
   } else {
     if (!set.warmup && props.entry.suggestion) delete props.entry.suggestion.reserve;
     props.entry.sets.push(set);
+    lastLog.value = { id: set.id, time: Date.now() };
     props.entry.extraOpen = false;
     expanded.value = false;
   }
@@ -125,6 +128,7 @@ function resolveDraft(save: boolean) {
     <div class="card set-result">
       <div class="result-heading">
         <strong>{{ editing ? 'Edit ' : '' }}{{ label }}{{ !current.warmup && extra(rows[editIndex]?.ordinal ?? count + 1) ? ' · Extra' : '' }}</strong>
+        <RestTimer v-if="!editing && lastLog && lastLog.id === entry.sets.at(-1)?.id" :since="lastLog.time" />
         <ConfirmDelete v-if="editing" label="Remove set" question="Remove this logged set?" :disabled="busy" @confirm="remove" />
       </div>
       <SetSuggestion v-if="!editing && !current.warmup && weights" :key="'suggestion-' + current.id"

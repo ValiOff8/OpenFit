@@ -37,6 +37,20 @@ async function failNextWrite(page: Page) {
   });
 }
 
+test('rest time starts with a new set and resets between sets', async ({ page }) => {
+  await startMonday(page);
+  const timer = page.getByRole('timer', { name: 'Rest time' });
+  await expect(timer).toHaveCount(0);
+  await set(page, 40, 8);
+  await expect(timer).toHaveText('Rest 0:00');
+  await page.clock.setFixedTime(new Date('2026-11-30T17:31:03+01:00'));
+  await expect(timer).toHaveText('Rest 1:03');
+  await set(page, 40, 7);
+  await expect(timer).toHaveText('Rest 0:00');
+  await button(page, 'Finish exercise').click();
+  await expect(timer).toHaveCount(0);
+});
+
 test('editing the active plan day updates the workout and keeps logged sets, partial input and workout-only additions', async ({ page }) => {
   await startMonday(page);
   const list = await overview(page);
