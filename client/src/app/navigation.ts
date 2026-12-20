@@ -95,11 +95,10 @@ export function useNavigation(data: AppData) {
     window.scrollTo(0, previous?.scroll ?? 0);
   }
 
-  async function exitTutorial(destination?: 'home' | 'plans' | 'free') {
+  async function exitTutorial(destination?: 'home' | 'free') {
     await selectSection(destination === 'free' ? 'home' : destination ?? section.value);
     await nextTick();
     if (destination === 'free' && !workout.value) daysPanel.value?.pickExercise();
-    if (destination === 'plans') daysPanel.value?.browsePlans();
   }
 
   function backToCalories() {

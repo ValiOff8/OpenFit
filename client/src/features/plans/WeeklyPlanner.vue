@@ -59,8 +59,7 @@ function closeEditor() {
   editing.value = undefined;
   void nextTick(() => list.value?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus());
 }
-const picker = useTemplateRef<InstanceType<typeof TrainingPlanPicker>>('picker');
-defineExpose({ backAction: computed(() => editing.value ? closeEditor : undefined), browsePlans: () => picker.value?.browsePlans() });
+defineExpose({ backAction: computed(() => editing.value ? closeEditor : undefined) });
 async function move(from: number, to: number) {
   if (props.busy || from === to || !visible.value[from]?.slot || !visible.value[to]?.slot) return;
   const positions = visible.value.filter(row => row.index !== undefined).map(row => row.index!);
@@ -96,7 +95,7 @@ const repsOnly = computed(() => expandedTargets.value.every(exercise => exercise
   <PlanDayEditor v-if="editing" :key="editing.index" :weekday="editing.weekday" :initial="editing.day" :exercises="catalog"
     :busy="busy" :save="save" :save-exercise="saveExercise" @close="closeEditor" />
   <section v-else class="weekly-planner" aria-label="Weekly plan">
-    <TrainingPlanPicker ref="picker" starting :preferences="preferences" :days="days" :training="training" :busy="busy" :save="chooseTemplate" />
+    <TrainingPlanPicker starting :preferences="preferences" :days="days" :training="training" :busy="busy" :save="chooseTemplate" />
     <div v-if="canUndo" class="template-feedback"><span>Template applied.</span><button type="button" class="quiet" :disabled="busy" @click="emit('undo')">Undo</button></div>
     <div class="week-heading"><h2>Your week</h2><small>{{ count }} training {{ count === 1 ? 'day' : 'days' }} · {{ restCount }} rest {{ restCount === 1 ? 'day' : 'days' }}</small></div>
     <FeatureTip v-if="count" feature="week">Hold and drag a day to move it, or open the day and choose Move day.</FeatureTip>

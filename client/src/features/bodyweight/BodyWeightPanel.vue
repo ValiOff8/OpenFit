@@ -8,6 +8,7 @@ import { bodyMassIndex } from '../progress/progress';
 import { formatWeight, parseWeightGrams, weightInput, weightUnit } from '../settings/units';
 import BmiScale from './BmiScale.vue';
 import BodyWeightTrend from './BodyWeightTrend.vue';
+import FeatureTip from '../tutorial/FeatureTip.vue';
 import WeightEntryForm, { createWeightDraft, type WeightDraft } from './WeightEntryForm.vue';
 import type { Weight } from './weight';
 
@@ -109,6 +110,7 @@ defineExpose({ latest, openWeight, showWeightSheet });
         <strong v-if="latest" class="latest">{{ formatWeight(latest.grams) }}</strong>
       </div>
       <p v-if="latest" class="muted">Latest measurement · {{ formatDate(latest) }}</p>
+        <FeatureTip feature="bodyweight">Log your weight here. Change the date to add an earlier measurement and see how your weight changes over time.</FeatureTip>
       <WeightEntryForm id="weight" v-model="newWeight" :busy="busy" submit-label="Log body weight" @save="saveWeight(newWeight)" />
       <BmiScale :value="latestBmi" :has-height="heightCm !== undefined" @add-height="emit('personal')" />
     </section>

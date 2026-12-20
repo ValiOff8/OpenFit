@@ -21,7 +21,8 @@ import { formatWeight, savingUnits, unitsSaveFailed } from '../features/settings
 import TrainingPanel from '../features/training/TrainingPanel.vue';
 import FirstWorkoutTour from '../features/tutorial/FirstWorkoutTour.vue';
 import { provideFeatureTips } from '../features/tutorial/featureTips';
-import { initialTutorial, rememberTutorial, welcome } from '../features/tutorial/tutorial';
+import FeatureTip from '../features/tutorial/FeatureTip.vue';
+import { readCheckpoint, welcome, type TutorialProgress } from '../features/tutorial/tutorial';
 import DayHistory from '../features/workouts/DayHistory.vue';
 import DayWorkout from '../features/workouts/DayWorkout.vue';
 import { useWorkout } from '../features/workouts/useWorkout';
@@ -55,21 +56,35 @@ const latest = computed(() => weightPanel.value?.latest);
 const overallSeries = computed(() => trainingSeries(trainingRows.value, 'day'));
 
 const loadTips = provideFeatureTips();
-const practising = computed(() => !!tutorial.value && tutorial.value.step > 0 && tutorial.value.step <= 7);
+const paused = ref<TutorialProgress>();
+const inSetup = computed(() => tutorial.value && (tutorial.value.screen !== 'frequency' || !!tutorial.value.week));
+const hasPlan = computed(() => !!planPreferences.value.activeId || dayRows.value.some(row => row.data.weekly && !row.data.rest));
 
-watch(tutorial, (next, previous) => {
-  // Replaying over an active workout must never take precedence over resuming it.
-  if (!previous || !vault.value || workout.value) return;
-  void rememberTutorial(vault.value.id, next).catch(() => {
+watch([tutorial, paused], ([active, pending], [previous, wasPaused]) => {
+  if ((!previous && !wasPaused) || !vault.value) return;
+  const progress = active ?? pending;
+  void vault.value.saveTutorialDraft(progress ? { progress, paused: !!pending } : undefined).catch(() => {
     error.value = 'Could not save your tutorial progress on this device.';
   });
-});
+}, { deep: true });
+
+function pauseTutorial() {
+  paused.value = tutorial.value;
+  void exitTutorial('home');
+}
+function openTutorial() {
+  tutorial.value = paused.value ?? welcome();
+  paused.value = undefined;
+}
 
 function openDeviceVault() {
   void data.open(async (id, firstLaunch) => {
     await loadTips(id, firstLaunch);
+    const saved = await data.currentVault().tutorialDraft().then(readCheckpoint).catch(() => undefined);
+    if (saved && (workout.value || saved.paused)) paused.value = saved.progress;
+    else if (saved) tutorial.value = saved.progress;
+    else if (firstLaunch && !workout.value) tutorial.value = welcome();
     if (workout.value) await selectSection('workout');
-    else tutorial.value = await initialTutorial(id, firstLaunch);
   });
 }
 
@@ -80,6 +95,7 @@ async function restoreData(backup: BackupData) {
 
     // Discard cached editors only once the entire replacement is durable.
     workout.value = undefined;
+    paused.value = undefined;
     dataRevision.value++;
     plan.clearUndo();
     navigation.resetHistory();
@@ -101,8 +117,9 @@ onMounted(openDeviceVault);
     <header class="top">
       <div class="brand"><img :src="theme === 'dark' ? './icon-dark.svg' : './icon.svg'" width="36" height="36" alt="">OpenFit</div>
       <div v-if="vault" class="top-actions">
-        <button v-if="section === 'calorie-settings'" class="quiet" type="button" @click="backToCalories">Back to calories</button>
-        <button v-else class="quiet" type="button" :aria-pressed="!tutorial && category === 'settings'" :disabled="practising"
+        <button v-if="inSetup" class="quiet" type="button" :disabled="busy" @click="pauseTutorial">Pause</button>
+        <button v-else-if="section === 'calorie-settings'" class="quiet" type="button" @click="backToCalories">Back to calories</button>
+        <button v-else class="quiet" type="button" :aria-pressed="!tutorial && category === 'settings'"
           @click="selectSection(section === 'calories' ? 'calorie-settings' : 'settings')">Settings</button>
       </div>
     </header>
@@ -119,9 +136,9 @@ onMounted(openDeviceVault);
 
       <p v-else-if="!ready" role="status">{{ error ? '' : 'Opening local storage…' }}</p>
       <template v-else>
-        <nav class="sections" aria-label="Sections">
+        <nav v-show="!inSetup" class="sections" aria-label="Sections">
           <button v-for="(label, key) in sections" :key="key" type="button" class="quiet"
-            :aria-current="(tutorial ? 'home' : category) === key ? 'page' : undefined" :disabled="practising"
+            :aria-current="(tutorial ? 'home' : category) === key ? 'page' : undefined"
             :class="{ running: key === 'home' && workout }" @click="selectSection(key)">
             <span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path v-if="key === 'home'" transform="rotate(40 12 12)" d="M7 12h10M4 5h3v14H4zM1 8h3v8H1zM17 5h3v14h-3zM20 8h3v8h-3z"/>
@@ -130,8 +147,10 @@ onMounted(openDeviceVault);
             </svg></span>{{ label }}
           </button>
         </nav>
-        <FirstWorkoutTour v-if="tutorial" ref="tourPanel" v-model="tutorial" :running="!!workout" @exit="exitTutorial" />
+        <FirstWorkoutTour v-if="tutorial" ref="tourPanel" v-model="tutorial" :running="!!workout" :busy="busy" :training="trainingRows"
+          :has-plan="hasPlan" :save="plan.saveTutorialPlan" @pause="pauseTutorial" @exit="exitTutorial" />
         <div v-show="!tutorial" class="screens">
+          <button v-if="paused && section === 'home' && !workout" class="secondary replay-tour" type="button" @click="openTutorial">Resume tutorial</button>
           <template v-if="category === 'plans' || category === 'progress'">
             <h1>{{ sections[category] }}</h1>
             <div class="subnav" role="group" :aria-label="sections[category]">
@@ -168,7 +187,7 @@ onMounted(openDeviceVault);
               <TrainingPlanPicker :preferences="planPreferences" :busy="busy" :save="chooseTemplate" :days="dayRows" :training="trainingRows" />
               <DataTransfer v-if="vault" :vault="vault" :busy="busy || savingUnits || savingTheme" :restore="restoreData"
                 @active="transferActive = $event" />
-              <button type="button" class="secondary replay-tour" :disabled="busy || transferActive" @click="tutorial = welcome()">Replay tutorial</button>
+              <button type="button" class="secondary replay-tour" :disabled="busy || transferActive" @click="openTutorial">{{ paused ? 'Resume tutorial' : 'Replay tutorial' }}</button>
             </template>
           </section>
 
@@ -176,6 +195,7 @@ onMounted(openDeviceVault);
             <CalorieTracker v-if="section === 'calories'" ref="caloriePanel" :rows="calorieRows" :settings="calorieSettings" :busy="busy"
               :save="saveCalorie" @settings="selectSection('calorie-settings')" />
           </KeepAlive>
+          <FeatureTip v-if="trainingProgress" feature="progress">Select an exercise to see its history, or open Overall to compare your training across workouts.</FeatureTip>
           <ProgressChart v-if="section === 'overall'" daily-totals title="All exercises" subject="All exercises"
             :series="overallSeries" singular="training day" plural="training days"
             empty-message="Log your first set to see progress across all exercises.">

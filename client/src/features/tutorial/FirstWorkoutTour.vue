@@ -1,259 +1,284 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
-import DayIcon from '../plans/DayIcon.vue';
-import SetHistory from '../training/SetHistory.vue';
-import SetInputs from '../training/SetInputs.vue';
+import type { SavedRecord } from '../../shared/records';
+import PlanDayEditor from '../plans/PlanDayEditor.vue';
+import type { DraftWeek } from '../plans/useTrainingPlan';
+import type { PlanTemplate } from '../plans/trainingPlans';
+import { availableExercises } from '../training/exerciseCatalog';
+import type { Exercise, TrainingDay, TrainingRecord } from '../training/training';
+import ChangeDay from './ChangeDay.vue';
+import PlanSuggestions from './PlanSuggestions.vue';
+import PracticeWorkout from './PracticeWorkout.vue';
+import TourWeek from './TourWeek.vue';
 import TutorialArt from './TutorialArt.vue';
-import { catalogById, catalogExercises, muscleGroups } from '../training/exerciseCatalog';
-import { blankSet, maxSetGrams, parseSets, type TrainingSet } from '../training/training';
-import { planCatalog, sessionExercises } from '../plans/trainingPlans';
-import { unitSystem, weightInput, weightUnit } from '../settings/units';
-import type { TutorialProgress } from './tutorial';
+import { cadence, dayLabels, newWeek, places, scheduled, templates } from './tourPlan';
+import type { Screen, TutorialProgress } from './tutorial';
 
-defineProps<{ running: boolean }>();
+const props = defineProps<{
+  running: boolean; busy: boolean; hasPlan: boolean; training: SavedRecord<TrainingRecord>[];
+  save: (week: DraftWeek) => Promise<boolean>;
+}>();
 const progress = defineModel<TutorialProgress>({ required: true });
-const emit = defineEmits<{ exit: [destination?: 'home' | 'plans' | 'free'] }>();
-const step = computed(() => progress.value.step);
+const emit = defineEmits<{ exit: [destination?: 'home' | 'free']; pause: [] }>();
 const page = useTemplateRef<HTMLElement>('page');
-const editor = useTemplateRef<HTMLFormElement>('editor');
-
-// Use a small sample of the built-in catalogue, independent of the user's plan and exercises.
-const days = ['gym-upper-a', 'gym-lower-a'].map(id => {
-  const session = planCatalog.sessions[id];
-  return { name: session.name, icon: id === 'gym-upper-a' ? 'dumbbell' : 'quads',
-    exercises: sessionExercises(session).slice(0, 3).map(key => catalogById.get(key)!) };
+const discard = useTemplateRef<HTMLDialogElement>('discard');
+const replace = useTemplateRef<HTMLDialogElement>('replace');
+const confirmSave = useTemplateRef<HTMLDialogElement>('confirmSave');
+const screen = computed(() => progress.value.screen);
+const section = computed(() => {
+  switch (screen.value) {
+    case 'customise': return 1;
+    case 'practice': case 'switch': case 'move': return 2;
+    case 'finish': return 3;
+    default: return 0;
+  }
 });
-const muscles = muscleGroups.filter(group => ['chest', 'back', 'quads'].includes(group.key)).map(group => ({
-  name: group.label, icon: group.key, exercises: catalogExercises.filter(item => item.muscleGroup === group.key).slice(0, 3),
-}));
-const groups = computed(() => progress.value.planned ? days : muscles);
-const group = computed(() => groups.value[progress.value.group] ?? groups.value[0]);
-const exercise = computed(() => group.value.exercises[progress.value.exercise] ?? group.value.exercises[0]);
+const week = computed(() => progress.value.week);
+const editing = computed(() => progress.value.editing);
+const template = computed(() => templates.find(plan => plan.id === week.value?.planId));
+const title = computed(() => template.value?.name ?? 'My training days');
+const count = computed(() => scheduled(week.value?.days ?? []).length);
+const exercises = computed(() => [
+  ...Object.entries(week.value?.exercises ?? {}).map(([id, exercise]) => ({ id, ...exercise })),
+  ...availableExercises(props.training),
+]);
+const history = ref<TrainingDay[][]>(!progress.value.free && progress.value.undoDays ? [progress.value.undoDays] : []);
+const sample = ref(newWeek(templates.find(plan => plan.id === 'bb-upper-lower')));
+const example = computed(() => progress.value.free ? sample.value : week.value!);
+const nextPlan = ref<PlanTemplate>();
 
-function sampleSet() {
-  const barbell = exercise.value.barbell;
-  const weight = unitSystem.value === 'metric' ? (barbell ? '60' : '10') : (barbell ? '135' : '20');
-  return { ...blankSet(), weight, weightSystem: unitSystem.value, reps: '8' };
-}
-const draft = ref(sampleSet());
-const logged = ref<TrainingSet[]>(Array.from({ length: progress.value.sets }, () => parseSets([sampleSet()])![0]));
-const invalid = ref(false);
-const showEditor = computed(() => step.value === 4 || step.value === 5 && logged.value.length < 2);
-
-function go(next: number, choices?: Partial<TutorialProgress>) {
-  invalid.value = false;
-  if (next < 5) logged.value = [];
-  progress.value = { ...progress.value, step: next, sets: logged.value.length, ...choices };
+function go(screen: Screen, changes?: Partial<TutorialProgress>) {
+  progress.value = { ...progress.value, screen, ...changes };
 }
 function back() {
-  if (step.value === 0 || step.value === 8) emit('exit');
-  else go(step.value - 1);
+  if (props.busy) return;
+  if (editing.value) return closeDay();
+  switch (screen.value) {
+    case 'frequency': return leave();
+    case 'place': return go('frequency');
+    case 'plans': return go('place');
+    case 'customise': return go(progress.value.reviewing && count.value ? 'finish' : 'plans');
+    case 'practice':
+      if (progress.value.practiceStep) return go('practice', { practiceStep: progress.value.practiceStep - 1 });
+      return go(progress.value.free ? 'plans' : 'customise');
+    case 'switch': return go('practice', { practiceStep: 9 });
+    case 'move': return go('switch');
+    case 'finish': return go(progress.value.skipped ? progress.value.free ? 'plans' : 'customise' : 'move');
+  }
+}
+function escape(event: KeyboardEvent) {
+  if (document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  back();
 }
 defineExpose({ back });
 
-function log() {
-  const sets = parseSets([draft.value]);
-  if (!sets) { invalid.value = true; return; }
-  logged.value.push(sets[0]);
-  draft.value = { ...draft.value, id: crypto.randomUUID() };
-  go(5);
-}
-function enter(event: KeyboardEvent) {
-  if (!(event.target instanceof HTMLInputElement)) return;
-  event.preventDefault();
-  if (event.target.inputMode === 'decimal') editor.value?.querySelector<HTMLInputElement>('[inputmode="numeric"]')?.focus();
-  else log();
+function leave() {
+  if (week.value) discard.value?.showModal();
+  else emit('exit');
 }
 
-const tip = computed(() => {
-  switch (step.value) {
-    case 1: return ['Start a workout', 'Choose either route to practise. Your training plan won’t change.'];
-    case 2: return progress.value.planned
-      ? ['Pick a training day', 'Try a day from a sample plan. You can edit your own week in Plans & exercises.']
-      : ['Find an exercise', 'Pick a muscle group to see a few exercises. You can also search by name in Plans & exercises.'];
-    case 3: return ['Choose an exercise', 'Tap one exercise to try logging a set with example numbers.'];
-    case 4: return ['Log your first set', 'Tap Log set to try it. This won’t affect your history.'];
-    case 5: return ['Finish the exercise', logged.value.length === 1
-      ? 'Log another set or tap Finish exercise.' : 'Tap Finish exercise to return to the workout.'];
-    case 6: return ['Finish your workout', 'Tap Finish workout to end the session and see your summary.'];
-    default: return ['Find your progress', 'Review real sets in Progress → Training. In Settings you can change units and export a backup.'];
-  }
-});
+function choose(item?: PlanTemplate) {
+  nextPlan.value = item;
+  if (week.value) replace.value?.showModal();
+  else startDraft();
+}
+function startDraft() {
+  replace.value?.close();
+  history.value = [];
+  go('customise', { week: newWeek(nextPlan.value), free: false, skipped: false, practiceStep: 0, reviewing: false, undoDays: undefined });
+}
+function editPlan(review = false) {
+  if (progress.value.free) history.value = progress.value.undoDays ? [progress.value.undoDays] : [];
+  go('customise', { free: false, reviewing: review });
+}
+function change(days: TrainingDay[]) {
+  const draft = example.value;
+  history.value = [...history.value.slice(-19), draft.days];
+  if (!progress.value.free) progress.value.undoDays = draft.days;
+  draft.days = days;
+}
+function undo() {
+  const previous = history.value.pop();
+  if (previous) example.value.days = previous;
+  if (!progress.value.free) progress.value.undoDays = history.value.at(-1);
+}
+function closeDay() {
+  go('customise', { editing: undefined });
+}
+async function saveDay(day: TrainingDay) {
+  const days = week.value!.days.slice();
+  days[editing.value!.index] = day;
+  change(days);
+  return true;
+}
+async function addExercise(id: string, exercise: Exercise) {
+  week.value!.exercises[id] = exercise;
+  return true;
+}
+function practise(free: boolean) {
+  if (free !== progress.value.free) history.value = [];
+  if (free) sample.value = newWeek(templates.find(item => item.id === 'bb-upper-lower'));
+  go('practice', { free, practiceStep: 0, skipped: false });
+}
+async function save() {
+  confirmSave.value?.close();
+  if (!week.value || !count.value || props.running || props.busy) return;
+  if (await props.save(week.value)) emit('exit', 'home');
+  else focusPage();
+}
 
 function focusPage() {
   window.scrollTo(0, 0);
   page.value?.focus({ preventScroll: true });
 }
 onMounted(focusPage);
-watch(step, value => {
-  if (value === 4) draft.value = sampleSet();
-  void nextTick(focusPage);
-});
+watch([screen, () => progress.value.practiceStep, () => editing.value?.index], () => void nextTick(focusPage));
 </script>
 
 <template>
-  <section ref="page" class="tutorial" tabindex="-1" aria-label="OpenFit tutorial" @keydown.esc.prevent="back">
-    <span class="visually-hidden" role="status">{{ step === 0 ? 'Welcome to OpenFit' : step === 8 ? 'Tour complete'
-      : 'Step ' + step + ' of 7. ' + tip.join('. ') }}</span>
-    <div v-if="step === 0 || step === 8" :key="step" class="bookend">
-      <TutorialArt :complete="step === 8" />
-      <div v-if="step === 0" class="card">
+  <section ref="page" class="tutorial" tabindex="-1" aria-label="OpenFit tutorial" @keydown.esc="escape">
+    <div v-if="screen === 'frequency'" class="welcome tour-stack">
+      <TutorialArt :complete="false" />
+      <div class="card tour-stack">
         <h1>Welcome to OpenFit</h1>
-        <p>Try a practice workout.<br>No account needed.</p>
-        <button type="button" @click="go(1)">Take a quick tour</button>
-        <button type="button" class="quiet" @click="emit('exit')">Skip for now</button>
-      </div>
-      <div v-else class="card">
-        <h1>You’re ready to train!</h1>
-        <p>Your practice workout wasn’t saved.</p>
-        <template v-if="running">
-          <button type="button" @click="emit('exit', 'home')">Return to workout</button>
-          <button type="button" class="quiet" @click="emit('exit')">Back to settings</button>
-        </template>
-        <template v-else>
-          <button type="button" @click="emit('exit', 'plans')">Choose a plan</button>
-          <button type="button" class="quiet outlined" @click="emit('exit', 'free')">Train without a plan</button>
-          <button type="button" class="quiet" @click="emit('exit', 'home')">Explore OpenFit</button>
-        </template>
-      </div>
-    </div>
-    <div v-else :key="step" class="practice">
-      <div class="practice-heading">
-        <strong>Practice mode</strong>
-        <button type="button" class="quiet" @click="back"><span aria-hidden="true">‹ </span>Back</button>
-      </div>
-      <h1 v-if="step === 1">Training</h1>
-      <h1 v-else-if="step === 2">{{ progress.planned ? 'Upper / Lower Split' : 'Choose a muscle group' }}</h1>
-      <h1 v-else-if="step === 3">{{ group.name }}</h1>
-      <h1 v-else-if="step <= 5">{{ exercise.name }}</h1>
-      <h1 v-else>{{ step === 6 ? 'Your workout' : 'Workout summary' }}</h1>
-
-      <div class="card spotlight">
-        <template v-if="step === 1">
-          <h2>Start training</h2>
-          <button type="button" @click="go(2, { planned: false })">Train without a plan</button>
-          <button type="button" class="quiet" @click="go(2, { planned: true })">Choose a plan<span aria-hidden="true"> ›</span></button>
-        </template>
-        <ul v-else-if="step === 2" class="training-choices">
-          <li v-for="(item, index) in groups" :key="item.name">
-            <button type="button" class="quiet" @click="go(3, { group: index })">
-              <DayIcon :icon="item.icon" /><span>{{ item.name }}</span><span aria-hidden="true">›</span>
-            </button>
-          </li>
-        </ul>
-        <ul v-else-if="step === 3" class="training-choices">
-          <li v-for="(item, index) in group.exercises" :key="item.id">
-            <button type="button" class="quiet" @click="go(4, { exercise: index })">
-              <span class="choice-index" aria-hidden="true">{{ index + 1 }}</span>
-              <span>{{ item.name }}</span><span aria-hidden="true">›</span>
-            </button>
-          </li>
-        </ul>
-        <template v-else>
-          <h2 v-if="step >= 6">{{ exercise.name }}</h2>
-          <SetHistory v-if="logged.length" :sets="logged" label="Practice sets" />
-          <form v-if="showEditor" ref="editor" @submit.prevent="log" @keydown.enter="enter">
-            <strong>Set {{ logged.length + 1 }}</strong>
-            <div class="current-inputs"><SetInputs :set="draft" @changed="invalid = false" /></div>
-            <p v-if="invalid" class="error" role="alert">Enter a weight from 0 to {{ weightInput(maxSetGrams) }} {{ weightUnit }} and 1 to 1,000 reps.</p>
-            <button type="submit" class="next-set">Log set</button>
-          </form>
-          <button v-if="step === 5" type="button" :class="{ secondary: showEditor }" @click="go(6)">Finish exercise</button>
-          <button v-if="step === 6" type="button" @click="go(7)">Finish workout</button>
-          <button v-if="step === 7" type="button" @click="go(8)">Finish tour</button>
-        </template>
-      </div>
-
-      <aside class="card coaching" aria-label="Tour tip">
-        <div class="coaching-header">
-          <strong>Step {{ step }} of 7</strong>
-          <button class="quiet" type="button" @click="emit('exit')">Skip tour</button>
+        <p class="intro">Build a plan and try a practice workout.<br>No account needed.</p>
+        <h2>How often do you want to train?</h2>
+        <div class="frequency" role="group" aria-label="Training days a week">
+          <button v-for="n in 7" :key="n" type="button" class="secondary" :aria-pressed="progress.frequency === n"
+            :aria-label="n + (n === 1 ? ' day a week' : ' days a week')" @click="go('place', { frequency: n })">
+            <strong>{{ n }}</strong><small>{{ n === 1 ? 'day' : 'days' }}</small>
+          </button>
+          <button type="button" class="secondary unsure" @click="go('place', { frequency: 0 })">I'm not sure yet</button>
         </div>
-        <h2>{{ tip[0] }}</h2>
-        <p>{{ tip[1] }}</p>
-      </aside>
+        <small>Per week · You can change this later.</small>
+        <button type="button" class="quiet" @click="leave">Skip for now</button>
+      </div>
     </div>
+    <template v-else>
+      <div class="bar">
+        <button class="quiet" type="button" :disabled="busy" @click="back"><span aria-hidden="true">‹ </span>Back</button>
+        <button class="quiet" type="button" :disabled="busy" @click="leave">Skip tour</button>
+      </div>
+      <div class="stages" role="list" aria-label="Setup progress">
+        <span v-for="(label, i) of ['Plan', 'Customise', 'Practice', 'Finish']" :key="label" role="listitem"
+          :class="{ complete: i < section }" :aria-current="i === section ? 'step' : undefined">{{ label }}</span>
+      </div>
+      <div v-if="screen === 'place'" class="tour-stack place">
+        <h1>Where do you usually train?</h1>
+        <p class="intro">We’ll use your answers to suggest a few plans. You can still browse them all.</p>
+        <button v-for="option of places" :key="option" type="button" class="secondary"
+          @click="go('plans', { place: option })">{{ option }} <span aria-hidden="true">›</span></button>
+      </div>
+      <PlanSuggestions v-else-if="screen === 'plans'" :frequency="progress.frequency" :place="progress.place"
+        :draft="week ? title : undefined" @choose="choose" @free="practise(true)" @resume="editPlan()" />
+      <template v-else-if="screen === 'customise' && week">
+        <PlanDayEditor v-if="editing" guided :resume="editing.form" :weekday="dayLabels(week)[editing.index]"
+          :initial="week.days[editing.index]" :busy="busy" :exercises="exercises" :save="saveDay" :save-exercise="addExercise"
+          @checkpoint="form => { if (editing) editing.form = form; }" @close="closeDay" />
+        <div v-else class="tour-stack">
+          <h1>Make it yours</h1>
+          <p class="intro"><strong>{{ title }}</strong> · {{ template ? 'Template for ' + cadence(template) : 'Custom plan' }}</p>
+          <p class="guide" v-if="!count">Choose {{ progress.frequency || 'your' }} training {{ progress.frequency === 1 ? 'day' : 'days' }}.
+            Tap a rest day to name it and add exercises. You can duplicate it afterwards.</p>
+          <p v-else class="guide">Tap a day to edit, move or duplicate it. Tap a rest day to add training. Your changes stay in this draft.</p>
+          <TourWeek mode="customise" :week="week" :exercises="exercises" :can-undo="!!history.length"
+            @edit="index => go('customise', { editing: { index } })" @change="change" @undo="undo" />
+          <button type="button" class="advance" :disabled="!count" @click="progress.reviewing ? go('finish') : practise(false)">Looks good</button>
+          <button type="button" class="quiet" @click="go('plans')">Choose another plan</button>
+        </div>
+      </template>
+      <PracticeWorkout v-else v-show="screen === 'practice'" v-model="progress.practiceStep" :choices="exercises" :place="progress.place"
+        :week="progress.free ? undefined : week" @skip="go('finish', { skipped: true })" @done="go('switch')" />
+      <ChangeDay v-if="screen === 'switch'" :week="example" @next="go('move')" />
+      <div v-else-if="screen === 'move'" class="tour-stack">
+        <h1>Move a training day</h1>
+        <p class="intro">In Plans &amp; exercises, open a day and tap Move day to change the schedule.</p>
+        <p class="guide">{{ progress.free ? 'Try moving a day on this sample plan. It won’t be saved.'
+          : 'Try a move in your draft. Undo it to keep your original order, or keep the change when you save.' }}</p>
+        <TourWeek mode="move" :week="example" :exercises="exercises" :can-undo="!!history.length" @change="change" @undo="undo" />
+        <button type="button" class="advance" @click="go('finish')">{{ progress.free ? 'Finish tour' : 'Review my plan' }}</button>
+      </div>
+      <div v-else-if="screen === 'finish'" class="tour-stack finish">
+        <TutorialArt complete />
+        <h1>You’re ready to train!</h1>
+        <p v-if="!progress.skipped" class="intro">Your practice workout wasn’t saved.</p>
+        <template v-if="!progress.free && week">
+          <h2>{{ title }}</h2>
+          <TourWeek mode="finish" :week="week" :exercises="exercises" :can-undo="false" />
+          <p v-if="running" class="guide">Finish your real workout before saving a plan. Pause now to keep this draft.</p>
+          <template v-else>
+            <p class="intro">You can change your plan later in Plans &amp; exercises.</p>
+            <button type="button" class="advance" :disabled="busy" @click="hasPlan ? confirmSave?.showModal() : save()">{{ busy ? 'Saving…' : 'Save my plan' }}</button>
+          </template>
+          <button type="button" class="secondary" :disabled="busy" @click="editPlan(true)">Edit my plan</button>
+        </template>
+        <button type="button" class="secondary" :disabled="busy" @click="go('plans')">{{ progress.free ? 'Choose a plan' : 'Choose another plan' }}</button>
+        <button v-if="running" type="button" @click="week ? $emit('pause') : $emit('exit', 'home')">Return to workout</button>
+        <template v-else>
+          <button type="button" :disabled="busy" :class="{ quiet: !progress.free }" @click="$emit('exit', 'free')">Continue without a plan</button>
+          <small v-if="hasPlan">Continuing without a plan leaves your saved schedule unchanged.</small>
+        </template>
+      </div>
+    </template>
+    <dialog ref="discard" class="sheet" aria-labelledby="discard-title" @click.self="discard?.close()">
+      <h2 id="discard-title">Keep your draft?</h2>
+      <p>Resume later from Training or Settings. Your draft stays on this device.</p>
+      <button type="button" @click="$emit('pause')">Resume later</button>
+      <button type="button" class="quiet danger" @click="$emit('exit')">Discard draft</button>
+      <button type="button" class="quiet" @click="discard?.close()">Cancel</button>
+    </dialog>
+    <dialog ref="replace" class="sheet" aria-labelledby="replace-title" @click.self="replace?.close()">
+      <h2 id="replace-title">Start a new draft?</h2>
+      <p>This will replace your draft of {{ title }}. Your saved plan will stay unchanged.</p>
+      <button type="button" @click="startDraft">Start new draft</button>
+      <button type="button" class="quiet" @click="replace?.close()">Keep draft</button>
+    </dialog>
+    <dialog ref="confirmSave" class="sheet" aria-labelledby="confirm-title" @click.self="confirmSave?.close()">
+      <h2 id="confirm-title">Use this plan?</h2>
+      <p>This replaces your saved schedule for {{ title }} and makes it your active plan. Your workout history stays unchanged.</p>
+      <button type="button" @click="save">Use this plan</button>
+      <button type="button" class="quiet" @click="confirmSave?.close()">Cancel</button>
+    </dialog>
   </section>
 </template>
 
 <style scoped>
-.tutorial {
-  --highlight: #2563eb;
-  max-width: 460px;
-  margin: auto;
-  outline: none;
-  overflow-wrap: anywhere;
-}
+.tutorial { --highlight: #2563eb; max-width: 500px; margin: auto; outline: none; overflow-wrap: anywhere; }
 :root[data-theme="dark"] .tutorial { --highlight: #8cbcff; }
-.bookend {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  min-height: min(680px, calc(100dvh - 166px - var(--safe-bottom)));
-  padding-block: 18px;
-  gap: clamp(14px, 3vh, 30px);
-}
-.bookend .card { width: 100%; display: grid; gap: 9px; text-align: center; padding: 26px 18px 14px; }
-.bookend h1 { font-size: clamp(23px, 7.1vw, 32px); }
-.bookend p { margin: 4px auto 12px; line-height: 1.45; color: var(--muted); max-width: 26ch; }
-.bookend button, .spotlight > button { min-height: 48px; border-radius: 12px; }
-.outlined { border: 1px solid var(--accent); }
-.practice { padding: clamp(12px, 4dvh, 40px) 4px 8px; display: grid; gap: 18px; }
-.practice-heading, .coaching-header { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
-.practice-heading strong { padding: 6px 12px; border-radius: 20px; color: var(--accent); background: var(--selected); }
-.practice h1 { font-size: clamp(22px, 6vw, 28px); line-height: 1.15; }
-.practice h2 { margin: 0; }
-.spotlight {
-  padding: 15px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  outline: 4px solid var(--highlight);
-  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--accent) 10%, transparent);
-}
-.training-choices { padding: 0; margin: -10px 0; list-style: none; }
-.training-choices button.quiet { min-height: 60px; }
-.spotlight :deep(.set-history) { margin: 0; }
-.spotlight :deep(.set-history li) { grid-template-columns: .8fr 1.1fr 1fr; }
-.spotlight form { gap: 12px; }
-.spotlight form button { margin: 0; }
-.coaching {
-  position: relative;
-  margin: 9px 4px 0;
-  padding: 3px 16px 16px;
-  border-color: var(--highlight);
-  box-shadow: 0 5px 15px var(--period-shadow);
-}
-.coaching::before {
-  content: '';
-  position: absolute;
-  width: 19px;
-  height: 19px;
-  left: 50%;
-  top: -1px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  border: solid var(--highlight);
-  border-width: 1px 0 0 1px;
-  background: var(--surface);
-}
-.coaching-header { color: var(--highlight); }
-.coaching-header button { margin-right: -8px; }
-.coaching p { line-height: 1.45; margin-top: 6px; }
+.tutorial :deep(.tour-stack) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
+.tutorial :deep(.tour-stack > h1) { font-size: clamp(24px, 6.6vw, 30px); line-height: 1.12; }
+.tutorial :deep(.tour-stack h2) { margin: 0; font-size: 18px; }
+.tutorial :deep(.intro) { color: var(--muted); line-height: 1.45; }
+.tutorial :deep(.guide) { color: var(--accent); background: var(--notice-bg); padding: 12px 14px; font-size: 15px; line-height: 1.4; border-radius: 12px; }
+.welcome { align-content: center; justify-items: center; text-align: center; min-height: min(700px, calc(100dvh - 146px - var(--safe-bottom))); padding: 18px 0; }
+.welcome > svg { height: clamp(86px, 17vh, 154px); }
+.welcome .card { width: 100%; padding: 24px 18px 12px; }
+.welcome .intro { margin-bottom: 8px; }
+.frequency { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.frequency button { display: grid; padding: 9px 3px; align-content: center; border-radius: 12px; }
+.frequency strong { font-size: 22px; }
+.frequency small { font-size: 12px; }
+.frequency [aria-pressed=true] { outline: 2px solid var(--accent); }
+.frequency .unsure { font-size: 12px; }
+.bar { display: flex; justify-content: space-between; font-size: 14px; }
+.stages { display: flex; gap: 6px; margin: 0 0 22px; text-align: center; font-size: 13px; color: var(--muted); }
+.stages span { flex: 1; border-top: 4px solid var(--border); padding-top: 6px; }
+.stages [aria-current] { color: var(--accent); border-color: var(--highlight); font-weight: 750; }
+.stages .complete { border-color: var(--recorded); }
+.advance:not(:disabled) { position: sticky; bottom: calc(12px + var(--safe-bottom)); z-index: 1; min-height: 48px; box-shadow: 0 0 0 6px var(--page), 0 3px 14px 6px var(--period-shadow); }
+.place button { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; font-size: 17px; }
+.finish > svg { height: 82px; margin: 0 auto; }
+.finish h1, .finish p { text-align: center; }
 @media (max-height: 740px) {
-  .practice { padding-top: 4px; gap: 10px; }
-  .bookend { padding-block: 10px; gap: 10px; }
-  .bookend .card { padding-block: 18px 8px; }
-  .coaching { margin-top: 12px; padding: 0 12px 10px; }
-  .coaching p { font-size: 14px; margin-top: 3px; }
-  .spotlight { padding: 10px; gap: 7px; }
-  .spotlight form { gap: 6px; }
-  .spotlight :deep(.set-history li) { padding-block: 2px; }
-  .spotlight :deep(input) { min-height: 44px; padding: 6px; }
-  .spotlight button { min-height: 44px; }
-  .training-choices { margin-block: -6px; }
+  .tutorial :deep(.tour-stack) { gap: 9px; }
+  .welcome .card { padding: 16px 12px 6px; }
+  .welcome > svg { height: 84px; }
+  .welcome { padding: 8px 0; }
+  .stages { margin-bottom: 10px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bookend, .practice { animation: enter .2s ease-out; }
+  .tutorial > .tour-stack { animation: enter .2s ease-out; }
   @keyframes enter { from { opacity: .4; transform: translateY(5px); } }
 }
 </style>

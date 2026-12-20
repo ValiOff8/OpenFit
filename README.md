@@ -2,13 +2,16 @@
 
 OpenFit tracks strength training, body weight and calories on Android. It works offline from the first launch and keeps your entries encrypted on your device. No account is required.
 
-## First workout
+## Your first workout
 
-Choose **Take a quick tour** to try a sample training day or pick an exercise by muscle group. Practise logging a set, finishing the exercise and reviewing the workout summary. Practice sets stay out of your history and backups.
+1. **Plan** — Choose how often and where you train. Pick a suggested template, browse all plans, create your own or train without a plan. If your schedule varies, choose **I'm not sure yet**.
+2. **Customise** — Tap a rest day to add training. Open a training day to rename it, change exercises and targets, or duplicate it. Choose **Looks good** when your draft is ready.
+3. **Practice** — Try two sets each of two exercises. The rest timer starts after a set. If your plan has fewer than two exercises with reps, OpenFit supplies examples for practice. Try choosing a different workout for today, then use **Move day** to change the order in your draft. **Skip practice** takes you straight to the review.
+4. **Finish** — Review the schedule and choose **Save my plan**, **Edit my plan**, **Choose another plan** or **Continue without a plan**. Only saving applies the draft and adds its new exercises to your library.
 
-OpenFit remembers your place in the tour on this device. If you restart the app, the example weights and reps reset. A real workout in progress always takes priority.
+**Pause** keeps your encrypted draft on this device. Choose **Resume tutorial** in Training or Settings to pick up where you left off. Practice sets stay out of your history and backups. Example weights and reps reset after a restart. A real workout in progress always takes priority.
 
-Choose **Skip for now** to start training straight away. You can return to the tour under **Settings → General → Replay tutorial**.
+Choose **Skip for now** to start training straight away. To start over later, open **Settings → General → Replay tutorial**.
 
 ## Features
 

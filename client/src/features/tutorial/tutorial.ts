@@ -1,36 +1,46 @@
-import { readPreference, writePreference } from '../../storage/preferences';
+import type { DayEditorDraft } from '../plans/editableDay';
+import type { DraftWeek } from '../plans/useTrainingPlan';
+import { isRecordId, isTrainingDay, isTrainingRecord } from '../training/training';
+import { places, templates, type Place } from './tourPlan';
 
-// Keep only a place in the tour. The practice inputs never go into storage or backups.
+const screens = ['frequency', 'place', 'plans', 'customise', 'practice', 'switch', 'move', 'finish'] as const;
+export type Screen = typeof screens[number];
+
+// Only the practice position is stored. Sample weights and reps never leave the practice component.
 export interface TutorialProgress {
-  step: number;
-  planned: boolean;
-  group: number;
-  exercise: number;
-  sets: number;
+  screen: Screen;
+  frequency: number;
+  place: Place;
+  week?: DraftWeek;
+  undoDays?: DraftWeek['days'];
+  reviewing?: boolean;
+  editing?: { index: number; form?: DayEditorDraft };
+  practiceStep: number;
+  free: boolean;
+  skipped: boolean;
 }
 
 export function welcome(): TutorialProgress {
-  return { step: 0, planned: false, group: 0, exercise: 0, sets: 0 };
+  return { screen: 'frequency', frequency: 0, place: 'Both', practiceStep: 0, free: false, skipped: false };
 }
 
-const key = (vaultId: string) => 'tutorial:' + vaultId;
-
-export async function initialTutorial(vaultId: string, firstLaunch: boolean): Promise<TutorialProgress | undefined> {
-  if (firstLaunch) return welcome();
-  try {
-    const saved = await readPreference(key(vaultId));
-    if (typeof saved !== 'string' || saved === 'closed') return;
-    const progress: TutorialProgress = JSON.parse(saved);
-    const { step, planned, group, exercise, sets } = progress;
-    if (Number.isInteger(step) && step >= 1 && step <= 7 && typeof planned === 'boolean' &&
-        Number.isInteger(group) && group >= 0 && Number.isInteger(exercise) && exercise >= 0 &&
-        (step < 5 ? sets === 0 : sets === 1 || sets === 2)) return progress;
-  } catch {
-    // Missing or unreadable preferences must not block access to the user's data.
+export function readCheckpoint(value: unknown): { progress: TutorialProgress; paused: boolean } | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { progress, paused } = value as { progress: TutorialProgress; paused: boolean };
+  if (!progress || typeof paused !== 'boolean') return;
+  const { screen, frequency, place, week, editing, practiceStep, free } = progress;
+  if (!screens.includes(screen) || !places.includes(place) || !Number.isInteger(frequency) || frequency < 0 || frequency > 7 ||
+      !Number.isInteger(practiceStep) || practiceStep < 0 || practiceStep > 9) return;
+  if (week) {
+    const plan = templates.find(item => item.id === week.planId);
+    if ((week.planId && !plan) || !Array.isArray(week.days) || week.days.length !== (plan?.schedule?.days.length ?? 7) ||
+        !week.days.every(isTrainingDay) || !week.exercises || !Object.entries(week.exercises).every(([id, item]) =>
+          isRecordId(id) && isTrainingRecord(item) && item.kind === 'exercise')) return;
   }
-}
-
-export function rememberTutorial(vaultId: string, progress?: TutorialProgress) {
-  const active = progress && progress.step > 0 && progress.step <= 7;
-  return writePreference(key(vaultId), active ? JSON.stringify(progress) : 'closed');
+  if (editing && (screen !== 'customise' || !week?.days[editing.index])) return;
+  if (progress.undoDays && (!week || progress.undoDays.length !== week.days.length || !progress.undoDays.every(isTrainingDay))) return;
+  if (screen === 'customise' && !week) return;
+  if (!['frequency', 'place', 'plans', 'customise'].includes(screen) && !free &&
+      !week?.days.some(day => !day.rest && day.exerciseIds.length)) return;
+  return { progress, paused };
 }

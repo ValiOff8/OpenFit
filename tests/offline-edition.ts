@@ -111,14 +111,14 @@ async function mockAndroidBack(page: Page) {
   };
 }
 
-test('Android Back steps through practice without reopening it on the next launch', async ({ page }) => {
+test('Android Back steps through setup without reopening it on the next launch', async ({ page }) => {
   const back = await mockAndroidBack(page);
   const tour = page.getByRole('region', { name: 'OpenFit tutorial' });
-  await tour.getByRole('button', { name: 'Take a quick tour' }).click();
-  await tour.getByRole('button', { name: 'Train without a plan' }).click();
-  await expect(tour).toContainText('Step 2 of 7');
+  await tour.getByRole('button', { name: '3 days a week' }).click();
+  await tour.getByRole('button', { name: 'Gym' }).click();
+  await expect(tour).toContainText('Suggested for you');
   await back();
-  await expect(tour).toContainText('Step 1 of 7');
+  await expect(tour).toContainText('Where do you usually train?');
   await back();
   await expect(tour.getByRole('heading', { name: 'Welcome to OpenFit' })).toBeVisible();
   await back();
@@ -687,6 +687,7 @@ test('exports the selected weight and training statistics as PNG files offline',
 });
 
 test('offline APK works on first launch in airplane mode and keeps entries after restart', async () => {
+  test.setTimeout(180_000);
   test.skip(!serial, 'Set OPENFIT_EMULATOR_SERIAL to run against an Android emulator.');
   expect(serial).toMatch(/^emulator-\d+$/);
   const adb = async (...args: string[]) => (await run(
@@ -740,23 +741,34 @@ test('offline APK works on first launch in airplane mode and keeps entries after
       }
       await shell('input keyevent KEYCODE_BACK');
     };
-    await test.step('practise a set in airplane mode, then start with an empty history', async () => {
+    await test.step('practise two exercises in airplane mode, then start with an empty history', async () => {
       const tour = page.getByRole('region', { name: 'OpenFit tutorial' });
       const tap = (name: string) => tour.getByRole('button', { name, exact: true }).click();
-      await tap('Take a quick tour');
-      await tap('Choose a plan');
+      await tap('4 days a week');
+      await tap('Gym');
       await back();
-      await expect(tour).toContainText('Step 1 of 7');
-      await tap('Train without a plan');
-      await tap('Chest');
-      await tap('Flat Barbell Bench Press');
+      await expect(tour).toContainText('Where do you usually train?');
+      await tap('Gym');
+      await tap('Upper / Lower Split');
+      await tap('Looks good');
+      await tap('Start practice');
+      await tap('Log set');
+      await tap('Log set');
+      await tap('Finish exercise');
+      await tap('Seated Cable Row');
+      await tap('Log set');
       await tap('Log set');
       await tap('Finish exercise');
       await tap('Finish workout');
-      await expect(tour.getByRole('listitem')).toHaveText(/60 kg.*8 reps/);
-      await tap('Finish tour');
-      await tap('Explore OpenFit');
+      await expect(tour.locator('.set-history li')).toHaveCount(4);
+      await tap('Try changing days');
+      await tour.getByRole('button', { name: /Lower Body A/ }).click();
+      await tap('Next');
+      await tap('Review my plan');
+      await tap('Continue without a plan');
       await expect(tour).toHaveCount(0);
+      await expect(page.getByRole('searchbox', { name: 'Search exercises' })).toBeVisible();
+      await back();
       await expect(page.getByRole('region', { name: 'Workout history' })).toHaveCount(0);
     });
     await checkBackNavigation(page, back);

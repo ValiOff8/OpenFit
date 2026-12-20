@@ -1,7 +1,7 @@
 import { provide, type InjectionKey } from 'vue';
 import { readPreference, writePreference } from '../../storage/preferences';
 
-const tips = ['week', 'weight', 'maximum', 'calories', 'backup'] as const;
+const tips = ['week', 'weight', 'maximum', 'calories', 'backup', 'bodyweight', 'progress'] as const;
 export type Feature = typeof tips[number];
 
 export const featureTips: InjectionKey<{

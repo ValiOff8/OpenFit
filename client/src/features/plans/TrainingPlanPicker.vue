@@ -15,7 +15,6 @@ const props = defineProps<{
 }>();
 const open = ref(false);
 function browsePlans() { if (!props.busy) open.value = true; }
-defineExpose({ browsePlans });
 const plan = computed(() => planCatalog.plans.find(item => item.id === props.preferences.activeId));
 const schedule = computed(() => plan.value?.schedule);
 const startDate = computed(() => props.preferences.startDates[props.preferences.activeId] ?? localToday());
