@@ -3,7 +3,7 @@ import type { CalorieRecord } from '../features/calories/calories';
 import { editableDay } from '../features/plans/editableDay';
 import type { PlanPreferences } from '../features/plans/trainingPlans';
 import {
-  scheduleId, type DayChange, type TrainingDay, type TrainingRecord, type WeekSchedule, type WorkoutChange,
+  scheduleId, type DayChange, type Exercise, type TrainingDay, type TrainingRecord, type WeekSchedule, type WorkoutChange,
 } from '../features/training/training';
 import { resumeWorkout, WorkoutChangedError, type WorkoutAddition, type WorkoutDraft } from '../features/workouts/workout';
 import type { SavedRecord } from '../shared/records';
@@ -17,6 +17,11 @@ import { exportWorkout, restoreWorkout } from './workoutBackup';
 
 function backupRows<T>(rows: SavedRecord<T>[]): DataRow<T>[] {
   return rows.map(({ id, data }) => ({ id, value: data }));
+}
+
+export interface WeekOptions {
+  initialDayIds?: Map<string, string>;
+  tutorialExercises?: Record<string, Exercise>;
 }
 
 export class Vault {
@@ -126,8 +131,23 @@ export class Vault {
     });
   }
 
-  saveWeek(layout: WeekSchedule | undefined, stamp: string | null, changes: DayChange[], initialDayIds?: Map<string, string>) {
+  // A local, encrypted checkpoint. It is deliberately excluded from JSON exports.
+  async tutorialDraft() {
+    const cipher = this.db.profile.tutorialCipher;
+    if (cipher) return this.openSetting<unknown>('tutorial', cipher);
+  }
+
+  saveTutorialDraft(draft?: unknown) {
     return this.serial(async () => {
+      if (!draft && !this.db.profile.tutorialCipher) return;
+      const tutorialCipher = draft ? await this.sealSetting('tutorial', draft) : undefined;
+      await this.db.save({ profile: { ...this.db.profile, tutorialCipher } });
+    });
+  }
+
+  saveWeek(layout: WeekSchedule | undefined, stamp: string | null, changes: DayChange[], options: WeekOptions = {}) {
+    return this.serial(async () => {
+      const { initialDayIds, tutorialExercises } = options;
       const changed = changes.some(day => this.planDays.stamp(day.id) !== day.stamp);
       if (changed || this.planDays.stamp(scheduleId) !== stamp) {
         throw new Error('Your plan changed. Reopen the day and try again.');
@@ -151,7 +171,11 @@ export class Vault {
         workout.source = { dayId };
         profile.workoutCipher = await this.sealSetting('active-workout', workout);
       }
-      await this.db.save({ profile, days });
+      // Commit the new exercises and their plan together, or keep the draft intact for retry.
+      const training = await Promise.all(Object.entries(tutorialExercises ?? {}).map(([id, exercise]) =>
+        this.sessions.change(id, exercise, null)));
+      if (tutorialExercises) delete profile.tutorialCipher;
+      await this.db.save({ profile, days, training });
       return dayId;
     });
   }
@@ -198,6 +222,7 @@ export class Vault {
         heightCipher: data.heightCm === null ? undefined : await this.sealSetting('height-cm', data.heightCm),
         planPreferencesCipher: await this.sealSetting('plan-preferences', data.preferences),
         workoutCipher: workout ? await this.sealSetting('active-workout', workout) : undefined,
+        tutorialCipher: undefined,
         pendingDisplaySettings: data.settings,
       };
       await this.db.replaceAll({

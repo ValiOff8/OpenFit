@@ -1,15 +1,18 @@
 import { computed, shallowRef } from 'vue';
 import type { AppData } from '../../app/useAppData';
-import type { DayChange, TrainingDay, WeekSchedule } from '../training/training';
+import type { WeekOptions } from '../../storage/vault';
+import type { DayChange, Exercise, TrainingDay, WeekSchedule } from '../training/training';
 import type { WeightProfile } from '../workouts/weightSuggestion';
 import { templateDays, trainingPlanView } from './trainingDayChoices';
 import { localToday, planCatalog, type PlanPreferences } from './trainingPlans';
 
-interface WeekCopy {
+export interface DraftWeek {
   planId: string;
-  startDate: string;
   days: TrainingDay[];
+  exercises: Record<string, Exercise>;
 }
+
+type WeekCopy = Pick<DraftWeek, 'planId' | 'days'> & { startDate: string };
 
 interface PreviousWeek {
   copy: WeekCopy;
@@ -59,10 +62,11 @@ export function useTrainingPlan(data: AppData) {
     };
   }
 
-  function writeWeek(schedule: WeekSchedule | undefined, changes: DayChange[], stamp: string | null, initialDayIds?: Map<string, string>) {
+  function writeWeek(schedule: WeekSchedule | undefined, changes: DayChange[], stamp: string | null, options?: WeekOptions) {
     return action(async () => {
-      const dayId = await currentVault().saveWeek(schedule, stamp, changes, initialDayIds);
+      const dayId = await currentVault().saveWeek(schedule, stamp, changes, options);
       if (dayId && workout.value) workout.value.source = { dayId };
+      if (options?.tutorialExercises && Object.keys(options.tutorialExercises).length) await data.loadTraining();
       await loadPlan();
     });
   }
@@ -75,7 +79,7 @@ export function useTrainingPlan(data: AppData) {
     return { planId, startDate, slots, inactiveSlots };
   }
 
-  function replaceWeek(copy: WeekCopy, stamp: string | null, order?: number[]) {
+  function replaceWeek(copy: WeekCopy, stamp: string | null, order?: number[], tutorialExercises?: DraftWeek['exercises']) {
     const current = layout.value;
     const existing = current?.planId === copy.planId
       ? current.slots
@@ -103,7 +107,7 @@ export function useTrainingPlan(data: AppData) {
         initialDayIds.set(planView.value.slots[originalIndex].value, id);
       }
     }
-    return writeWeek(scheduleFor(copy.planId, copy.startDate, slots), changes, stamp, initialDayIds);
+    return writeWeek(scheduleFor(copy.planId, copy.startDate, slots), changes, stamp, { initialDayIds, tutorialExercises });
   }
 
   async function chooseTemplate(preferences: PlanPreferences, apply = true) {
@@ -114,9 +118,20 @@ export function useTrainingPlan(data: AppData) {
       if (!layout.value) return savePlanPreferences(preferences);
       return writeWeek({ ...layout.value, startDate }, [], stamp);
     }
-    const previous = currentWeek();
     const template = planCatalog.plans.find(item => item.id === planId);
-    if (!await replaceWeek({ planId, startDate, days: templateDays(template) }, stamp)) return false;
+    return applyWeek({ planId, startDate, days: templateDays(template) });
+  }
+
+  function saveTutorialPlan(draft: DraftWeek) {
+    if (workout.value) return Promise.resolve(false);
+    const used = new Set(draft.days.flatMap(day => day.exerciseIds));
+    const exercises = Object.fromEntries(Object.entries(draft.exercises).filter(([id]) => used.has(id)));
+    return applyWeek({ planId: draft.planId, days: draft.days, startDate: localToday() }, exercises);
+  }
+
+  async function applyWeek(copy: WeekCopy, exercises?: DraftWeek['exercises']) {
+    const previous = currentWeek();
+    if (!await replaceWeek(copy, scheduleRow.value?.stamp ?? null, undefined, exercises)) return false;
     previousWeek.value = {
       copy: previous,
       stamp: scheduleRow.value!.stamp,
@@ -171,7 +186,7 @@ export function useTrainingPlan(data: AppData) {
   }
 
   return {
-    planView, canUndoTemplate, chooseTemplate, undoTemplate, clearUndo,
+    planView, canUndoTemplate, chooseTemplate, saveTutorialPlan, undoTemplate, clearUndo,
     saveDay, saveWeekday, rearrangeWeek, saveWeightProfile,
   };
 }

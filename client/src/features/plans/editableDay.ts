@@ -1,4 +1,12 @@
 import type { TrainingDay } from '../training/training';
+import type { TargetDraft } from './exerciseTargets';
+
+export interface DayEditorDraft {
+  name: string;
+  icon?: string;
+  rest: boolean;
+  rows: { id: string; fields: TargetDraft }[];
+}
 
 // Earlier versions stored rest periods. Hide them from the editor but keep them in backups.
 export function editableDay(day: TrainingDay): TrainingDay {

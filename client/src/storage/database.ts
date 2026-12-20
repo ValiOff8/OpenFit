@@ -12,6 +12,7 @@ export interface Profile {
   planPreferencesCipher?: string;
   heightCipher?: string;
   workoutCipher?: string;
+  tutorialCipher?: string;
   pendingDisplaySettings?: DisplaySettings;
 }
 

@@ -5,22 +5,29 @@ import ExerciseBrowser from '../training/ExerciseBrowser.vue';
 import ExerciseForm from '../training/ExerciseForm.vue';
 import { exerciseOptionLabel, type ExerciseChoice } from '../training/exerciseCatalog';
 import { editTargets, parseTargets } from './exerciseTargets';
+import type { DayEditorDraft } from './editableDay';
 import { maxDayExercises, maxExerciseName, type Exercise, type TrainingDay } from '../training/training';
 import { exerciseItems, planCatalog, type PlanItem } from './trainingPlans';
 import { useListReorder } from '../../shared/utilities/useListReorder';
 
 const props = defineProps<{
   weekday: string; initial: TrainingDay; exercises: ExerciseChoice[]; busy: boolean;
+  guided?: boolean; resume?: DayEditorDraft;
   save: (day: TrainingDay) => Promise<boolean>; saveExercise: (id: string, value: Exercise) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ close: [] }>();
-const name = ref(props.initial.rest && props.initial.name === 'Rest day' ? '' : props.initial.name);
-const rest = ref(!!props.initial.rest);
-const icon = ref(props.initial.icon);
+const emit = defineEmits<{ close: []; checkpoint: [draft: DayEditorDraft] }>();
+const name = ref(props.resume?.name ?? (props.initial.rest && props.initial.name === 'Rest day' ? '' : props.initial.name));
+const rest = ref(props.resume?.rest ?? (!!props.initial.rest && !props.guided));
+const icon = ref(props.resume ? props.resume.icon : props.initial.icon);
 const exercisesById = computed(() => new Map(props.exercises.map(item => [item.id, item])));
 const session = planCatalog.sessions[props.initial.template?.sessionId ?? ''];
 function base(id: string) { return exerciseItems(session, id)[0]?.item; }
-const rows = ref(props.initial.exerciseIds.map((id, i) => ({ id, fields: editTargets(base(id), props.initial.targets?.[i]) })));
+const rows = ref(props.resume?.rows ?? props.initial.exerciseIds.map((id, i) => ({ id, fields: editTargets(base(id), props.initial.targets?.[i]) })));
+if (props.guided) {
+  watch([name, rest, icon, rows], () => {
+    emit('checkpoint', { name: name.value, rest: rest.value, icon: icon.value, rows: rows.value });
+  }, { deep: true });
+}
 const title = (id: string) => exercisesById.value.has(id) ? exerciseOptionLabel(exercisesById.value.get(id)!) : 'Unavailable exercise';
 const showDuration = (id: string, item?: PlanItem) => !!item?.durationSeconds || !!item?.durationSecondsRange ||
   (!item && !!exercisesById.value.get(id)?.tracking?.includes('duration'));
@@ -30,14 +37,16 @@ const confirmRest = useTemplateRef<HTMLDialogElement>('confirmRest');
 const nameInput = useTemplateRef<HTMLInputElement>('nameInput');
 const adding = ref(false);
 const creating = ref(false);
-async function openPicker() {
+const replacing = ref<number>();
+async function openPicker(index?: number) {
+  replacing.value = index;
   creating.value = false;
   adding.value = true;
   await nextTick();
   picker.value?.showModal();
 }
 function add(id: string) {
-  if (rows.value.length >= maxDayExercises || rows.value.some(row => row.id === id)) return;
+  if ((replacing.value === undefined && rows.value.length >= maxDayExercises) || rows.value.some(row => row.id === id)) return;
   const item = base(id);
   const fields = editTargets(item);
   if (!item) {
@@ -45,7 +54,8 @@ function add(id: string) {
     if (showDuration(id)) fields.duration = '30';
     else fields.reps = '10';
   }
-  rows.value.push({ id, fields });
+  if (replacing.value === undefined) rows.value.push({ id, fields });
+  else rows.value.splice(replacing.value, 1, { id, fields });
   picker.value?.close();
 }
 async function addCustom(exercise: Exercise) {
@@ -88,6 +98,7 @@ async function save() {
   if (props.busy) return;
   error.value = '';
   if (!rest.value && !name.value.trim()) { error.value = 'Enter a training day name.'; nameInput.value?.focus(); return; }
+  if (props.guided && !rest.value && !rows.value.length) { error.value = 'Add an exercise or make this a rest day.'; return; }
   const day: TrainingDay = { name: name.value.trim() || 'Rest day', weekly: true, rest: rest.value || undefined,
     icon: icon.value, template: props.initial.template, exerciseIds: rows.value.map(row => row.id) };
   const targets = [];
@@ -111,8 +122,11 @@ async function save() {
 </script>
 <template>
   <div class="plan-day-editor">
-    <button class="quiet week-back" type="button" :disabled="busy" @click="emit('close')">← Your week</button>
+    <button v-if="!guided" class="quiet week-back" type="button" :disabled="busy" @click="emit('close')">← Your week</button>
     <h2>Edit {{ weekday }}</h2>
+    <p v-if="guided && !rest" class="week-hint">{{ !name.trim() ? 'Name this day after your focus, for example Upper Body.'
+      : !rows.length ? 'Add your first exercise. Search by name or choose a muscle group.'
+      : 'Adjust sets and reps for your plan. Use Replace to swap an exercise. The practice workout uses two sets only.' }}</p>
     <form @submit.prevent="save">
       <template v-if="!rest">
         <label for="weekly-day-name">Training day name</label>
@@ -141,12 +155,13 @@ async function save() {
               <button v-if="rows.length > 1" type="button" class="quiet exercise-grip" :aria-label="'Move ' + title(row.id)"
                 aria-haspopup="dialog" :disabled="busy" @click="openPositions(i)"><span aria-hidden="true"></span></button>
             </div>
+            <button v-if="guided" class="quiet" type="button" :aria-label="'Replace ' + title(row.id)" @click="openPicker(i)">Replace</button>
           </li>
         </ol>
         <div v-if="from >= 0" class="reorder-label" :style="{ top: Math.max(4, fingerY - 46) + 'px' }" aria-hidden="true">{{ title(rows[from].id) }}</div>
         <p class="visually-hidden" role="status">{{ notice }}</p>
         <p v-if="!rows.length" class="muted">No exercises yet.</p>
-        <button type="button" class="week-add" :disabled="busy || rows.length >= maxDayExercises" @click="openPicker">＋ Add exercise</button>
+        <button type="button" class="week-add" :disabled="busy || rows.length >= maxDayExercises" @click="openPicker()">＋ Add exercise</button>
       </template>
       <div class="day-type"><button class="quiet" type="button" :disabled="busy" @click="changeType">{{ rest ? 'Make training day' : 'Make rest day' }}</button></div>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
@@ -170,7 +185,7 @@ async function save() {
     </dialog>
     <dialog v-if="adding" ref="picker" class="catalog-dialog" aria-labelledby="week-add-heading" @click.self="picker?.close()" @close="adding = false">
       <div class="catalog-page">
-        <header class="catalog-title"><h2 id="week-add-heading">{{ creating ? 'New exercise' : 'Add exercise' }}</h2>
+        <header class="catalog-title"><h2 id="week-add-heading">{{ creating ? 'New exercise' : replacing === undefined ? 'Add exercise' : 'Replace exercise' }}</h2>
           <button type="button" class="catalog-close" aria-label="Close exercise picker" @click="picker?.close()">×</button></header>
         <div v-if="creating" class="catalog-list"><ExerciseForm :busy="busy" @cancel="creating = false" @save="addCustom" /></div>
         <ExerciseBrowser v-else adding :exercises="exercises" :selected-ids="rows.map(row => row.id)" :busy="busy" @choose="add">
